@@ -1,0 +1,4 @@
+# Text files stay LF in the repository and in the working copy, whatever core.autocrlf says.
+# The .bat files stay CRLF: cmd wants them that way.
+* text=auto eol=lf
+*.bat text eol=crlf

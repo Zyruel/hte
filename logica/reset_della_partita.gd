@@ -1,0 +1,326 @@
+class_name ResetDellaPartita
+extends RefCounted
+## Il reset della stella e i suoi conti: il fattore di resa, la metallicita della formula e dei venti, gli elementi
+## dell'esplosione e della nebulosa planetaria, i traguardi di metallicita e la supernova (fai_reset), con il suo
+## riepilogo. Spostato da partita.gd il 2026-11-27 (sessione 9b-3 della scaletta), quando partita.gd stava per
+## superare gli 80 KB (R-GEN-365, A-GEN-099, scelta di design: "Spazio per i capitoli"): il testo delle funzioni e
+## quello di prima, con "p." davanti a cio che e della partita.
+##
+## Sono funzioni "static", come quelle di offline.gd: non hanno uno stato loro. La partita tiene le funzioni con i
+## nomi di prima (fai_reset, fattore_di_resa, metallicita_della_formula, venti_della_run, metallicita_del_reset,
+## filo_del_neon_acceso), che chiamano queste: la vista e le prove non cambiano. Da qui si chiamano anche alcune
+## funzioni della partita con il trattino basso davanti (_nuova_run, _aggiungi_al_totale, _segna_dalle_righe,
+## _apri_il_capitolo_3, _intera): in GDScript il trattino dice "di uso interno", non chiude la funzione, e restano
+## nella partita perche le usa anche la run.
+
+const R := preload("res://logica/regole_capitolo_1.gd")
+const CL := preload("res://logica/cattura_lenta.gd")
+
+
+## Il fattore di resa della run (R-COS-550): l'ossigeno espulso alla massa della stella diviso
+## quello alla massa piu piccola della fascia della sua classe (R-COS-553: da 13 a 25 masse solari la
+## massiccia, da 25 a 40 la molto massiccia). La massa sale con la metallicita totale (R-COS-557). Una
+## classe senza fascia ha fattore 1.
+static func fattore_di_resa(p: Partita) -> float:
+	var fascia := Classi.fascia(p.classe)
+	if fascia.is_empty():
+		return 1.0
+	var piccola: float = fascia[0]
+	var grande: float = fascia[1]
+	var quota := clampf(p.metallicita_totale.a_float() / R.TOTALE_ALLA_MASSA_PIU_GRANDE, 0.0, 1.0)
+	var massa := piccola + (grande - piccola) * quota
+	return _ossigeno_alla_massa(massa) / _ossigeno_alla_massa(piccola)
+
+
+static func _ossigeno_alla_massa(massa: float) -> float:
+	var masse: Array = R.MASSE_LETTE
+	var ossigeno: Array = R.OSSIGENO_ESPULSO
+	if massa <= masse[0]:
+		return ossigeno[0]
+	for i in range(1, masse.size()):
+		if massa <= masse[i]:
+			# In linea retta tra le due masse lette piu vicine.
+			var t: float = (massa - masse[i - 1]) / (masse[i] - masse[i - 1])
+			return lerpf(ossigeno[i - 1], ossigeno[i], t)
+	return ossigeno[-1]
+
+
+## La metallicita della formula: la radice quarta del ferro per il fattore di resa, per la quota della
+## classe, per difetto (R-COS-359, R-COS-550; la molto massiccia rende meta, R-COS-363).
+static func metallicita_della_formula(p: Partita) -> NumeroGrande:
+	# Il ferro per le massicce, il carbonio per l'intermedia (R-COS-363).
+	var fine_vita := p.quantita_prodotta(p.prodotto_di_fine_vita())
+	if fine_vita.e_zero():
+		return NumeroGrande.zero()
+	return fine_vita.per(fattore_di_resa(p)).potenza(R.ESPONENTE_DELLA_METALLICITA) \
+		.per(Classi.profilo(p.classe)["quota"]).piu(R.MARGINE).per_difetto()
+
+
+## La metallicita dei venti di questa run, con i decimali (nodo Venti stellari, R-COS-312). Solo
+## da stella accesa: i minuti si contano dall'accensione.
+static func venti_della_run(p: Partita) -> float:
+	# L'intermedia non ha i venti del nodo (R-COS-363, colonna "Venti e rotazione").
+	if p.fase != Partita.Fase.ACCESA or not Classi.profilo(p.classe)["venti"]:
+		return 0.0
+	# La stella ferma non soffia piu: i venti contano fino all'avviso.
+	var fino := p.secondi_all_avviso if p.stella_ferma() else p.secondi_di_run
+	return p.albero.venti((fino - p.secondi_all_accensione) / 60.0, p.metallicita_totale.a_float(),
+		metallicita_della_formula(p).a_float())
+
+
+## Quanta metallicita darebbe il reset adesso (R-COS-737): la formula piu i venti, con la parte
+## intera dei venti e dei decimali rimasti dalle run prima.
+static func metallicita_del_reset(p: Partita) -> NumeroGrande:
+	# Con i metalli trattenuti dell'album Galassia (R-COS-585, R-COS-1309).
+	return Capitolo4.con_i_metalli_trattenuti(
+		metallicita_della_formula(p).piu(floorf(p.resto_venti + venti_della_run(p) + R.MARGINE)), p.metalli_trattenuti)
+
+
+## Gli elementi che nascono nell'esplosione, in rapporto al ferro della run (R-COS-521), prima del
+## fattore di resa. Le righe della tavola li alzano (Quota) o ne danno altri (Trasformazione: dal
+## nichel il ferro, dal titanio il calcio); la Trasformazione parte da cio che la Quota ha gia alzato,
+## come nel simulatore. Cio che le righe danno in piu si segna anche in dalle_righe.
+static func _elementi_dell_esplosione(p: Partita, ferro: NumeroGrande) -> Dictionary:
+	var quota: Dictionary = p.effetti_tavola.get("quota_al_reset", {})
+	var esplosione := {}
+	for elemento in R.AL_RESET:
+		var base := ferro.per(R.AL_RESET[elemento])
+		if base.e_zero():
+			continue
+		var q: float = quota.get(elemento, 1.0)
+		esplosione[elemento] = base.per(q)
+		if q != 1.0:
+			p._segna_dalle_righe(elemento, base.per(q - 1.0))
+	var in_piu := {}
+	for t in p.effetti_tavola.get("trasformazioni_al_reset", []):
+		var da: NumeroGrande = esplosione.get(t[0], NumeroGrande.zero())
+		if da.e_zero():
+			continue
+		var quanto := da.per(t[2] - 1.0)
+		in_piu[t[1]] = in_piu.get(t[1], NumeroGrande.zero()).piu(quanto)
+		p._segna_dalle_righe(t[1], quanto)
+	# La riga del neon: il filo del processo s debole, per unita di ferro della run, con le quote delle righe sul
+	# filo (R-COS-177, R-COS-538). Il filo con la rotazione se la stella ha il nodo Rotazione.
+	var con_la_rotazione := p.effetti_tavola.duplicate()
+	con_la_rotazione["rotazione"] = p.albero.livello("rotazione") > 0 and Classi.profilo(p.classe)["rotazione"]
+	var filo := RigheDellaTavola.filo_per_ferro(con_la_rotazione)
+	for elemento in filo:
+		var quanto := ferro.per(filo[elemento])
+		in_piu[elemento] = in_piu.get(elemento, NumeroGrande.zero()).piu(quanto)
+		p._segna_dalle_righe(elemento, quanto)
+	for elemento in in_piu:
+		esplosione[elemento] = esplosione.get(elemento, NumeroGrande.zero()).piu(in_piu[elemento])
+	return esplosione
+
+
+## Vero se al reset di questa stella agisce la riga del neon: una stella massiccia o molto massiccia, con la
+## riga accesa. Da il Neon-22 (R-COS-017).
+static func filo_del_neon_acceso(p: Partita) -> bool:
+	return Classi.finale(p.classe) != Classi.CATTURA_LENTA and p.effetti_tavola.get("filo", 1.0) != 1.0
+
+
+## Cio che arriva con la nebulosa planetaria dell'intermedia: il tecnezio, 0,00247 volte lo zirconio della
+## cattura lenta della run, se la cattura lenta ha almeno un livello (R-COS-258, R-COS-534), con la quota della
+## riga del molibdeno (R-COS-462). Nel prototipo lo zirconio della run viene solo dalla cattura lenta. E il neon
+## della riga del fluoro: una parte del fluoro della run diventa neon (R-COS-176), come nel simulatore, che lo
+## conta tra gli elementi della run.
+static func _elementi_della_nebulosa(p: Partita) -> Dictionary:
+	var nebulosa := {}
+	for t in p.effetti_tavola.get("trasformazioni_intermedia", []):
+		var da := p.quantita_prodotta(t[0])
+		if da.e_zero():
+			continue
+		var quanto := da.per(t[2] - 1.0)
+		nebulosa[t[1]] = nebulosa.get(t[1], NumeroGrande.zero()).piu(quanto)
+		p._segna_dalle_righe(t[1], quanto)
+	var zirconio := p.quantita_prodotta("zirconio")
+	if p.livelli[CL.INDICE] < 1 or zirconio.e_zero():
+		return nebulosa
+	var q: float = p.effetti_tavola.get("quota_tecnezio", 1.0)
+	var tecnezio := zirconio.per(CL.TECNEZIO_PER_ZIRCONIO)
+	nebulosa["tecnezio"] = tecnezio.per(q)
+	if q != 1.0:
+		p._segna_dalle_righe("tecnezio", tecnezio.per(q - 1.0))
+	return nebulosa
+
+
+## Le voci dei traguardi di metallicita totale (R-GEN-240): la Nana rossa alla soglia del Raffreddamento del
+## gas (R-COS-033), come nel simulatore, una copia (R-COS-882). Si guarda dopo che la metallicita totale e salita, e anche
+## quando si carica una partita che l'ha gia passata (un salvataggio di prima della 2.2.2). Restituisce le voci
+## arrivate.
+static func traguardi_della_metallicita(p: Partita) -> Array:
+	if p.metallicita_totale.a_float() >= Classi.SOGLIA_DEL_RAFFREDDAMENTO and p.album.copie_di("Nana rossa") == 0:
+		p.album.aggiungi_copia("Nana rossa")
+		return ["Nana rossa"]
+	return []
+
+
+## La supernova: la metallicita va nei due contatori, gli elementi della run (per il fattore di
+## resa) e quelli dell'esplosione nei contatori permanenti, e la run ricomincia. Restituisce cio
+## che serve al riepilogo (R-COS-738).
+static func fai_reset(p: Partita) -> Dictionary:
+	if not p.puo_fare_reset():
+		return {}
+	var fattore := fattore_di_resa(p)
+	var formula := metallicita_della_formula(p)
+	var venti := venti_della_run(p)
+	var venti_interi := floorf(p.resto_venti + venti + R.MARGINE)
+	p.resto_venti = maxf(0.0, p.resto_venti + venti - venti_interi)
+	# I metalli trattenuti dell'album Galassia moltiplicano formula e venti, per difetto (R-COS-585).
+	var guadagno := Capitolo4.con_i_metalli_trattenuti(formula.piu(venti_interi), p.metalli_trattenuti)
+	var ferro := p.quantita_prodotta("ferro")
+	var fine_vita := p.prodotto_di_fine_vita()
+	var intermedia := Classi.finale(p.classe) == Classi.CATTURA_LENTA
+	# L'azoto della Rotazione: dal carbonio della run, con la metallicita totale di prima del reset. Solo
+	# nelle classi con la rotazione, non nell'intermedia (R-COS-363).
+	var azoto := 0.0
+	if Classi.profilo(p.classe)["rotazione"]:
+		azoto = p.albero.azoto(p.quantita_prodotta("carbonio").a_float(), p.metallicita_totale.a_float())
+	# Al reset delle massicce arrivano gli elementi dell'esplosione (R-COS-521); a quello dell'intermedia il
+	# tecnezio, se la cattura lenta e partita (R-COS-258, R-COS-534).
+	var esplosione := _elementi_della_nebulosa(p) if intermedia else _elementi_dell_esplosione(p, ferro)
+	for elemento in esplosione:
+		esplosione[elemento] = esplosione[elemento].per(fattore)
+	var della_run := {}
+	for elemento in p.prodotto:
+		della_run[elemento] = p.quantita_prodotta(elemento).per(fattore)
+	# Cio che le righe hanno dato in piu, per il riepilogo: anche questo con il fattore di resa.
+	var righe_della_run := {}
+	for elemento in p.dalle_righe:
+		righe_della_run[elemento] = p.dalle_righe[elemento].per(fattore)
+	if azoto > 0.0:
+		della_run["azoto"] = NumeroGrande.da(azoto).per(fattore)
+	var capitolo_prima := p.capitolo()
+	var riepilogo := {
+		"nome": Classi.profilo(p.classe)["nome_del_reset"],
+		"classe": p.classe,
+		"numero_run": p.numero_run,
+		"minuti": p.secondi_di_run / 60.0,
+		"ferro": ferro,
+		# Il prodotto della fine vita, che fa la metallicita: il ferro per le massicce, il carbonio per l'intermedia.
+		"elemento_della_fine": fine_vita,
+		"prodotto_della_fine": p.quantita_prodotta(fine_vita),
+		"fattore_di_resa": fattore,
+		"metallicita_guadagnata": guadagno,
+		"metallicita_dei_venti": venti_interi,
+		"metalli_trattenuti": p.metalli_trattenuti,
+		"totale_prima": p.metallicita_totale,
+		"spendibile_prima": p.metallicita_spendibile,
+		"elementi_della_run": della_run,
+		"elementi_dell_esplosione": esplosione,
+		"dalle_righe": righe_della_run,
+		# Il compagno della run e le sue novae (R-COS-563, R-COS-564), per il riepilogo.
+		"compagno": p.compagno.resto if p.quota_del_compagno() > 0.0 else "",
+		"novae": p.compagno.novae_della_run,
+		"litio_delle_novae": p.compagno.litio_della_run,
+	}
+	p.metallicita_totale = Partita._intera(p.metallicita_totale.piu(guadagno))
+	p.metallicita_spendibile = Partita._intera(p.metallicita_spendibile.piu(guadagno))
+	# Il pacchetto della Ia fatta al banco a run partita entra adesso (banco.gd), con la ricetta della run.
+	riepilogo["ricetta"] = p.banco.ultima_ricetta if p.banco.fatte_in_questa_run(p) > 0 else ""
+	riepilogo["pacchetto_della_ia"] = p.banco.pacchetto_al_reset()
+	if riepilogo["pacchetto_della_ia"] > 0:
+		p.metallicita_totale = Partita._intera(p.metallicita_totale.piu(riepilogo["pacchetto_della_ia"]))
+		p.metallicita_spendibile = Partita._intera(p.metallicita_spendibile.piu(riepilogo["pacchetto_della_ia"]))
+	var traguardi := traguardi_della_metallicita(p)
+	for elemento in della_run:
+		p._aggiungi_al_totale(elemento, della_run[elemento])
+	for elemento in esplosione:
+		p._aggiungi_al_totale(elemento, esplosione[elemento])
+	# La cattura lenta della galassia, dalla prima run che parte a capitolo 4 aperto, se la run non e di intermedia
+	# (R-COS-728, R-COS-1308): senza il fattore di resa, con le porte dell'inizio della run.
+	if p.aperto_il_capitolo(4) and not intermedia:
+		riepilogo["galassia"] = Capitolo4.cattura_lenta_della_galassia(p.effetti_tavola.get("porte", []))
+		for elemento in riepilogo["galassia"]:
+			p._aggiungi_al_totale(elemento, riepilogo["galassia"][elemento])
+	# Dopo la run del Sole la pagina fissa decade per i secondi di questa run (pagina_fissa.gd, R-COS-721): non e produzione
+	# della stella, e non ha il fattore di resa. L'eta del Sistema Solare avanza con la scala del tempo (R-COS-962).
+	var decadimento := PaginaFissa.al_reset(p, p.secondi_di_run)
+	if not decadimento.is_empty():
+		riepilogo["decadimento"] = decadimento
+		riepilogo["eta_della_pagina"] = p.eta_della_pagina
+	# Le caselle della Tavola degli elementi arrivati con il reset (l'esplosione, l'azoto): entrano nel turno
+	# di questa run, prima che l'album lo chiuda.
+	for elemento in p.elementi_totali:
+		p.album.elemento_nuovo(elemento)
+	# Le voci dell'intermedia che arrivano al reset per una condizione della run: la nana bianca, quella rara se il
+	# nucleo e cresciuto abbastanza (R-COS-253); il tecnezio-99 se la cattura lenta e partita (R-COS-258). Il
+	# carbonio-13 e gia arrivato durante la run, con la produzione della cattura lenta (R-COS-016).
+	var condizioni := []
+	if intermedia:
+		riepilogo["nana_bianca"] = p.nana_bianca()
+		riepilogo["crescita_del_nucleo"] = p.crescita_del_nucleo()
+		var cattura := {}
+		for e in CL.tutti_gli_elementi():
+			if p.prodotto.has(e):
+				cattura[e] = p.quantita_prodotta(e)
+		riepilogo["cattura_lenta"] = cattura
+		condizioni.append(p.nana_bianca())
+		if p.livelli[CL.INDICE] >= 1:
+			condizioni.append("Tecnezio-99")
+	# Il Neon-22: ogni run di stella massiccia o molto massiccia con la riga del neon accesa (R-COS-017).
+	if filo_del_neon_acceso(p):
+		condizioni.append("Neon-22")
+	# La binaria a raggi X e la Supernova magnetorotazionale del capitolo 3 (esplosioni_del_capitolo_3.gd).
+	condizioni.append_array(EsplosioniDelCapitolo3.condizioni_del_reset(p))
+	var dal_reset := p.album.al_reset(p.classe, condizioni)
+	riepilogo["voci"] = p.voci_dei_venti.map(func(v): return v + " (dai venti)") + dal_reset + traguardi
+	EsplosioniDelCapitolo3.dopo_il_reset(p, dal_reset, riepilogo)
+	# L'esito raro della molto massiccia: il collasso diretto da il buco nero e la metallicita normale, e il
+	# riepilogo prende il suo nome (R-COS-257, R-COS-738).
+	if "Collasso diretto, senza supernova" in dal_reset:
+		riepilogo["nome"] = "Collasso diretto"
+	p.resti.append(Classi.profilo(p.classe)["resto"])
+	# Il capitolo 4: il censimento, l'apertura, le voci dell'album Galassia e il bonus della run dopo (capitolo_4.gd).
+	Capitolo4.al_reset(p, riepilogo)
+	# Il capitolo 5: i pianeti del disco, le voci rare del disco, l'apertura e il disco protoplanetario (capitolo_5.gd).
+	Capitolo5.al_reset(p, riepilogo)
+	# Il capitolo 6: l'apertura (capitolo_6.gd); la run del Sole parte dopo, con la run nuova.
+	Capitolo6.al_reset(p, riepilogo)
+	# Il capitolo 7: la mappa scorre con la massa che la stella ha portato al censimento (R-COS-481), poi l'apertura
+	# (capitolo_7.gd, ragnatela.gd). Prima degli achievement, come nel simulatore.
+	Capitolo7.al_reset(p, riepilogo, float((riepilogo.get("censimento", {}) as Dictionary).get("massa", 0.0)))
+	p.ultime_durate[p.classe] = (p.secondi_all_avviso if p.avviso else p.secondi_di_run) / 60.0
+	# Gli achievement (R-COS-548), dopo i contatori e gli album, come nel simulatore.
+	var arrivati := p.achievement.al_reset(p.numero_run, guadagno, p.album,
+		func(e): return Tavola.livello(p.elementi_totali.get(e, NumeroGrande.zero()), Tavola.soglia(e)),
+		p.prodotto_dal_generatore)
+	var scorta_dopo := {}
+	# La scorta d'idrogeno degli achievement del Grumo, arrivati al tocco in questa run.
+	if not p.idrogeno_alla_run_dopo.e_zero():
+		scorta_dopo["idrogeno"] = p.idrogeno_alla_run_dopo
+		p.idrogeno_alla_run_dopo = NumeroGrande.zero()
+	for a in arrivati:
+		if a.has("metallicita"):
+			p.metallicita_spendibile = Partita._intera(p.metallicita_spendibile.piu(a["metallicita"]))
+		for e in a.get("scorta", {}):
+			scorta_dopo[e] = scorta_dopo.get(e, NumeroGrande.zero()).piu(a["scorta"][e])
+		# La scorta di ferro entra nel totale prodotto, prima della run dopo, come nel simulatore (R-COS-996).
+		if a.has("ferro_alla_tavola"):
+			p._aggiungi_al_totale("ferro", a["ferro_alla_tavola"])
+	if arrivati.any(func(a): return a.has("copie")):
+		# Le copie in piu possono aprire uno strato di Destini stellari: il bonus si rilegge.
+		p.album.accrescimento = p.album.bonus_destini()
+	# Lo strato 2 dei quattro isotopi del prologo: una copia quando il loro elemento sale di livello nella
+	# Tavola, con i totali di dopo il reset (R-COS-905). Viene dopo gli achievement, come nel simulatore.
+	# Sono voci di Isotopi: alzano il guadagno offline, non l'accrescimento.
+	riepilogo["voci"] += p.album.isotopi_del_prologo(func(e): return Tavola.livello_di(p, e))
+	# Lo strato 2 dell'uranio-238, del potassio-40 e del cloro-36 della run del Sole, con il totale del loro elemento
+	# (A-COS-166): anche questo dopo gli achievement, come nel simulatore.
+	riepilogo["voci"] += Capitolo6.isotopi_verso_lo_strato_2(p)
+	riepilogo["achievement"] = p.achievement_della_run + arrivati
+	riepilogo["totale_dopo"] = p.metallicita_totale
+	riepilogo["spendibile_dopo"] = p.metallicita_spendibile
+	p._apri_il_capitolo_3()
+	# Il capitolo che questo reset apre, se ne apre uno: il riepilogo lo annuncia (R-COS-744).
+	riepilogo["capitolo_nuovo"] = p.capitolo() if p.capitolo() > capitolo_prima else 0
+	p.numero_run += 1
+	p._nuova_run()
+	# Se il capitolo 6 e aperto e la run del Sole non c'e ancora stata, la run nuova e la run del Sole (R-COS-606).
+	Capitolo6.dopo_il_reset(p, riepilogo)
+	# La scorta vale per la run dopo, e per lei sola.
+	p.scorta = scorta_dopo
+	p.al_reset = true
+	# La spinta della Fusione che aspetta la run nuova: il riepilogo la dice (R-COS-1323).
+	riepilogo["spinta_in_attesa"] = p.banco.spinta_in_attesa
+	return riepilogo

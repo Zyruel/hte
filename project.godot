@@ -1,0 +1,42 @@
+; Engine configuration file.
+; It's best edited using the editor UI and not directly,
+; since the parameters that go here are not all obvious.
+;
+; Format:
+;   [section] ; section goes between []
+;   param=value ; assign values to parameters
+
+config_version=5
+
+[application]
+
+config/name="Hydrogen to Everything"
+config/description="Prototipo del capitolo 1: Run, Tavola, Album e Albero (prompt 57 e 60)"
+config/version="1.0.0-alpha.1"
+run/main_scene="res://scene/principale.tscn"
+# L'icona del gioco: il tassello dell'idrogeno, scelto nel design (passo 8 della scaletta). La disegna
+# tools/hte_icona.py, che scrive anche i tre strati dell'icona adattiva di Android in icona/.
+config/icon="res://icona/icona.svg"
+config/features=PackedStringArray("4.7", "GL Compatibility")
+run/max_fps=30
+run/low_processor_mode=true
+# Nel web il tetto e la pausa qui sopra li spegne principale.gd all'avvio (R-GEN-402): in Godot 4.7.2 la pagina
+# a un solo thread aspetta tra un fotogramma e l'altro girando a vuoto. Il tetto lo fa la pagina.
+# Il gesto indietro di Android non chiude il gioco: lo gestisce principale.gd (R-GEN-354).
+config/quit_on_go_back=false
+
+[display]
+
+window/size/viewport_width=720
+window/size/viewport_height=1600
+window/size/window_width_override=405
+window/size/window_height_override=900
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+window/handheld/orientation=1
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+textures/vram_compression/import_etc2_astc=true

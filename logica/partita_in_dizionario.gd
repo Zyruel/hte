@@ -1,0 +1,232 @@
+class_name PartitaInDizionario
+extends RefCounted
+## La partita come dizionario di numeri e testi, da scrivere in JSON, e la partita riletta da un dizionario: il
+## salvataggio (salvataggio.gd) e il codice della partita (codice_della_partita.gd) passano da qui. Spostato da
+## partita.gd il 2026-11-27 (sessione 9b-3 della scaletta), quando partita.gd stava per superare gli 80 KB (R-GEN-365,
+## A-GEN-099, scelta di design: "Spazio per i capitoli"): il testo delle funzioni e quello di prima, con "p." davanti a
+## cio che e della partita.
+##
+## Sono funzioni "static", come quelle di offline.gd: non hanno uno stato loro. La partita tiene a_dizionario e
+## da_dizionario con i nomi di prima, che chiamano queste: la vista e le prove non cambiano.
+## Da qui si chiamano anche _intera e _apri_il_capitolo_3 della partita: in GDScript il trattino basso dice "di uso
+## interno", non chiude la funzione, e restano nella partita perche le usa anche la run.
+
+
+## Tutta la partita come dizionario di numeri e testi, da scrivere in JSON.
+static func a_dizionario(p: Partita) -> Dictionary:
+	var d := {
+		"versione": 1,
+		"fase": int(p.fase),
+		"idrogeno_dei_tap": p.idrogeno_dei_tap,
+		"livelli": p.livelli.duplicate(),
+		"avviso": p.avviso,
+		"secondi_di_run": p.secondi_di_run,
+		"numero_run": p.numero_run,
+		"metallicita_totale": p.metallicita_totale.a_dizionario(),
+		"metallicita_spendibile": p.metallicita_spendibile.a_dizionario(),
+		"prodotto": _dizionario_di_numeri(p.prodotto),
+		"speso": _dizionario_di_numeri(p.speso),
+		"speso_dal_generatore": p.speso_dal_generatore.map(func(x): return x.a_dizionario()),
+		"elementi_totali": _dizionario_di_numeri(p.elementi_totali),
+		"barra": p.barra.a_dizionario(),
+		"album": p.album.a_dizionario(),
+		"albero": p.albero.a_dizionario(),
+		"al_reset": p.al_reset,
+		"secondi_all_accensione": p.secondi_all_accensione,
+		"resto_venti": p.resto_venti,
+		"dalle_righe": _dizionario_di_numeri(p.dalle_righe),
+		"achievement": p.achievement.a_dizionario(),
+		"achievement_della_run": p.achievement_della_run.map(func(a): return _achievement_a_dizionario(a)),
+		"idrogeno_alla_run_dopo": p.idrogeno_alla_run_dopo.a_dizionario(),
+		"scorta": _dizionario_di_numeri(p.scorta),
+		"elio_dal_litio": p.elio_dal_litio.a_dizionario(),
+		"prodotto_dal_generatore": p.prodotto_dal_generatore.map(func(x): return x.a_dizionario()),
+		"voci_dei_venti": p.voci_dei_venti.duplicate(),
+		"eventi": p.eventi.a_dizionario(),
+		"tocco": p.tocco.a_dizionario(),
+		"classe": p.classe,
+		"secondi_all_avviso": p.secondi_all_avviso,
+		"ultime_durate": p.ultime_durate.duplicate(),
+		"resti": p.resti.duplicate(),
+		"compagno": p.compagno.a_dizionario(),
+		"capitolo_aperto": p.capitolo_aperto,
+		"banco": p.banco.a_dizionario(),
+		"prologo": p.prologo.a_dizionario(),
+		"censimento": p.censimento.a_dizionario(),
+		"ragnatela": p.ragnatela.a_dizionario(),
+		"finale": p.finale.a_dizionario(),
+		"metalli_trattenuti": p.metalli_trattenuti,
+		"disco": p.disco.a_dizionario(),
+		"run_del_sole": p.run_del_sole.a_dizionario(),
+		"e_la_run_del_sole": p.e_la_run_del_sole,
+		"sole_fatto": p.sole_fatto,
+		"classe_prima_del_sole": p.classe_prima_del_sole,
+		"voci_della_run_del_sole": p.voci_della_run_del_sole.duplicate(),
+		"chiusura_del_sole": p.chiusura_del_sole,
+		"pagina_fissa": p.pagina_fissa.duplicate(),
+		"eta_della_pagina": p.eta_della_pagina,
+		"isotopi_del_sole_all_arrivo": p.isotopi_del_sole_all_arrivo.duplicate(),
+		"polvere_della_chiusura_del_sole": p.polvere_della_chiusura_del_sole,
+		"polvere_dal_sole": p.polvere_dal_sole,
+	}
+	return d
+
+
+static func da_dizionario(d: Dictionary) -> Partita:
+	var p := Partita.new()
+	p.fase = int(d.get("fase", 0)) as Partita.Fase
+	p.idrogeno_dei_tap = float(d.get("idrogeno_dei_tap", 0.0))
+	var salvati: Array = d.get("livelli", [])
+	for k in mini(salvati.size(), p.livelli.size()):
+		p.livelli[k] = int(salvati[k])
+	p.avviso = bool(d.get("avviso", false))
+	p.secondi_di_run = float(d.get("secondi_di_run", 0.0))
+	p.numero_run = int(d.get("numero_run", 1))
+	# Un salvataggio di prima della 1.1.5 puo avere 3,9999999999999996 al posto di 4: si riporta all'intero.
+	p.metallicita_totale = Partita._intera(NumeroGrande.da_dizionario(d.get("metallicita_totale", {})))
+	p.metallicita_spendibile = Partita._intera(NumeroGrande.da_dizionario(d.get("metallicita_spendibile", {})))
+	p.prodotto = _numeri_da_dizionario(d.get("prodotto", {}))
+	p.speso = _numeri_da_dizionario(d.get("speso", {}))
+	var spese: Array = d.get("speso_dal_generatore", [])
+	for k in mini(spese.size(), p.speso_dal_generatore.size()):
+		p.speso_dal_generatore[k] = NumeroGrande.da_dizionario(spese[k])
+	p.elementi_totali = _numeri_da_dizionario(d.get("elementi_totali", {}))
+	p.barra = VociDellaBarra.da_dizionario(d.get("barra", {}))
+	p.album = Album.da_dizionario(d.get("album", {}))
+	p.albero = Albero.da_dizionario(d.get("albero", {}))
+	# Un salvataggio di prima della 2.4.0: i nodi degli eventi tornano a zero e la metallicita spesa per loro torna
+	# spendibile (scelta di design). "rimborso" resta nell'albero, perche la Novita lo possa dire; non si salva.
+	p.metallicita_spendibile = p.metallicita_spendibile.piu(p.albero.rimborso)
+	p.al_reset = bool(d.get("al_reset", false))
+	p.secondi_all_accensione = float(d.get("secondi_all_accensione", 0.0))
+	p.resto_venti = float(d.get("resto_venti", 0.0))
+	p.dalle_righe = _numeri_da_dizionario(d.get("dalle_righe", {}))
+	p.achievement = Achievement.da_dizionario(d.get("achievement", {}))
+	# I passi degli achievement degli eventi stanno negli achievement; l'album li legge da li.
+	p.album.passi_degli_achievement = p.achievement.passi_in_piu()
+	p.achievement_della_run = Array(d.get("achievement_della_run", [])).map(
+		func(a): return _achievement_da_dizionario(a))
+	if d.has("idrogeno_alla_run_dopo"):
+		p.idrogeno_alla_run_dopo = NumeroGrande.da_dizionario(d["idrogeno_alla_run_dopo"])
+	p.voci_dei_venti = Array(d.get("voci_dei_venti", []))
+	if d.has("eventi"):
+		p.eventi = Eventi.da_dizionario(d["eventi"])
+	if d.has("tocco"):
+		p.tocco = Tocco.da_dizionario(d["tocco"])
+	# Un salvataggio di prima della 0.6: la prima run e finita se c'e stato un reset, e le caselle della
+	# Tavola sono quelle degli elementi gia prodotti.
+	var album_salvato: Dictionary = d.get("album", {})
+	if not album_salvato.has("prima_run"):
+		p.album.prima_run = p.numero_run == 1
+	if not album_salvato.has("elementi_visti"):
+		for elemento in p.elementi_totali.keys() + p.prodotto.keys():
+			if not elemento in p.album.elementi_visti:
+				p.album.elementi_visti.append(elemento)
+	p.scorta = _numeri_da_dizionario(d.get("scorta", {}))
+	# Un salvataggio di prima della 1.1.7 non ha la scorta del litio: zero.
+	if d.has("elio_dal_litio"):
+		p.elio_dal_litio = NumeroGrande.da_dizionario(d["elio_dal_litio"])
+	var prodotti: Array = d.get("prodotto_dal_generatore", [])
+	for k in mini(prodotti.size(), p.prodotto_dal_generatore.size()):
+		p.prodotto_dal_generatore[k] = NumeroGrande.da_dizionario(prodotti[k])
+	# Il capitolo 2 (prompt 75). Un salvataggio di prima della 2.1.0 e tutto di stelle massicce: ogni reset
+	# ha lasciato una stella di neutroni.
+	p.classe = String(d.get("classe", Classi.MASSICCIA))
+	if not Classi.PROFILI.has(p.classe):
+		p.classe = Classi.MASSICCIA
+	p.secondi_all_avviso = float(d.get("secondi_all_avviso", p.secondi_di_run if p.avviso else 0.0))
+	var durate: Dictionary = d.get("ultime_durate", {})
+	for c in durate:
+		p.ultime_durate[c] = float(durate[c])
+	if d.has("resti"):
+		p.resti = Array(d["resti"])
+	else:
+		for i in p.numero_run - 1:
+			p.resti.append("stella di neutroni")
+	# Il capitolo 3 (prompt 78): una partita di prima della 2.3.0 che ha gia i tre resti e la soglia lo apre qui.
+	if d.has("compagno"):
+		p.compagno = Compagno.da_dizionario(d["compagno"])
+	p.capitolo_aperto = capitolo_aperto_del_salvataggio(d)
+	p.banco = Banco.da_dizionario(d.get("banco", {}))
+	# Il prologo (R-GEN-422): un salvataggio di una versione senza prologo non ha la sua chiave. Quella partita il
+	# prologo lo ha gia fatto, e una finestra chiedera una volta se guardarlo.
+	if d.has("prologo"):
+		p.prologo = Prologo.da_dizionario(d["prologo"])
+	else:
+		p.prologo = Prologo.gia_fatto(true)
+	p._apri_il_capitolo_3()
+	# Il capitolo 4: un salvataggio di prima della 2.6.0 non ha il censimento, e lo ricostruisce dai resti (R-COS-1306).
+	p.censimento = Censimento.da_dizionario(d["censimento"]) if d.has("censimento") else Censimento.dai_resti(p.resti)
+	p.metalli_trattenuti = float(d.get("metalli_trattenuti", 1.0))
+	# Il disco della run riparte com'era; un salvataggio di prima della 2.9.0 non ce l'ha.
+	p.disco = Disco.da_dizionario(d.get("disco", {}))
+	# La run del Sole riparte com'era; un salvataggio di prima della 2.12.0 non ce l'ha.
+	p.run_del_sole = RunDelSole.da_dizionario(d.get("run_del_sole", {}))
+	# Il capitolo 7 (2.17.0): un salvataggio di prima ha la mappa vuota, e il capitolo si apre al prossimo reset se ci
+	# sono le condizioni.
+	p.ragnatela = Ragnatela.da_dizionario(d.get("ragnatela", {}))
+	p.finale = Finale.da_dizionario(d.get("finale", {}))
+	p.e_la_run_del_sole = bool(d.get("e_la_run_del_sole", false))
+	p.sole_fatto = bool(d.get("sole_fatto", false))
+	p.classe_prima_del_sole = String(d.get("classe_prima_del_sole", Classi.MASSICCIA))
+	p.voci_della_run_del_sole = Array(d.get("voci_della_run_del_sole", []))
+	p.chiusura_del_sole = bool(d.get("chiusura_del_sole", false))
+	# La pagina fissa e lo strato 2 del Sistema Solare: un salvataggio di prima della 2.13.0 non li ha. Se la run del Sole
+	# era gia chiusa, la pagina resta vuota e non decade: e una partita di prova, fatta prima che il decadimento ci fosse.
+	var pagina: Dictionary = d.get("pagina_fissa", {})
+	p.pagina_fissa = {}
+	for e in pagina:
+		p.pagina_fissa[e] = float(pagina[e])
+	p.eta_della_pagina = float(d.get("eta_della_pagina", 0.0))
+	var arrivo: Dictionary = d.get("isotopi_del_sole_all_arrivo", {})
+	p.isotopi_del_sole_all_arrivo = {}
+	for v in arrivo:
+		p.isotopi_del_sole_all_arrivo[v] = float(arrivo[v])
+	p.polvere_della_chiusura_del_sole = float(d.get("polvere_della_chiusura_del_sole", -1.0))
+	p.polvere_dal_sole = float(d.get("polvere_dal_sole", 0.0))
+	# I livelli della tavola vengono dai totali appena letti.
+	p.aggiorna_righe()
+	# Un salvataggio che ha gia passato la soglia della nana rossa senza averla (di prima della 2.2.2).
+	ResetDellaPartita.traguardi_della_metallicita(p)
+	return p
+
+
+## Il capitolo aperto di un salvataggio. Dal prompt 81 e un numero, "capitolo_aperto"; un salvataggio di prima ha i
+## quattro booleani "capitolo_3_aperto" ... "capitolo_6_aperto", e il capitolo aperto e il piu avanti che dice vero.
+## Uno di prima della 2.3.0 non ha nemmeno quelli: parte da 0, e il capitolo 3 lo apre poi _apri_il_capitolo_3.
+static func capitolo_aperto_del_salvataggio(d: Dictionary) -> int:
+	if d.has("capitolo_aperto"):
+		return int(d["capitolo_aperto"])
+	for n in [6, 5, 4, 3]:
+		if bool(d.get("capitolo_%d_aperto" % n, false)):
+			return n
+	return 0
+
+
+static func _dizionario_di_numeri(numeri: Dictionary) -> Dictionary:
+	var d := {}
+	for chiave in numeri:
+		d[chiave] = numeri[chiave].a_dizionario()
+	return d
+
+
+static func _numeri_da_dizionario(d: Dictionary) -> Dictionary:
+	var numeri := {}
+	for chiave in d:
+		numeri[chiave] = NumeroGrande.da_dizionario(d[chiave])
+	return numeri
+
+
+## Un achievement degli eventi per il salvataggio: la scorta d'idrogeno e un NumeroGrande.
+static func _achievement_a_dizionario(a: Dictionary) -> Dictionary:
+	var d := a.duplicate()
+	if a.has("idrogeno"):
+		d["idrogeno"] = a["idrogeno"].a_dizionario()
+	return d
+
+
+static func _achievement_da_dizionario(d: Dictionary) -> Dictionary:
+	var a := d.duplicate()
+	if d.has("idrogeno"):
+		a["idrogeno"] = NumeroGrande.da_dizionario(d["idrogeno"])
+	return a

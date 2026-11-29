@@ -1,0 +1,10 @@
+# La cache dell'editor di Godot: si rigenera da sola aprendo il progetto
+.godot/
+
+# I file esportati (il programma per il PC, l'APK, la pagina web): si rifanno con l'export
+esportazioni/
+
+# Le chiavi di firma non entrano mai in git: stanno fuori dal progetto (tools/README.md), e questa
+# riga e una sicurezza in piu se una finisce qui per sbaglio.
+*.keystore
+*.jks
