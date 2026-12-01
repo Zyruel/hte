@@ -38,8 +38,10 @@ const QUOTA_DEL_LAMPO := 0.1
 ## Vero se nella run c'e la binaria a raggi X: dal capitolo 3, la stella molto massiccia con la stella di neutroni al
 ## posto (R-COS-262). La vista la disegna; la voce arriva al reset.
 static func binaria(p: Partita) -> bool:
+	# Con l'albero degli elementi solo con il nodo Binaria a raggi X (R-COS-1641).
 	return p.capitolo() >= 3 and p.classe == Classi.MOLTO_MASSICCIA \
-		and p.compagno.resto == Compagno.STELLA_DI_NEUTRONI
+		and p.compagno.resto == Compagno.STELLA_DI_NEUTRONI \
+		and AlberoDegliElementi.aperto(p.albero, AlberoDegliElementi.BINARIA)
 
 
 # ---------- la Supernova magnetorotazionale ----------
@@ -47,7 +49,9 @@ static func binaria(p: Partita) -> bool:
 ## Vero se il reset di questa run puo dare la Supernova magnetorotazionale: la stella massiccia, dal capitolo 3, con il
 ## nodo Rotazione comprato (R-COS-264). Il capitolo e quello di prima del reset, come nel simulatore.
 static func magnetorotazionale_possibile(p: Partita) -> bool:
-	return p.capitolo() >= 3 and p.classe == Classi.MASSICCIA and p.albero.livello("rotazione") > 0
+	# Con l'albero degli elementi solo con il nodo Supernova magnetorotazionale (R-COS-1641).
+	return p.capitolo() >= 3 and p.classe == Classi.MASSICCIA and p.albero.livello("rotazione") > 0 \
+		and AlberoDegliElementi.aperto(p.albero, AlberoDegliElementi.MAGNETOROTAZIONALE)
 
 
 ## Gli elementi di una Supernova magnetorotazionale (R-COS-568): l'europio e gli altri in rapporto all'europio.

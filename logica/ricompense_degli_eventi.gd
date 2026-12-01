@@ -45,14 +45,14 @@ static func condizioni(p: Partita) -> Dictionary:
 		for nome in Eventi.NOMI:
 			nessuno[nome] = false
 		return nessuno
-	return {
+	var condizioni := {
 		"Grumo di gas in caduta": partita_iniziata,
 		"Berillio-8": p.fase == Partita.Fase.ACCESA and p.livelli[2] > 0,
 		"Raggio cosmico": p.fase == Partita.Fase.ACCESA and p.primo_reset_fatto(),
-		# Il capitolo 2, con la nana rossa nell'album (R-COS-339), con la stella accesa di qualunque classe: le
-		# nane rosse giovani della galassia brillano anche mentre si gioca un'altra stella.
-		"Brillamento di nana rossa": p.fase == Partita.Fase.ACCESA and p.capitolo() >= 2 \
-			and p.album.copie_di("Nana rossa") > 0,
+		# Con la nana rossa nell'album (R-COS-339), con la stella accesa di qualunque classe: le nane rosse giovani della
+		# galassia brillano anche mentre si gioca un'altra stella. Il capitolo 2 lo chiede il suo nodo (dal capitolo 2),
+		# come nel simulatore: con l'albero degli elementi il capitolo 2 si apre con la stella molto massiccia.
+		"Brillamento di nana rossa": p.fase == Partita.Fase.ACCESA and p.album.copie_di("Nana rossa") > 0,
 		# Il capitolo 3: dopo ogni kilonova (R-COS-340, esplosioni_del_capitolo_3.gd).
 		EsplosioniDelCapitolo3.LAMPO: EsplosioniDelCapitolo3.lampo_possibile(p),
 		# Il capitolo 4: sulla stella accesa di ogni classe, fino alla chiusura, dal capitolo 4 (R-COS-913). Finche
@@ -71,6 +71,10 @@ static func condizioni(p: Partita) -> Dictionary:
 		# dell'inizio della run. Dalla decade 11 dell'orologio la mappa e ferma e lo Scontro non compare piu (R-COS-658).
 		SCONTRO: p.fase == Partita.Fase.ACCESA and p.aperto_il_capitolo(7) and not p.finale.mappa_ferma() 			and not p.ragnatela.ammassi(Capitolo7.livelli_dei_nodi(p)).is_empty(),
 	}
+	# Un evento il cui nodo non e comprato non compare (R-COS-1451).
+	for nome in condizioni:
+		condizioni[nome] = condizioni[nome] and AlberoDegliElementi.evento_comprato(p.albero, nome)
+	return condizioni
 
 
 ## Fa passare "secondi" per gli eventi. Lo chiama la vista solo con la Run davanti e senza finestre
@@ -217,7 +221,7 @@ static func _frammenti_del_raggio(p: Partita) -> Array:
 	var arrivati := []
 	for i in quanti:
 		var ottenuti: Array = ["litio", "berillio", "boro"].filter(
-			func(e): return p.album.copie_dell_elemento(e) > 0)
+			func(e): return p.album.copie_dell_elemento(e) > 0 and AlberoDegliElementi.elemento_aperto(p.albero, e))
 		var elemento: String = elemento_del_frammento(p, ottenuti)
 		p.album.copia_dell_elemento(elemento)
 		arrivati.append(elemento)

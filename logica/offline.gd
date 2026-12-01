@@ -72,7 +72,7 @@ static func prossimo_evento(p: Partita, fino_alla_fine: bool) -> float:
 			var manca_disponibile: float = p.costo(k, 1).meno(p.disponibile(paga)).a_float()
 			var entrata_piena := entrata * (2.0 if k < 2 else 1.0)
 			attesa = minf(attesa, maxf(maxf(manca, 0.0) / entrata, maxf(manca_disponibile, 0.0) / entrata_piena))
-	var al_secondo := p.produzione_al_secondo(p.ultimo_della_catena()).a_float()
+	var al_secondo := p.produzione_verso_la_fine().a_float()
 	if al_secondo > 0.0:
 		var adesso := p.quantita_prodotta(p.prodotto_di_fine_vita()).a_float()
 		if fino_alla_fine and not p.arrivata_alla_fine():

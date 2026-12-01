@@ -13,7 +13,7 @@ extends "res://prove/base_delle_prove.gd"
 ## Il giocatore simulato del simulatore: divide l'idrogeno a meta tra accrescimento e fusione
 ## dell'idrogeno, compra tutto appena puo, e salta da un acquisto al successivo.
 func prova_della_prima_run() -> void:
-	var p := Partita.new()
+	var p := _partita_di_oggi()
 	p.avanza(R.SOGLIA_DI_INNESCO / (R.TAP_AL_SECONDO * R.IDROGENO_PER_TAP))
 	p.tieni_premuto(R.SOGLIA_DI_INNESCO / (R.TAP_AL_SECONDO * R.IDROGENO_PER_TAP))
 	var accensioni := []
@@ -62,7 +62,7 @@ func prova_della_prima_run() -> void:
 func prova_della_prima_run_con_i_grumi() -> void:
 	const GRUMO := "Grumo di gas in caduta"
 	const ATTESA_MEDIA := 45.0
-	var p := Partita.new()
+	var p := _partita_di_oggi()
 	p.eventi.stato[GRUMO]["attesa"] = ATTESA_MEDIA / 3.0
 	var grumi_nell_innesco := 0
 	var grumi := 0
@@ -119,7 +119,8 @@ func prove_dell_albero() -> void:
 	for v in dal_simulatore["venti_e_rotazione"]:
 		attesi.append([v["totale"], v["venti"], v["azoto"], v["fattore_di_resa"]])
 	for atteso in attesi:
-		var p := _partita_con({"venti": 2, "rotazione": 1})
+		# La Rotazione con il nodo Azoto, suo genitore nell'albero degli elementi (R-COS-1453): l'azoto si apre con lui.
+		var p := _partita_con({"venti": 2, "rotazione": 1, "cno": 1})
 		p.metallicita_totale = NumeroGrande.da(atteso[0])
 		_gioca_fino_all_avviso(p)
 		controlla(vicini(p.venti_della_run(), atteso[1], 1e-6), "venti a totale %d: %.5f, il simulatore dice %.5f" % [
@@ -136,7 +137,7 @@ func prove_dell_albero() -> void:
 		"con l'acquisto automatico la prima run arriva all'avviso al secondo %.4f, come il simulatore" % dal_simulatore["secondo_dell_avviso"])
 	controlla(_partita_con({}).compra_da_solo() == 0, "senza il nodo Rotazione non si compra da solo")
 	# Comprare i nodi: solo al reset, con la metallicita spendibile.
-	var p := Partita.new()
+	var p := _partita_di_oggi()
 	_gioca_fino_all_avviso(p)
 	controlla(not p.puo_comprare_nodo("cno"), "durante la run i nodi non si comprano (R-COS-740)")
 	p.fai_reset()
@@ -175,7 +176,7 @@ func prova_delle_righe() -> void:
 	for run in dal_simulatore["run"]:
 		righe_attese.append(run["righe"])
 		totali_attesi.append(run["totali"])
-	var p := Partita.new()
+	var p := _partita_di_oggi()
 	for elemento in partenza:
 		p.elementi_totali[elemento] = NumeroGrande.da(partenza[elemento])
 	p._nuova_run()
@@ -202,7 +203,7 @@ func prova_delle_righe() -> void:
 				"run %d, totale di %s: %f, il simulatore dice %f" % [n + 1, elemento, nel_gioco, totali_attesi[n][elemento]])
 	# Un conto a parte: nella prima run il sodio e quello della prima run senza righe (17,6924) per la
 	# riga dell'azoto al livello 3, 1 + 3 x 0,08; il ferro in piu e il nichel dell'esplosione (309,8) per 0,16.
-	var q := Partita.new()
+	var q := _partita_di_oggi()
 	q.elementi_totali["azoto"] = NumeroGrande.da(Tavola.soglia("azoto") * 9.0)
 	q.elementi_totali["nichel"] = NumeroGrande.da(Tavola.soglia("nichel") * 4.0)
 	q._nuova_run()
@@ -213,7 +214,7 @@ func prova_delle_righe() -> void:
 	controlla(vicini(r["ferro"].a_float(), 10000.0, 1e-9), "il ferro della run, che fa la metallicita, non cambia (R-COS-188)")
 	# La riga del generatore mostra tutti i suoi prodotti (R-COS-765): la fusione del carbonio da anche il sodio,
 	# alzato dalla riga dell'azoto; la somma delle quantita al secondo e quella che avanza() aggiunge.
-	var s := Partita.new()
+	var s := _partita_di_oggi()
 	s.elementi_totali["azoto"] = NumeroGrande.da(Tavola.soglia("azoto") * 9.0)
 	s._nuova_run()
 	_gioca_fino_all_avviso(s)
@@ -243,7 +244,7 @@ func prova_degli_achievement() -> void:
 	var dal_simulatore: Dictionary = caso("contro_il_simulatore/achievement")
 	var attese: Array = dal_simulatore["run"]
 	var isotopi := ["Deuterio", "Elio-3", "Elio-4", "Litio-7"]
-	var p := Partita.new()
+	var p := _partita_di_oggi()
 	for n in attese.size():
 		var atteso: Dictionary = attese[n]
 		var secondi := _gioca_fino_all_avviso(p)
@@ -287,7 +288,7 @@ func prova_degli_achievement() -> void:
 		and riletta.album.copie_di("Deuterio") == 3 and riletta.album.copie_di("Elio-4") == 3,
 		"una copia per reset, e nessuna oltre lo strato 2")
 	# La scorta paga ma non e prodotta: non conta per la tavola.
-	var q := Partita.new()
+	var q := _partita_di_oggi()
 	q.scorta = {"elio": NumeroGrande.da(1000.0)}
 	q.tieni_premuto(50.0)
 	controlla(q.disponibile("elio").a_float() == 1000.0 and q.quantita_prodotta("elio").e_zero(),
@@ -302,7 +303,7 @@ func prova_degli_achievement() -> void:
 func prova_dell_offline_automatico() -> void:
 	var dal_simulatore: Dictionary = caso("contro_il_simulatore/offline_automatico")
 	var avvisi: Array = dal_simulatore["avvisi"]
-	var p := _partita_con({"rotazione": 1, "reset_auto": 1})
+	var p := _partita_con({"rotazione": 1, "reset_auto": 1, "cno": 1})
 	p.album.copie["Pulsar"] = 3
 	p.album.copie["Magnetar"] = 3
 	var esito := p.gioca_offline(avvisi[0] + avvisi[1] + 500.0)
@@ -318,10 +319,10 @@ func prova_dell_offline_automatico() -> void:
 	controlla(p.metallicita_spendibile.a_float() == dal_simulatore["spendibile"]
 		and esito["metallicita_offline"].a_float() == dal_simulatore["spendibile"],
 		"offline la metallicita spendibile si accumula: %d, come il simulatore (R-COS-556)" % dal_simulatore["spendibile"])
-	controlla(p.albero.livello("cno") == 0, "offline non si comprano nodi")
+	controlla(p.albero.livello("cno") == 1 and p.albero.livello("arricchimento") == 0, "offline non si comprano nodi")
 	# Dopo acquisti fatti a mano (tutto l'idrogeno nell'accrescimento) la parte della fusione dell'idrogeno basta ma
 	# l'idrogeno da spendere no: l'acquisto automatico aspetta che ce ne sia, e il tempo va avanti lo stesso.
-	var a_mano := _partita_con({"rotazione": 1, "reset_auto": 1})
+	var a_mano := _partita_con({"rotazione": 1, "reset_auto": 1, "cno": 1})
 	a_mano.tieni_premuto(50.0)
 	a_mano.avanza(30.0)
 	a_mano.compra(0, a_mano.quanti_al_massimo(0))
@@ -381,6 +382,8 @@ func prova_dei_venti_e_delle_caselle() -> void:
 	_gioca_fino_all_avviso(t)
 	t.fai_reset()
 	t.albero.livelli["rotazione"] = 1
+	# Con l'albero degli elementi l'azoto si apre con il nodo Azoto, genitore della Rotazione (R-COS-1453, R-COS-1440).
+	t.albero.livelli["cno"] = 1
 	t._nuova_run()
 	t.album.mostrate_nella_run = DatiDegliAlbum.CASELLE_PER_RUN
 	_gioca_fino_all_avviso(t)
@@ -418,10 +421,23 @@ func prova_dei_costi_di_tutti_i_nodi() -> void:
 			id, Albero.costi_del_nodo(id), attesi])
 		controlla(int(n.get("dal_capitolo", 1)) == int(dal_simulatore[id]["dal_capitolo"]),
 			"%s c'e dallo stesso capitolo del simulatore, il %d" % [id, int(dal_simulatore[id]["dal_capitolo"])])
+	# I nodi del simulatore che non sono nodi di oggi sono i nodi nuovi dell'albero degli elementi (prompt 91): ci sono tutti
+	# nel prototipo, e quelli che si comprano costano come nel simulatore; quelli del tronco non si comprano.
 	var fuori := []
 	for id in dal_simulatore:
-		if Albero.dati_del_nodo(id).is_empty() and int(dal_simulatore[id]["dal_capitolo"]) <= ultimo_capitolo:
-			fuori.append(id)
+		if not Albero.dati_del_nodo(id).is_empty():
+			continue
+		var n := Albero.nodo_dell_albero(id)
+		if n.is_empty():
+			if int(dal_simulatore[id]["dal_capitolo"]) <= ultimo_capitolo:
+				fuori.append(id)
+			continue
+		var attesi: Array = dal_simulatore[id]["costi"].map(func(c): return int(c))
+		if n.get("aperto_dall_inizio", false) or n.get("si_apre_giocando", false):
+			controlla(Albero.costi_del_nodo(id).is_empty() and attesi == [0], "%s e del tronco: non si compra" % id)
+		else:
+			controlla(Albero.costi_del_nodo(id) == attesi, "i costi del nodo nuovo %s sono quelli del simulatore: %s, il simulatore dice %s" % [
+				id, Albero.costi_del_nodo(id), attesi])
 	controlla(fuori.is_empty(), "i nodi del simulatore fino al capitolo %d sono tutti nel prototipo, mancano: %s" % [
 		ultimo_capitolo, fuori])
 

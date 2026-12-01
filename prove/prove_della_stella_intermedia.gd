@@ -12,7 +12,7 @@ const CL := preload("res://logica/cattura_lenta.gd")
 ## Una partita di intermedia con l'acquisto automatico (il nodo Rotazione, R-COS-561), che compra come il
 ## giocatore simulato (R-COS-759), accesa e pronta a giocare.
 func _intermedia_accesa() -> Partita:
-	var p := Partita.new()
+	var p := _partita_di_oggi()
 	p.classe = Classi.INTERMEDIA
 	p.albero.livelli["rotazione"] = 1
 	var t0 := R.SOGLIA_DI_INNESCO / (R.TAP_AL_SECONDO * R.IDROGENO_PER_TAP)
@@ -35,7 +35,7 @@ func prova_dei_conti_della_cattura_lenta() -> void:
 			controlla(vicini(uscita.get(e, 0.0), produzione[e], 1e-9),
 				"livello %d, %s al secondo: %s invece di %s" % [livello, e, uscita.get(e, 0.0), produzione[e]])
 	# Al livello 1 esce soprattutto stronzio, dal livello 15 soprattutto piombo (R-COS-525).
-	var primo := Partita.new()
+	var primo := _partita_di_oggi()
 	primo.classe = Classi.INTERMEDIA
 	primo.livelli[CL.INDICE] = 1
 	controlla(primo.produzione_degli_elementi(CL.INDICE)[0][0] == "stronzio", "al livello 1 la cattura lenta da soprattutto stronzio")
@@ -99,7 +99,7 @@ func prova_della_prima_run_contro_il_simulatore() -> void:
 		controlla(vicini(p.quantita_prodotta(e).a_float(), attesi[e], 1e-6),
 			"%s alla chiusura: %s, il simulatore dice %s" % [e, p.quantita_prodotta(e).a_float(), attesi[e]])
 	controlla(p.metallicita_della_formula().a_float() == dal_simulatore["metallicita"],
-		"l'intermedia rende %d: la radice quarta del carbonio della chiusura per 0,5" % dal_simulatore["metallicita"])
+		"l'intermedia rende %d: la radice quarta dei metalli della chiusura per il coefficiente, per 0,5 (R-COS-1448)" % dal_simulatore["metallicita"])
 	controlla(p.venti_della_run() == 0.0, "e niente venti")
 	var r := p.fai_reset()
 	controlla(vicini(r["elementi_dell_esplosione"].get("tecnezio", NumeroGrande.zero()).a_float(), dal_simulatore["tecnezio"], 1e-6),
@@ -190,7 +190,7 @@ func prova_della_fase_lunga() -> void:
 	controlla(q.arrivata_alla_fine() and vicini(q.quantita_prodotta("carbonio").a_float(), dal_simulatore["carbonio_alla_chiusura"], 1e-9),
 		"offline la chiusura arriva con la stessa velocita della fase lunga")
 	# Le altre classi non rallentano.
-	var m := Partita.new()
+	var m := _partita_di_oggi()
 	_gioca_fino_all_avviso(m)
 	controlla(m.avviso and m.velocita_della_stella() == 1.0, "la stella massiccia dopo l'avviso non rallenta")
 
@@ -224,13 +224,17 @@ func prova_dei_generatori_dell_intermedia() -> void:
 	controlla(p.quantita_prodotta("piombo").a_float() > 0.0, "e la cattura lenta da i suoi elementi")
 	# Gli elementi in piu della sua fusione dell'elio (R-COS-526).
 	var altri: Array = p.produzione_degli_elementi(2).map(func(c): return c[0])
+	# Senza il nodo Azoto l'azoto e chiuso, e non esce (R-COS-1440); con il nodo si.
+	controlla(altri == ["carbonio", "ossigeno", "fluoro", "sodio"], "la fusione dell'elio dell'intermedia senza l'Azoto: %s" % [altri])
+	p.albero.livelli["cno"] = 1
+	altri = p.produzione_degli_elementi(2).map(func(c): return c[0])
 	controlla(altri == ["carbonio", "ossigeno", "azoto", "fluoro", "sodio"], "la fusione dell'elio dell'intermedia: %s" % [altri])
 
 
 # ---------- il reset: Nebulosa planetaria (R-COS-233, R-COS-738) ----------
 
 func prova_del_reset_dell_intermedia() -> void:
-	var p := Partita.new()
+	var p := _partita_di_oggi()
 	p.metallicita_totale = NumeroGrande.da(40.0)
 	p.al_reset = true
 	controlla(p.scegli_classe(Classi.INTERMEDIA), "l'intermedia si sceglie dal capitolo 2")
@@ -358,7 +362,9 @@ func prova_della_sezione_dell_intermedia() -> void:
 # ---------- la Tavola oltre lo zinco, i nomi e le istruzioni (R-COS-764, R-GEN-159) ----------
 
 func prova_della_tavola_e_dei_nomi() -> void:
+	# Nel capitolo 1: l'albero di un giocatore sotto la soglia del capitolo 2 (_apri_l_albero).
 	var p := Partita.new()
+	_apri_l_albero(p, 0.0)
 	var caselle := Tavola.caselle(p)
 	# Dalla 2.3.3 la fila arriva al plutonio, il 94 (R-COS-960).
 	controlla(caselle.size() == 94 and caselle[-1]["elemento"] == "plutonio", "la fila arriva al plutonio, il 94")
@@ -368,7 +374,9 @@ func prova_della_tavola_e_dei_nomi() -> void:
 				return c["stato"]
 		return -1
 	controlla(stato_di.call("piombo") == Tavola.Stato.CHIUSA, "nel capitolo 1 il piombo e chiuso")
+	# Il capitolo 2 si apre con il nodo Stella molto massiccia (R-COS-1450).
 	p.metallicita_totale = NumeroGrande.da(40.0)
+	_apri_l_albero(p)
 	controlla(stato_di.call("piombo") == Tavola.Stato.SAGOMA and stato_di.call("tecnezio") == Tavola.Stato.SAGOMA,
 		"nel capitolo 2 piombo e tecnezio sono sagome")
 	controlla(stato_di.call("selenio") == Tavola.Stato.CHIUSA and stato_di.call("oro") == Tavola.Stato.CHIUSA,

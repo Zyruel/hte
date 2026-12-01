@@ -99,7 +99,7 @@ func prova_della_partita_del_simulatore() -> void:
 
 ## Una partita al capitolo 3, a metallicita totale "totale", con "kilonove" kilonove fatte al banco.
 func _al_capitolo_3(totale: float, kilonove: int) -> Partita:
-	var p := Partita.new()
+	var p := _partita_di_oggi()
 	p.metallicita_totale = NumeroGrande.da(totale)
 	p.metallicita_spendibile = NumeroGrande.da(totale)
 	p.apri_il_capitolo(3)

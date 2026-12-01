@@ -112,7 +112,7 @@ func prova_dei_nodi_del_capitolo_3() -> void:
 		controlla(a.ricette_per_run() == effetti["ricette_per_run"][livello], "Inviluppo comune %d: %d ricette per run" % [
 			livello, a.ricette_per_run()])
 	# I nodi del capitolo 3 non ci sono prima del capitolo 3: non si vedono e non si comprano.
-	var p := Partita.new()
+	var p := _partita_di_oggi()
 	controlla(not p.nodo_visibile("accensione_precoce") and not p.nodo_visibile("inviluppo_comune"),
 		"prima del capitolo 3 i suoi nodi non si vedono")
 	# Il compagno con l'Accensione precoce al livello 3: la nova scatta a 102,4 di idrogeno, e da il litio di 102,4.
@@ -149,7 +149,7 @@ func prova_dell_offline() -> void:
 		"il tetto del fattore offline: %f, il simulatore dice %f" % [DatiDegliAlbum.TETTO_OFFLINE, offline["tetto_del_fattore"]])
 	controlla(vicini(DatiDegliAlbum.PASSO_OFFLINE, offline["passo_per_strato"], 1e-12),
 		"il passo per strato: %f, il simulatore dice %f" % [DatiDegliAlbum.PASSO_OFFLINE, offline["passo_per_strato"]])
-	var p := Partita.new()
+	var p := _partita_di_oggi()
 	for coppia in offline["ore_che_contano"]:
 		p.album.copie["Nana rossa"] = int(coppia[0])
 		controlla(vicini(p.ore_offline_che_contano(), coppia[1], 1e-12), "con %d copie della Nana rossa contano %f ore, il simulatore dice %f" % [
@@ -170,46 +170,15 @@ func prova_dell_offline() -> void:
 		"con 300 copie ne contano %s, come il simulatore" % ore_con_300)
 
 
-# ---------- i salvataggi di prima della 2.4.0 ----------
+# ---------- i salvataggi ----------
 
-## I nodi degli eventi di prima avevano tre livelli o uno: con la 2.4.0 tornano a zero, e la metallicita spesa per
-## loro torna spendibile (scelta di design). Gli altri nodi restano.
+## Dall'albero degli elementi (R-COS-1454) un salvataggio di prima non si converte: la conversione della 2.4.0, che
+## rimborsava i nodi degli eventi, non c'e piu, e le prove dei salvataggi di prima sono in
+## prove_dell_albero_degli_elementi.gd. Qui resta: un salvataggio di oggi si rilegge com'e.
 func prova_della_conversione_dei_salvataggi() -> void:
-	var p := Partita.new()
-	var d := p.a_dizionario()
-	d["albero"] = {"livelli": {"cno": 2, "grumo_frequenza": 2, "grumo_raccolta": 1, "raggio_frequenza": 3,
-		"lampo_raccolta": 1}}
-	d["metallicita_spendibile"] = NumeroGrande.da(7.0).a_dizionario()
-	var riletta := Partita.da_dizionario(JSON.parse_string(JSON.stringify(d)))
-	controlla(riletta.albero.livello("cno") == 2, "i nodi che non sono degli eventi restano")
-	controlla(riletta.albero.livello("grumo_frequenza") == 0 and riletta.albero.livello("raggio_frequenza") == 0
-		and riletta.albero.livello("grumo_raccolta") == 0, "i nodi degli eventi tornano a zero")
-	# Rimborso: Grumi piu frequenti 2 + 3, Grumi raccolti 6, Raggi piu frequenti 3 + 5 + 8, Lampi raccolti 10.
-	controlla(vicini(riletta.metallicita_spendibile.a_float(), 7.0 + 5.0 + 6.0 + 16.0 + 10.0),
-		"la metallicita spesa torna spendibile: %s" % riletta.metallicita_spendibile.testo())
-	# Un salvataggio della 2.4.0 si rilegge com'e, senza rimborso.
 	var nuova := _partita_con({"grumo_frequenza": 2})
 	nuova.metallicita_spendibile = NumeroGrande.da(7.0)
 	var di_nuovo := Partita.da_dizionario(JSON.parse_string(JSON.stringify(nuova.a_dizionario())))
 	controlla(di_nuovo.albero.livello("grumo_frequenza") == 2 and vicini(di_nuovo.metallicita_spendibile.a_float(), 7.0),
 		"un salvataggio della 2.4.0 non cambia")
-
-
-# ---------- la lista dell'albero (R-COS-988) ----------
-
-## La schermata dell'albero si costruisce anche senza schermo: costruisci() e aggiorna() leggono la partita. Il titolo
-## del gruppo del capitolo 3 si vede solo con il capitolo 3 aperto, insieme ai suoi nodi.
-func prova_della_lista_dell_albero() -> void:
-	var p := Partita.new()
-	var schermata := SchermataAlbero.new(p)
-	schermata.costruisci()
-	schermata.aggiorna()
-	var gruppo: Dictionary = schermata._gruppi[Albero.GRUPPO_DEL_CAPITOLO_3]
-	controlla(not gruppo["titolo"].visible and gruppo["nodi"] == ["accensione_precoce", "inviluppo_comune", "trasferimento_di_massa"],
-		"nel capitolo 1 il gruppo del capitolo 3 non si vede")
-	p.apri_il_capitolo(3)
-	schermata.aggiorna()
-	controlla(gruppo["titolo"].visible and schermata._righe["inviluppo_comune"]["riga"].visible,
-		"con il capitolo 3 aperto il gruppo e i suoi nodi si vedono")
-	schermata.free()
 

@@ -24,6 +24,8 @@ const VUOTO := "vuoto"
 const NON_E_UN_CODICE := "non_e_un_codice"
 const ROVINATO := "rovinato"
 const VERSIONE_PIU_NUOVA := "versione_piu_nuova"
+## Un codice di prima dell'albero degli elementi (R-COS-1454): la partita non si converte, e il codice si rifiuta.
+const DI_PRIMA_DELL_ALBERO := "di_prima_dell_albero"
 
 
 ## Il codice della partita di adesso. "versione" e la versione del gioco (project.godot), "istante" i
@@ -76,6 +78,8 @@ static func leggi(testo: String, versione_del_gioco: String) -> Dictionary:
 	# Una versione piu nuova puo avere cose che questa non conosce, e che andrebbero perse: si rifiuta.
 	if confronta_versioni(dati["gioco"], versione_del_gioco) > 0:
 		return {"esito": VERSIONE_PIU_NUOVA, "versione": dati["gioco"]}
+	if PartitaInDizionario.di_prima_dell_albero(dati["partita"]):
+		return {"esito": DI_PRIMA_DELL_ALBERO, "versione": dati["gioco"]}
 	var partita := Partita.da_dizionario(dati["partita"])
 	# Chi importa ha appena giocato il prologo, che viene prima dell'ingranaggio: un codice di una versione senza
 	# prologo non fa la domanda se guardarlo (R-GEN-423).

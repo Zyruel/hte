@@ -84,6 +84,9 @@ static func _altri_elementi(p: Partita, k: int, totale: NumeroGrande) -> Array:
 	var altri := p.in_piu(k)
 	var risultato := []
 	for elemento in altri:
+		# Un elemento chiuso nell'albero degli elementi non esce, e la scheda non lo dice (R-COS-1440).
+		if not AlberoDegliElementi.elemento_aperto(p.albero, elemento):
+			continue
 		var f: float = quota.get(elemento, 1.0)
 		risultato.append({"elemento": elemento, "per_unita": float(altri[elemento]), "fattore": f,
 			"da": _righe_su(p, elemento, ["run", "run_intermedia"]) if f != 1.0 else [],

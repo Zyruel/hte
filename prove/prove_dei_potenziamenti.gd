@@ -7,7 +7,7 @@ extends "res://prove/base_delle_prove.gd"
 
 ## Una partita accesa, con i livelli dati ai generatori.
 func _accesa(classe: String, livelli: Dictionary) -> Partita:
-	var p := Partita.new()
+	var p := _partita_di_oggi()
 	p.classe = classe
 	p._nuova_run()
 	p.fase = Partita.Fase.ACCESA

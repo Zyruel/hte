@@ -32,7 +32,8 @@ static func si_apre(capitolo_4_aperto: bool, totale: float) -> bool:
 ## All'accensione: il disco c'e nelle run partite con il capitolo 5 aperto (R-COS-593), con la metallicita totale della
 ## run, il compagno al posto, le righe del disco della Tavola e i nodi del capitolo 5 (da R-COS-978 a R-COS-981).
 static func accendi_il_disco(p: Partita) -> void:
-	if not p.aperto_il_capitolo(5):
+	# Il disco c'e solo con il nodo Disco protoplanetario (R-COS-1641).
+	if not p.aperto_il_capitolo(5) or not AlberoDegliElementi.aperto(p.albero, AlberoDegliElementi.DISCO):
 		p.disco.spegni()
 		return
 	p.disco.prepara(p.classe, p.metallicita_totale.a_float(), p.quota_del_compagno() > 0.0,
@@ -80,9 +81,11 @@ static func al_reset(p: Partita, riepilogo: Dictionary) -> void:
 			if p.album.tenta(PIANETA_ERRANTE):
 				date.append(PIANETA_ERRANTE)
 		riepilogo["pianeti"] = date.duplicate()
-	if not p.aperto_il_capitolo(5) and si_apre(p.aperto_il_capitolo(4), p.metallicita_totale.a_float()):
+	# Con l'albero degli elementi anche il nodo Polvere (R-COS-1644); il disco protoplanetario con il suo nodo (R-COS-1641).
+	if not p.aperto_il_capitolo(5) and si_apre(p.aperto_il_capitolo(4), p.metallicita_totale.a_float()) \
+			and AlberoDegliElementi.apertura_comprata(p.albero, 5):
 		p.apri_il_capitolo(5)
-	if p.aperto_il_capitolo(5):
+	if p.aperto_il_capitolo(5) and AlberoDegliElementi.aperto(p.albero, AlberoDegliElementi.DISCO):
 		var copie := p.album.copie_di(DISCO_PROTOPLANETARIO)
 		var dovute := Album.copie_a_n_volte_la_soglia(p.metallicita_totale.a_float(), Capitolo4.SOGLIA_POLVERE)
 		if copie == 0 or copie < dovute:

@@ -57,15 +57,17 @@ static func si_apre(capitolo_3_aperto: bool, kilonove: int, totale: float) -> bo
 ## Le voci delle soglie di metallicita totale (R-COS-277, R-COS-904, R-COS-1307): la nube molecolare e la
 ## Popolazione III all'apertura, poi la copia n a n volte la soglia del capitolo 4; la Popolazione II alla sua soglia,
 ## la Popolazione I alla soglia Polvere, con la copia n a n volte la loro. Al massimo una copia per voce a ogni reset
-## (R-COS-903), fino alla terza. Restituisce le voci che ricevono una copia, nell'ordine del simulatore.
-static func voci_delle_soglie(copie_di: Callable, totale: float) -> Array:
+## (R-COS-903), fino alla terza. Restituisce le voci che ricevono una copia, nell'ordine del simulatore. Con l'albero
+## degli elementi la prima copia della Popolazione I arriva con l'apertura del capitolo 5, cioe con il nodo Polvere
+## comprato ("polvere_comprata", R-COS-1644), come nel simulatore.
+static func voci_delle_soglie(copie_di: Callable, totale: float, polvere_comprata: bool = true) -> Array:
 	var date := []
 	for v in VOCI_ALL_APERTURA:
 		if int(copie_di.call(v)) == 0:
 			date.append(v)
 	if int(copie_di.call(POPOLAZIONE_2)) == 0 and totale >= soglia_della_popolazione_2():
 		date.append(POPOLAZIONE_2)
-	if int(copie_di.call(POPOLAZIONE_1)) == 0 and totale >= SOGLIA_POLVERE:
+	if int(copie_di.call(POPOLAZIONE_1)) == 0 and totale >= SOGLIA_POLVERE and polvere_comprata:
 		date.append(POPOLAZIONE_1)
 	# Lo strato 2: una voce che ha gia la prima copia riceve la copia dopo quando il totale vale n volte la sua soglia.
 	# Come nel simulatore conta anche la prima copia data qui sopra: in un reset che salta molto in alto la voce puo
@@ -115,11 +117,18 @@ static func al_reset(p: Partita, riepilogo: Dictionary) -> void:
 	# (R-COS-623), che e 1 fino al capitolo 7.
 	riepilogo["censimento"] = p.censimento.aggiungi(p.classe, (riepilogo["totale_prima"] as NumeroGrande).a_float(),
 		p.albero.fattore_delle_stelle_in_ammassi() * Capitolo7.fattore_del_censimento(p))
-	if not p.aperto_il_capitolo(4) and si_apre(p.aperto_il_capitolo(3), p.banco.kilonove_totali, p.metallicita_totale.a_float()):
+	# Con l'albero degli elementi anche il nodo del capitolo (R-COS-1644).
+	if not p.aperto_il_capitolo(4) and si_apre(p.aperto_il_capitolo(3), p.banco.kilonove_totali, p.metallicita_totale.a_float()) \
+			and AlberoDegliElementi.apertura_comprata(p.albero, 4):
 		p.apri_il_capitolo(4)
 	if p.aperto_il_capitolo(4):
 		var copie_di := func(v): return p.album.copie_di(v)
-		var date: Array = voci_delle_soglie(copie_di, p.metallicita_totale.a_float()) + p.censimento.voci_al_reset(copie_di)
+		# Le voci delle parti dell'album Galassia solo con il nodo Censimento galattico (R-COS-1642); il censimento conta
+		# sempre. La Popolazione I con il nodo Polvere, che apre il capitolo 5 (R-COS-1644).
+		var date: Array = voci_delle_soglie(copie_di, p.metallicita_totale.a_float(),
+			AlberoDegliElementi.apertura_comprata(p.albero, 5))
+		if AlberoDegliElementi.aperto(p.albero, AlberoDegliElementi.CENSIMENTO):
+			date += p.censimento.voci_al_reset(copie_di)
 		for v in date:
 			p.album.aggiungi_copia(v)
 		riepilogo["voci"] += date

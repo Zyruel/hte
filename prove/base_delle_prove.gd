@@ -111,6 +111,9 @@ func _entrata(p: Partita, k: int) -> float:
 	if k < 2:
 		return p.produzione_al_secondo(0).a_float() * p.idrogeno_libero() * 0.5
 	var elemento: String = R.GENERATORI[k]["paga"]
+	# Un elemento chiuso nell'albero degli elementi non entra (R-COS-1440).
+	if not AlberoDegliElementi.elemento_aperto(p.albero, elemento):
+		return 0.0
 	var somma := 0.0
 	for j in R.GENERATORI.size():
 		var g: Dictionary = R.GENERATORI[j]
@@ -136,16 +139,55 @@ func _prossimo_evento(p: Partita) -> float:
 		if p.generatore_acceso(k) and entrata > 0.0:
 			var manca: float = p.speso_dal_generatore[k].piu(p.costo(k, 1)).a_float() - _cassa(p, k)
 			attesa = minf(attesa, manca / entrata)
-	var ferro_al_secondo := p.produzione_al_secondo(6).a_float()
-	if ferro_al_secondo > 0.0:
-		attesa = minf(attesa, (R.SOGLIA_FINE_VITA - p.quantita_prodotta("ferro").a_float()) / ferro_al_secondo)
+	# L'avviso: il ferro, o nelle run delle prime stelle l'elemento del loro strato (R-COS-1630).
+	var verso_la_fine := p.produzione_verso_la_fine().a_float()
+	if verso_la_fine > 0.0 and (p.classe == Classi.PRIME_STELLE or p.prodotto_di_fine_vita() == "ferro"):
+		attesa = minf(attesa, (p.soglia_di_fine_vita() - p.quantita_prodotta(p.prodotto_di_fine_vita()).a_float())
+			/ verso_la_fine)
 	# Un soffio in piu, perche gli arrotondamenti non lascino l'acquisto a un pelo dalla cassa.
 	return maxf(attesa, 0.0) * (1.0 + 1e-12) + 1e-9
 
 
-## Una partita con i nodi dati, all'inizio della run: i livelli si mettono a mano, come se fossero comprati.
-func _partita_con(nodi: Dictionary) -> Partita:
+## Apre tutti i nodi nuovi dell'albero degli elementi (prompt 91 e 96): gli elementi, gli eventi, le classi, le
+## meccaniche e le aperture, come un giocatore che li ha comprati tutti; i nodi di oggi restano come sono. Le prove delle
+## regole dei capitoli lo usano per giocare la stella massiccia di oggi, con i suoi elementi e i suoi eventi: e quello che
+## fa il simulatore nei loro casi (Partita con solo_massiccia, apri_tutti_i_nodi_nuovi). I blocchi dell'albero li guardano
+## le prove dell'albero (prove_dell_albero_degli_elementi.gd). La run si prepara di nuovo.
+## Con "totale" apre solo i nodi che un giocatore arrivato a quella metallicita totale puo avere: non quelli con una soglia
+## piu alta, non quelli del capitolo 2 sotto la sua soglia, e non i loro discendenti. Cosi una prova del capitolo 1 resta
+## nel capitolo 1, che con l'albero finisce quando si compra la stella molto massiccia (R-COS-1450).
+func _apri_l_albero(p: Partita, totale: float = INF) -> void:
+	for n in Albero.NODI_DELL_ALBERO:
+		var id: String = n["id"]
+		if Albero.di_oggi(id) or _troppo_presto(id, totale):
+			continue
+		p.albero.livelli[id] = maxi(1, p.albero.livello(id))
+	p._nuova_run()
+
+
+## Vero se il nodo, o uno dei suoi antenati, chiede piu metallicita totale di "totale", o il capitolo 2 sotto la sua
+## soglia. Si guardano tutti gli antenati, perche nella tabella un figlio puo venire prima del genitore.
+func _troppo_presto(id: String, totale: float) -> bool:
+	var n := Albero.nodo_dell_albero(id)
+	while not n.is_empty():
+		if float(n.get("metallicita_totale", 0)) > totale \
+				or (int(n.get("dal_capitolo", 0)) == 2 and totale < Classi.SOGLIA_DEL_CAPITOLO_2):
+			return true
+		n = Albero.nodo_dell_albero(n.get("genitore", ""))
+	return false
+
+
+## Una partita nuova con l'albero tutto aperto (_apri_l_albero).
+func _partita_di_oggi() -> Partita:
 	var p := Partita.new()
+	_apri_l_albero(p)
+	return p
+
+
+## Una partita con i nodi dati, all'inizio della run, e l'albero tutto aperto (_apri_l_albero): i livelli
+## si mettono a mano, come se fossero comprati.
+func _partita_con(nodi: Dictionary) -> Partita:
+	var p := _partita_di_oggi()
 	for id in nodi:
 		p.albero.livelli[id] = nodi[id]
 	p._nuova_run()
@@ -167,3 +209,18 @@ func _gioca_fino_all_avviso(p: Partita, da_solo: bool = false) -> float:
 			break
 		p.avanza(_prossimo_evento(p))
 	return p.secondi_di_run
+
+
+## Gioca come il giocatore simulato fino al secondo di run "fino", senza passarlo: prima nelle prove del capitolo 3,
+## dal prompt 96 anche in quelle dell'albero degli elementi.
+func _gioca_fino_a(p: Partita, fino: float) -> void:
+	if p.fase == Partita.Fase.INNESCO:
+		var t0 := R.SOGLIA_DI_INNESCO / (R.TAP_AL_SECONDO * p.albero.idrogeno_per_tap(R.IDROGENO_PER_TAP))
+		p.avanza(t0)
+		p.tieni_premuto(t0)
+	for passo in 100000:
+		_compra_come_il_simulatore(p)
+		var resto := fino - p.secondi_di_run
+		if resto <= 0.0:
+			break
+		p.avanza(minf(_prossimo_evento(p), resto))

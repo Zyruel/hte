@@ -1,60 +1,75 @@
 class_name SchermataAlbero
 extends Schermata
-## L'albero del Cosmo come lista in due parti: i nodi che si comprano e quelli che si aprono con la
-## metallicita totale (R-COS-739). In cima la metallicita spendibile adesso e quella dopo il reset
-## (R-COS-836). Durante la run si guarda: al posto del bottone un riquadro spento dice il costo e se
-## dopo il reset basta (R-COS-837); dal riepilogo si compra (R-COS-838), e in fondo c'e Nuova stella
-## (R-COS-746). Un nodo al massimo ha la spunta (R-COS-839), il livello si vede a pallini (R-COS-840).
-## Se si puo comprare e quanto manca lo dice la logica (Partita): qui si disegna.
+## L'albero del Cosmo, disegnato come albero degli elementi a spirale, come una galassia (prompt 92; AlberoDisegnato,
+## FormaDellAlbero). Prende il posto della lista in due parti (R-COS-739, Sostituita il 2026-12-01: le regole ora danno i
+## legami tra i nodi, R-COS-1438).
+##
+## In cima, ferma, la metallicita spendibile adesso e quella dopo il reset (R-COS-836); sotto la mappa, che si trascina e
+## si ingrandisce, con i bottoni + e - in un angolo. Un nodo toccato apre la sua scheda nella finestra comune
+## (SchedaDelNodo); dal riepilogo si compra (R-COS-838), durante la run si guarda (R-COS-837). In fondo, ferma, Nuova
+## stella quando ci si arriva dal riepilogo (R-COS-746). Un capitolo che si apre comprando il suo nodo (R-COS-1644) si
+## annuncia con una finestra subito dopo l'acquisto (A-COS-211; scelta di design "Finestra subito", con il motivo "Non si
+## perde"). Se si puo comprare e quanto manca lo dice la logica (Partita): qui si disegna.
 
 ## Mandato da Nuova stella: principale.gd torna alla Run, dove la run nuova parte con il primo tap.
 signal nuova_stella
+## Mandati dai rimandi della scheda: principale.gd apre la scheda dell'elemento nella Tavola, o la voce nell'album.
+signal apri_elemento(elemento: String)
+signal apri_voce(album: String, voce: String)
 
-## Il verde di "ok al reset" e l'arancio chiaro di "mancano 5".
-const C_BASTA := Color("#5fd0c4")
-const C_MANCA := Color("#ffb36b")
-
+var finestre: Finestre
+var albero: AlberoDisegnato
 var _spiegazione := Label.new()
-var _righe: Dictionary = {}        # per ogni nodo: i suoi pezzi
-var _soglie: Array = []            # per ogni soglia: Label
-var _gruppi: Dictionary = {}       # per ogni gruppo: il titolo della sua sezione, e i nodi che ha
 var _nuova_stella := Button.new()
 var _spendibile := Label.new()
 var _dopo := Label.new()
 var _riquadro_dopo := PanelContainer.new()
 
 
+func _init(la_partita: Partita, le_finestre: Finestre = null) -> void:
+	super(la_partita)
+	finestre = le_finestre
+
+
 func costruisci() -> void:
 	titolo.text = "Albero del Cosmo"
-	corpo.add_child(_due_riquadri())
+	# La mappa non scorre come una lista: prende il posto dello scorrimento della schermata, nella sua colonna. Costruita
+	# senza schermo (nelle prove) la colonna non c'e ancora: tutto va nel corpo.
+	var colonna: Node = _scorri.get_parent() if _scorri.get_parent() != null else corpo
+	if colonna != corpo:
+		_scorri.visible = false
+	colonna.add_child(_due_riquadri())
 	_spiegazione.theme_type_variation = "TestoPiccolo"
 	_spiegazione.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	corpo.add_child(_spiegazione)
-	corpo.add_child(Stile.sezione("Si comprano"))
-	var gruppo := ""
-	for n in Albero.NODI:
-		# I potenziamenti degli eventi stanno sotto Eventi (R-COS-745).
-		# I nodi di capitolo stanno in un gruppo per capitolo, con il titolo del capitolo (R-COS-988).
-		if n.get("gruppo", "") != gruppo:
-			gruppo = n["gruppo"]
-			var titolo_del_gruppo := Stile.sezione(gruppo)
-			corpo.add_child(titolo_del_gruppo)
-			_gruppi[gruppo] = {"titolo": titolo_del_gruppo, "nodi": []}
-		# I primi nodi non hanno un gruppo, e nemmeno un titolo loro.
-		if _gruppi.has(gruppo):
-			_gruppi[gruppo]["nodi"].append(n["id"])
-		corpo.add_child(_riga_del_nodo(n))
-	corpo.add_child(Stile.sezione("Si aprono con la metallicità totale"))
-	for s in Albero.SOGLIE:
-		var p := Stile.riquadro(s["nome"], "soglia %d" % int(s["soglia"]), true)
-		Stile.riga(p, s["effetto"])
-		var stato := Stile.testo("", "TestoPiccolo")
-		p.get_child(0).add_child(stato)
-		corpo.add_child(p)
-		_soglie.append(stato)
+	colonna.add_child(_spiegazione)
+	albero = AlberoDisegnato.new(partita)
+	albero.nodo_toccato.connect(apri_la_scheda)
+	albero.add_child(_bottoni_dello_zoom())
+	colonna.add_child(albero)
+	# Nuova stella sta ferma in fondo, sotto la mappa.
 	_nuova_stella = Stile.bottone("Nuova stella")
 	_nuova_stella.pressed.connect(func(): nuova_stella.emit())
-	corpo.add_child(_nuova_stella)
+	colonna.add_child(_nuova_stella)
+
+
+## I bottoni + e - nell'angolo in basso a destra della mappa (scelta di design "Gesti e bottoni"): ingrandiscono attorno
+## al centro del riquadro, e funzionano anche dove lo zoom con due dita non arriva.
+func _bottoni_dello_zoom() -> VBoxContainer:
+	var colonna := VBoxContainer.new()
+	colonna.add_theme_constant_override("separation", 8)
+	colonna.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	colonna.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	colonna.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	colonna.offset_right = -8.0
+	colonna.offset_bottom = -8.0
+	for coppia in [["+", Stile.PASSO_DELLO_ZOOM], ["−", 1.0 / Stile.PASSO_DELLO_ZOOM]]:
+		var b := Stile.bottone(coppia[0])
+		b.custom_minimum_size = Vector2(Stile.MISURA_DEL_TOCCO, Stile.MISURA_DEL_TOCCO)
+		b.add_theme_font_size_override("font_size", Stile.CARATTERE_TITOLO)
+		var fattore: float = coppia[1]
+		b.pressed.connect(func(): albero.ingrandisci(fattore, albero.size / 2.0))
+		colonna.add_child(b)
+	return colonna
 
 
 ## I due riquadri in cima: la spendibile adesso e quella dopo il reset, con il bordo verde (R-COS-836).
@@ -65,9 +80,9 @@ func _due_riquadri() -> HBoxContainer:
 	riga.add_child(primo)
 	var bordo := Stile.lastra(Stile.C_PANNELLO, Stile.C_OMBRA, 8)
 	bordo.set_border_width_all(2)
-	bordo.border_color = C_BASTA
+	bordo.border_color = SchedaDelNodo.C_BASTA
 	_riquadro_dopo = _riquadro("Dopo il reset", _dopo, bordo)
-	_dopo.add_theme_color_override("font_color", C_BASTA)
+	_dopo.add_theme_color_override("font_color", SchedaDelNodo.C_BASTA)
 	riga.add_child(_riquadro_dopo)
 	return riga
 
@@ -88,93 +103,82 @@ func _riquadro(nome: String, valore: Label, lastra: StyleBoxFlat) -> PanelContai
 	return p
 
 
-## Una riga della lista: a sinistra il nome, il livello e l'effetto; a destra il bottone, o il riquadro
-## spento durante la run, o la spunta.
-func _riga_del_nodo(n: Dictionary) -> HBoxContainer:
-	var riga := HBoxContainer.new()
-	var testi := VBoxContainer.new()
-	testi.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	testi.add_theme_constant_override("separation", 4)
-	testi.add_child(Stile.testo(Nomi.nodo(n["nome"])))
-	var livello := HBoxContainer.new()
-	var pallini := Stile.pallini(0, Albero.livello_massimo(n["id"]))
-	pallini.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	livello.add_child(pallini)
-	var quanti := Label.new()
-	quanti.theme_type_variation = "TestoPiccolo"
-	livello.add_child(quanti)
-	testi.add_child(livello)
-	var info := Stile.testo("", "TestoPiccolo")
-	testi.add_child(info)
-	riga.add_child(testi)
-	var b := Stile.bottone_a_due_righe(true)
-	var id: String = n["id"]
-	b.pressed.connect(func():
-		partita.compra_nodo(id)
-		aggiorna())
-	riga.add_child(b)
-	var fatto := Stile.riquadro_del_bottone(true)
-	Stile.scrivi_nel_bottone(fatto, "Completo", "", -1.0)
-	fatto.get_meta("sopra").add_theme_color_override("font_color", C_BASTA)
-	riga.add_child(fatto)
-	_righe[id] = {"riga": riga, "info": info, "bottone": b, "fatto": fatto, "pallini": pallini, "quanti": quanti}
-	return riga
-
-
 func aggiorna() -> void:
 	accanto_al_titolo.text = ""
 	_spendibile.text = partita.metallicita_spendibile.testo()
 	_dopo.text = partita.metallicita_dopo_il_reset().testo()
 	_riquadro_dopo.visible = not partita.al_reset
-	_spiegazione.text = "Dal riepilogo della supernova: i nodi si comprano adesso, prima del primo tap." \
-		if partita.al_reset else "Durante la run l'albero si guarda: i nodi si comprano al reset."
-	for n in Albero.NODI:
-		var id: String = n["id"]
-		var r: Dictionary = _righe[id]
-		# Un nodo di un capitolo non ancora aperto non c'e nella lista (i nodi del Brillamento, dal capitolo 2).
-		r["riga"].visible = partita.nodo_visibile(id)
-		if not r["riga"].visible:
-			continue
-		var l := partita.albero.livello(id)
-		var massimo := Albero.livello_massimo(id)
-		# Il livello a pallini, con "2 di 3"; un nodo di un livello solo lo dice a parole (R-COS-840).
-		r["pallini"].visible = massimo > 1
-		Stile.cambia_pallini(r["pallini"], l, massimo)
-		r["quanti"].text = ("%d di %d" % [l, massimo]) if massimo > 1 else ("Comprato" if l > 0 else "Una volta sola")
-		var aperto := "" if partita.nodo_aperto(id) else "Si compra da metallicità totale %d · " % int(n["soglia_totale"])
-		r["info"].text = aperto + Nomi.effetto_del_nodo(Albero.effetto_del_nodo(id))
-		var b: Button = r["bottone"]
-		var c := partita.albero.costo(id)
-		var completo := c < 0
-		b.visible = not completo
-		r["fatto"].visible = completo
-		if completo:
-			continue
-		var mancano := partita.mancano_per_il_nodo(id)
-		if not partita.nodo_aperto(id):
-			# Un nodo con una soglia di metallicita totale, come la Pulsazione: prima non si compra (R-COS-814).
-			b.disabled = true
-			Stile.scrivi_nel_bottone(b, str(c), "totale %d" % int(n["soglia_totale"]))
-		elif not partita.al_reset:
-			# Durante la run il costo e l'esito rispetto alla metallicita dopo il reset (R-COS-837).
-			b.disabled = true
-			Stile.scrivi_nel_bottone(b, str(c), "ok al reset" if mancano == 0 else "mancano %d" % mancano,
-				-1.0, C_BASTA if mancano == 0 else C_MANCA)
-		elif partita.puo_comprare_nodo(id):
-			b.disabled = false
-			Stile.scrivi_nel_bottone(b, "Compra", str(c))
-		else:
-			# Dal riepilogo, se la spendibile non basta (R-COS-838).
-			b.disabled = true
-			Stile.scrivi_nel_bottone(b, str(c), "mancano %d" % mancano, -1.0, C_MANCA)
-	# Il titolo di un gruppo si vede quando si vede almeno un suo nodo: il gruppo di un capitolo c'e da quando il
-	# capitolo si apre (R-COS-988), e prima non nomina il capitolo.
-	for gruppo in _gruppi:
-		_gruppi[gruppo]["titolo"].visible = _gruppi[gruppo]["nodi"].any(func(id): return partita.nodo_visibile(id))
-	var totale := partita.metallicita_totale.a_float()
-	for i in Albero.SOGLIE.size():
-		var soglia: float = Albero.SOGLIE[i]["soglia"]
-		# Dalla 2.10.0 solo "Raggiunta": quello che le due soglie aprono, l'intermedia e il capitolo 5, e nel prototipo.
-		_soglie[i].text = "Raggiunta." if totale >= soglia else "Metallicità totale %s su %d." % [
-			partita.metallicita_totale.testo(), int(soglia)]
+	_spiegazione.text = "Dal riepilogo della supernova: tocca un nodo per comprarlo, prima del primo tap." 		if partita.al_reset else "Durante la run l'albero si guarda: tocca un nodo per la sua scheda; si compra al reset."
+	albero.aggiorna()
 	_nuova_stella.visible = partita.al_reset
+
+
+## Quando la schermata si apre dalla barra: la mappa inquadra i nodi che si vedono (scelta di Claude, Proposta).
+func torna_in_cima() -> void:
+	albero.mossa = false
+	albero.inquadra_i_visibili()
+
+
+## Apre la scheda del nodo nella finestra comune, con il titolo e il sottotitolo fermi.
+func apri_la_scheda(id: String) -> void:
+	if finestre == null:
+		return
+	finestre.apri(SchedaDelNodo.righe(partita, id, compra, _vai), true, 2)
+
+
+## Un rimando della scheda: chiude la finestra e va alla Tavola o all'album.
+func _vai(album: String, voce: String) -> void:
+	if finestre != null:
+		finestre.chiudi()
+	if album == "Tavola":
+		apri_elemento.emit(voce)
+	else:
+		apri_voce.emit(album, voce)
+
+
+## Compra un livello dal bottone della scheda; poi la scheda si riapre con il livello nuovo, o, se l'acquisto ha aperto un
+## capitolo, al suo posto si apre l'annuncio del capitolo.
+func compra(id: String) -> void:
+	if not partita.compra_nodo(id):
+		return
+	aggiorna()
+	if finestre == null:
+		return
+	finestre.chiudi()
+	var apertura := partita.ultima_apertura
+	if apertura.is_empty():
+		apri_la_scheda(id)
+	else:
+		finestre.apri(righe_dell_annuncio(apertura), true)
+
+
+## Le righe della finestra che annuncia un capitolo aperto comprando il suo nodo: il titolo, il riquadro del capitolo del
+## riepilogo del reset (R-COS-744), che dice che cosa porta, e le voci arrivate nell'album.
+static func righe_dell_annuncio(apertura: Dictionary) -> Array:
+	var c := int(apertura["capitolo"])
+	var righe := [Stile.testo("Il finale si apre" if c == Finale.CAPITOLO else "Capitolo %d aperto" % c, "Titolo")]
+	var riquadro := _riquadro_del_capitolo(c)
+	if riquadro != null:
+		righe.append(riquadro)
+	var voci: Array = apertura.get("voci", [])
+	if not voci.is_empty():
+		righe.append(Stile.testo("Nell'album: " + ", ".join(voci.map(func(v): return Nomi.voce(String(v)))) + ".",
+			"TestoPiccolo"))
+	return righe
+
+
+static func _riquadro_del_capitolo(c: int) -> PanelContainer:
+	match c:
+		3:
+			return RiepilogoDelReset.riquadro_del_capitolo_3(null)
+		4:
+			return RiepilogoDelReset.riquadro_del_capitolo_4(null)
+		5:
+			return RiepilogoDelReset.riquadro_del_capitolo_5(null)
+		6:
+			return RiepilogoDelReset.riquadro_del_capitolo_6(null)
+		7:
+			return RiepilogoDelReset.riquadro_del_capitolo_7(null)
+		Finale.CAPITOLO:
+			return RiepilogoDelReset.riquadro_del_finale(null)
+	return null

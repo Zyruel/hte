@@ -25,7 +25,7 @@ func _livelli_del_filo() -> Dictionary:
 
 ## Una partita con questi livelli: i totali appena sopra la soglia per L x L (R-GEN-242); litio, berillio e boro in copie.
 func _partita(livelli: Dictionary, kilonove: int) -> Partita:
-	var p := Partita.new()
+	var p := _partita_di_oggi()
 	for e in livelli:
 		if Tavola.in_copie(e):
 			p.album.copie["Elementi:" + e] = int(DatiDegliAlbum.COPIE_PER_LO_STRATO_2) * livelli[e] * livelli[e]
@@ -166,7 +166,7 @@ func prova_del_litio_delle_novae() -> void:
 # ---------- la fila fino al plutonio (R-COS-960) ----------
 
 func prova_della_fila_fino_al_plutonio() -> void:
-	var p := Partita.new()
+	var p := _partita_di_oggi()
 	var caselle := Tavola.caselle(p)
 	controlla(caselle.size() == 94 and caselle[89]["elemento"] == "torio" and caselle[93]["elemento"] == "plutonio",
 		"la fila arriva al plutonio, con il torio al 90")

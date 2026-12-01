@@ -166,7 +166,7 @@ func prova_delle_voci_dell_album() -> void:
 
 ## Una partita al capitolo 5 con quello che apre il capitolo 6 al prossimo reset.
 func _pronta_per_il_capitolo_6(totale: float = 6000.0) -> Partita:
-	var p := Partita.new()
+	var p := _partita_di_oggi()
 	p.metallicita_totale = NumeroGrande.da(totale)
 	p.metallicita_spendibile = NumeroGrande.da(totale)
 	p.apri_il_capitolo(3)
@@ -470,7 +470,7 @@ func prova_del_decadimento_nella_partita() -> void:
 		and vicini(q.polvere_dal_sole, p.polvere_dal_sole) and q.isotopi_del_sole_all_arrivo.size() == 3,
 		"il salvataggio tiene la pagina fissa, l'eta, la polvere e i totali dell'arrivo degli isotopi")
 	# Una partita senza la pagina non decade.
-	var nuova := Partita.new()
+	var nuova := _partita_di_oggi()
 	controlla(PaginaFissa.al_reset(nuova, 100.0).is_empty(), "prima della run del Sole la pagina fissa non da niente")
 
 

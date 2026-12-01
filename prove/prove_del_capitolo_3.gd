@@ -15,7 +15,7 @@ const NANA_ONEMG := Compagno.NANA_ONEMG
 
 ## Una partita al capitolo 2, a metallicita totale "totale", con una copia delle voci date, prima del primo tap.
 func _al_capitolo_2(totale: float, voci: Array) -> Partita:
-	var p := Partita.new()
+	var p := _partita_di_oggi()
 	p.metallicita_totale = NumeroGrande.da(totale)
 	p.metallicita_spendibile = NumeroGrande.da(totale)
 	for v in voci:
@@ -157,20 +157,6 @@ func prova_della_run_con_il_compagno() -> void:
 	controlla(q.compagno.novae_totali == 0, "un attimo prima del secondo %.2f nessuna nova" % prima_nova)
 	_gioca_fino_a(q, prima_nova + 0.01)
 	controlla(q.compagno.novae_totali == 1, "al secondo %.2f la prima nova, come nel simulatore" % prima_nova)
-
-
-## Gioca come il giocatore simulato fino al secondo di run "fino", senza passarlo.
-func _gioca_fino_a(p: Partita, fino: float) -> void:
-	if p.fase == Partita.Fase.INNESCO:
-		var t0 := R.SOGLIA_DI_INNESCO / (R.TAP_AL_SECONDO * p.albero.idrogeno_per_tap(R.IDROGENO_PER_TAP))
-		p.avanza(t0)
-		p.tieni_premuto(t0)
-	for passo in 100000:
-		_compra_come_il_simulatore(p)
-		var resto := fino - p.secondi_di_run
-		if resto <= 0.0:
-			break
-		p.avanza(minf(_prossimo_evento(p), resto))
 
 
 func prova_della_nana_rara() -> void:

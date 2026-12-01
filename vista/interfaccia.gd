@@ -602,7 +602,7 @@ func aggiorna() -> void:
 			Stile.decimale(gradi), int(Partita.TEMPERATURA_DELL_ACCENSIONE)]
 		_barra_della_temperatura.value = gradi / Partita.TEMPERATURA_DELL_ACCENSIONE
 	# Dal capitolo 2 la nube dice quale stella diventera, la classe scelta (prompt 75, Proposta).
-	if Classi.c_e_una_scelta(partita.metallicita_totale.a_float()):
+	if partita.c_e_una_scelta():
 		# Nella run del Sole la stella e il Sole (R-COS-291).
 		_testo_innesco.text = Nomi.voce("Sole") if partita.e_la_run_del_sole else Classi.profilo(partita.classe)["nome"]
 	# La nube troppo piccola (R-COS-224): si comprime fino al bagliore del deuterio, poi si spegne.
@@ -673,7 +673,7 @@ func _aggiorna_le_schede() -> void:
 func _nome_del_reset() -> String:
 	if partita.e_la_run_del_sole:
 		return "Chiudi la run del Sole"
-	return Classi.profilo(partita.classe)["nome_del_reset"]
+	return partita.nome_del_reset()
 
 
 ## Il testo dell'avviso di fine vita (R-COS-736). Per l'intermedia (prompt 75, Proposta): il nucleo e di carbonio
@@ -884,6 +884,15 @@ func _compra(k: int) -> void:
 
 # ---------- le finestre: conferma, riepilogo, offline ----------
 
+## La finestra del salvataggio di prima dell'albero degli elementi (R-COS-1454), nello stile delle novita: il perche della
+## partita nuova, e dove e rimasta quella di prima.
+func mostra_il_salvataggio_di_prima(dove: String) -> void:
+	finestre.apri([Stile.testo("Una partita nuova", "Titolo"),
+		Stile.testo(Nomi.nel_testo("L'albero del Cosmo è diventato l'albero degli elementi: ogni elemento, evento e classe si apre con il suo nodo, e la partita comincia dalle prime stelle. La partita di prima non si può portare nell'albero nuovo, quindi si ricomincia dal prologo.")),
+		Stile.testo("La partita di prima non è cancellata: è messa da parte nel file %s." % dove.get_file(), "TestoPiccolo")],
+		true)
+
+
 ## Le novita dopo un aggiornamento (R-GEN-330):
 ## una sezione per versione, dalla piu recente.
 func mostra_novita(versioni: Array) -> void:
@@ -967,6 +976,9 @@ func _frase_dell_esito(letto: Dictionary) -> String:
 			return "Questo non è un codice di HtE: un codice comincia con HTE1-."
 		CodiceDellaPartita.VERSIONE_PIU_NUOVA:
 			return "Il codice viene dalla versione %s, più nuova di questa: aggiorna il gioco e riprova." % letto["versione"]
+		CodiceDellaPartita.DI_PRIMA_DELL_ALBERO:
+			# R-COS-1454: una partita di prima dell'albero degli elementi non si converte.
+			return "Il codice viene dalla versione %s, di prima dell'albero degli elementi: quella partita non si può portare in questa." % letto["versione"]
 	return "Il codice non si legge: forse non è stato copiato intero."
 
 

@@ -120,7 +120,7 @@ func prova_del_peso() -> void:
 		controlla(vicini(Capitolo5.peso_dei_pianeti(int(peso["strati_di_prova"][i])), float(peso["valori"][i])),
 			"il peso dell'album Pianeti con %d strati (R-COS-371)" % int(peso["strati_di_prova"][i]))
 	# Nella Tavola il peso alza il livello del ferro, anche con il ferro gia prodotto (retroattivo).
-	var p := Partita.new()
+	var p := _partita_di_oggi()
 	p.elementi_totali["ferro"] = NumeroGrande.da(Tavola.soglia("ferro") * 4.0)
 	var senza := Tavola.livello_di(p, "ferro")
 	for v in ["Disco protoplanetario", "Super-Terra"]:
@@ -162,7 +162,7 @@ func prova_delle_righe_del_disco() -> void:
 
 ## Una partita al capitolo 4, con la metallicita totale data, al reset.
 func _al_capitolo_4(totale: float) -> Partita:
-	var p := Partita.new()
+	var p := _partita_di_oggi()
 	p.metallicita_totale = NumeroGrande.da(totale)
 	p.metallicita_spendibile = NumeroGrande.da(totale)
 	p.apri_il_capitolo(3)

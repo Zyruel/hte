@@ -32,7 +32,7 @@ func _tocca(p: Partita, nome: String, volte: int) -> Array:
 
 
 func _accesa() -> Partita:
-	var p := Partita.new()
+	var p := _partita_di_oggi()
 	p.eventi.caso.seed = 7
 	p.album.caso.seed = 7
 	p.tieni_premuto(50.0)

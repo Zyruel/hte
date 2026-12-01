@@ -15,7 +15,7 @@ func _nomi(voci: Array) -> Array:
 
 
 func prove_della_barra() -> void:
-	var p := Partita.new()
+	var p := _partita_di_oggi()
 	var voci := p.barra.voci(p.primo_reset_fatto())
 	controlla(_nomi(voci) == ["Run", "Album", "Tavola"], "alla partenza la barra ha Run, Album e Tavola")
 	controlla(not voci[0]["pallino"] and voci[1]["pallino"] and voci[2]["pallino"],
@@ -54,6 +54,7 @@ func prove_della_tavola() -> void:
 		if contato != Tavola.livello(totale, soglia):
 			uguali = false
 	controlla(uguali, "il livello con la radice e quello contato soglia per soglia coincidono")
+	# Una partita nuova, alla partenza: l'albero degli elementi con i soli nodi aperti dall'inizio.
 	var p := Partita.new()
 	var stati := {}
 	for c in Tavola.caselle(p):
@@ -76,7 +77,7 @@ func prove_della_tavola() -> void:
 # ---------- gli album (R-GEN-240, R-GEN-170, R-COS-755, R-COS-539) ----------
 
 func prove_degli_album() -> void:
-	var p := Partita.new()
+	var p := _partita_di_oggi()
 	p.album.caso.seed = 7
 	controlla(p.album.copie_di("Deuterio") == 1 and p.album.aperto("Isotopi"),
 		"alla partenza Isotopi e aperto, con le quattro voci del prologo (R-COS-002)")
@@ -313,7 +314,7 @@ func prove_dell_ordine_degli_elementi() -> void:
 			in_ordine = false
 	controlla(in_ordine and ordine.size() == della_fila.size(),
 		"l'ordine degli elementi e quello della fila, per numero di protoni, fino al plutonio")
-	var p := Partita.new()
+	var p := _partita_di_oggi()
 	p.prodotto["rodio"] = NumeroGrande.da(1.0)
 	p.prodotto["oro"] = NumeroGrande.da(1.0)
 	p.prodotto["ferro"] = NumeroGrande.da(1.0)

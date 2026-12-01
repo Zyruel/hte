@@ -160,9 +160,13 @@ static func elementi_aperti(numero: int) -> Array:
 
 
 ## Gli elementi della kilonova numero "numero" (R-COS-567): la materia divisa tra gli elementi aperti in
-## proporzione alla loro massa della cattura rapida nel Sistema Solare. {elemento: quanto}.
-static func elementi_della_kilonova(numero: int) -> Dictionary:
+## proporzione alla loro massa della cattura rapida nel Sistema Solare. {elemento: quanto}. Con l'albero ("albero") sono
+## aperti solo gli elementi aperti anche nell'albero: la materia si divide tra loro, e senza nessuno la kilonova non da
+## elementi (R-COS-1645), come nel simulatore (elementi_della_kilonova con "chiusi").
+static func elementi_della_kilonova(numero: int, albero: Albero = null) -> Dictionary:
 	var aperti := elementi_aperti(numero)
+	if albero != null:
+		aperti = aperti.filter(func(e): return AlberoDegliElementi.elemento_aperto(albero, e))
 	var somma := 0.0
 	for e in aperti:
 		somma += MASSA_CATTURA_RAPIDA[e]
@@ -257,6 +261,12 @@ func fatta_in_questa_run(partita: Partita) -> bool:
 func motivo(partita: Partita, ricetta: String) -> String:
 	if not aperto(partita):
 		return "Il banco si apre con il capitolo 3."
+	# Con l'albero degli elementi il banco fa una ricetta solo con il Banco delle ricette e il nodo della ricetta
+	# (R-COS-1641).
+	if not AlberoDegliElementi.aperto(partita.albero, AlberoDegliElementi.BANCO):
+		return "Serve il nodo %s." % Nomi.nodo("Banco delle ricette")
+	if not AlberoDegliElementi.ricetta_comprata(partita.albero, ricetta):
+		return "Serve il nodo %s." % Nomi.nodo(ricetta)
 	if fatta_in_questa_run(partita):
 		return "Fatta in questa run." if ricette_per_run(partita) == 1 else "Fatte le %d ricette di questa run." % ricette_per_run(partita)
 	if ricetta in RICETTE_DEL_CAPITOLO_4 and not partita.aperto_il_capitolo(4):
@@ -357,7 +367,7 @@ func fai(partita: Partita, ricetta: String) -> Dictionary:
 		lampi_in_attesa += 1
 		album.aggiungi_copia(KILONOVA)
 		esito["gruppo"] = gruppo_della_kilonova(kilonove_totali)
-		elementi = elementi_della_kilonova(kilonove_totali)
+		elementi = elementi_della_kilonova(kilonove_totali, partita.albero)
 		if kilonove_totali >= GRUPPI.size():
 			album.aggiungi_copia(PLUTONIO_244)
 			esito["voci"].append(PLUTONIO_244)
@@ -366,6 +376,8 @@ func fai(partita: Partita, ricetta: String) -> Dictionary:
 	var numeri := {}
 	for e in elementi:
 		numeri[e] = NumeroGrande.da(elementi[e])
+	# La catena si blocca anche fuori dalla run (R-COS-1645): gli elementi chiusi non arrivano, nemmeno nell'esito.
+	numeri = AlberoDegliElementi.solo_aperti(partita.albero, numeri)
 	partita.aggiungi_elementi(numeri)
 	esito["elementi"] = numeri
 	return esito

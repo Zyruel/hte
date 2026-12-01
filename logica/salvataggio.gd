@@ -8,6 +8,8 @@ extends RefCounted
 ## tempo passato via, da cui si calcola il guadagno offline (Partita.applica_assenza).
 
 const PERCORSO := "user://salvataggio.json"
+## Dove si mette da parte un salvataggio di prima dell'albero degli elementi (R-COS-1454): non si converte, ma non si perde.
+const PERCORSO_DI_PRIMA := "user://salvataggio_prima_dell_albero.json"
 
 
 static func salva(partita: Partita) -> void:
@@ -28,17 +30,39 @@ static func salva_con_istante(partita: Partita, istante: float) -> void:
 
 
 ## Rilegge la partita. Restituisce {"partita": Partita, "secondi_via": float}; senza file, una
-## partita nuova e zero secondi.
+## partita nuova e zero secondi. Un salvataggio di prima dell'albero degli elementi (R-COS-1454) non si converte: si mette
+## da parte con un altro nome (PERCORSO_DI_PRIMA), e parte una partita nuova, dal prologo; il risultato ha in piu
+## "di_prima", il percorso del file messo da parte, e la vista lo dice al giocatore con una finestra.
 static func carica() -> Dictionary:
-	if not FileAccess.file_exists(PERCORSO):
+	return carica_da(PERCORSO, PERCORSO_DI_PRIMA)
+
+
+## Come carica, da un file dato; "di_prima" e dove mettere da parte un salvataggio di prima dell'albero. Le prove lo
+## usano con file loro, per non toccare il salvataggio vero.
+static func carica_da(percorso: String, di_prima: String) -> Dictionary:
+	if not FileAccess.file_exists(percorso):
 		return {"partita": Partita.new(), "secondi_via": 0.0}
-	var testo := FileAccess.get_file_as_string(PERCORSO)
+	var testo := FileAccess.get_file_as_string(percorso)
 	var dati = JSON.parse_string(testo)
 	if not dati is Dictionary:
 		push_error("Il salvataggio non si legge: si riparte da una partita nuova")
 		return {"partita": Partita.new(), "secondi_via": 0.0}
+	if PartitaInDizionario.di_prima_dell_albero(dati):
+		return {"partita": Partita.new(), "secondi_via": 0.0, "di_prima": metti_da_parte(percorso, di_prima)}
 	var via := maxf(0.0, Time.get_unix_time_from_system() - float(dati.get("istante", 0.0)))
 	return {"partita": Partita.da_dizionario(dati), "secondi_via": via}
+
+
+## Sposta il salvataggio "percorso" in "di_prima", senza cancellarlo (R-COS-1454). Se li c'e gia un file messo da parte, il
+## nuovo prende un numero: "_2", "_3" prima di ".json". Restituisce il percorso usato.
+static func metti_da_parte(percorso: String, di_prima: String) -> String:
+	var dove := di_prima
+	var n := 2
+	while FileAccess.file_exists(dove):
+		dove = di_prima.trim_suffix(".json") + "_%d.json" % n
+		n += 1
+	DirAccess.rename_absolute(ProjectSettings.globalize_path(percorso), ProjectSettings.globalize_path(dove))
+	return dove
 
 
 ## L'ultima versione del gioco che il giocatore ha visto aprirsi, in un file a parte: non e

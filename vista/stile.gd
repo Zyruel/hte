@@ -135,6 +135,28 @@ const ALTEZZA_DEL_BOTTONE := MISURA_DEL_TOCCO
 ## della nana bianca rara e "non ancora nell'album", che vanno a capo (prompt 78, sessione C; prima era 130 e la
 ## scritta usciva dal bottone).
 const ALTEZZA_DEL_TASSELLO_DEL_COMPAGNO := 180
+## L'albero degli elementi a spirale (prompt 92), in punti a zoom 1 (forma_dell_albero.gd): il raggio di un nodo, il passo
+## tra due elementi della barra, il passo lungo un braccio e la distanza tra le sue due corsie. Due nodi in fila su un
+## braccio, uno per corsia, stanno a circa 74 punti; un nodo e largo 40, con l'arco del livello circa 58. Il tocco prende
+## il nodo piu vicino entro RAGGIO_DEL_TOCCO_DELL_ALBERO, a ogni zoom: cosi un nodo si tocca come vuole il dito
+## (R-GEN-351) anche quando e piccolo.
+const RAGGIO_DEL_NODO_DELL_ALBERO := 20.0
+const PASSO_DELLA_BARRA := 80.0
+const PASSO_DEL_BRACCIO := 58.0
+const CORSIA_DEL_BRACCIO := 46.0
+const RAGGIO_DEL_TOCCO_DELL_ALBERO := 44.0
+## Lo zoom piu vicino; il piu lontano e quello che mette tutta la galassia nello schermo. I bottoni + e - lo cambiano di
+## tanto, la rotella del PC di meno.
+const ZOOM_MASSIMO_DELL_ALBERO := 2.0
+const PASSO_DELLO_ZOOM := 1.4
+const PASSO_DELLA_ROTELLA := 1.12
+## Quanto deve muoversi il dito perche un tocco diventi un trascinamento, in punti dello schermo.
+const SOGLIA_DEL_TRASCINAMENTO := 12.0
+const SPESSORE_DELLE_LINEE_DELL_ALBERO := 3.0
+const TRATTO_DELLE_LINEE_TRATTEGGIATE := 8.0
+## Il colore delle linee dell'albero, e del nodo noto che la metallicita non paga: piu chiaro del bordo, perche si veda
+## sul fondo.
+const C_LINEA_DELL_ALBERO := Color("#5b6c96")
 ## La lastra della temperatura dell'innesco (R-COS-1298): staccata dai lati della scena quanto i bottoni negli
 ## angoli in alto, con la barra alta come un pallino della riserva di gas.
 const MARGINE_DELLA_SCENA := 16.0

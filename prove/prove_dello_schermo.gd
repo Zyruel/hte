@@ -26,8 +26,10 @@ func prova_dei_conti_tolti_dalla_vista() -> void:
 	controlla(Album.copie_a_n_volte_la_soglia(1959.9999999, 1960.0) == 1 and Album.copie_a_n_volte_la_soglia(3919.0, 1960.0) == 1
 		and Album.copie_a_n_volte_la_soglia(3920.0, 1960.0) == 2 and Album.copie_a_n_volte_la_soglia(1e9, 1960.0) == DatiDegliAlbum.COPIE_PER_LO_STRATO_2,
 		"la copia n a n volte la soglia, con la tolleranza, fino allo strato 2")
-	controlla(Albero.SOGLIE[0]["soglia"] == Classi.SOGLIA_DEL_RAFFREDDAMENTO and Albero.SOGLIE[1]["soglia"] == Capitolo4.SOGLIA_POLVERE,
-		"le soglie dell'albero sono quelle delle regole che aprono")
+	# Con l'albero degli elementi il Raffreddamento del gas e Polvere sono nodi che si comprano (R-COS-1450): Polvere chiede
+	# la soglia del capitolo 5 come requisito, e l'albero non ha piu soglie.
+	controlla(int(Albero.nodo_dell_albero("polvere").get("metallicita_totale", 0)) == int(Capitolo4.SOGLIA_POLVERE)
+		and Albero.costi_del_nodo("polvere").size() == 1, "Polvere e un nodo che si compra, con la soglia del capitolo 5")
 
 
 # ---------- la barra della temperatura dell'innesco (R-COS-1298) ----------
@@ -173,7 +175,8 @@ func prove_dei_caratteri() -> void:
 # ---------- l'elenco degli elementi: quanto al secondo (R-COS-818) ----------
 
 func prova_dell_elenco_al_secondo() -> void:
-	var p := Partita.new()
+	# La stella massiccia con i suoi elementi aperti nell'albero degli elementi (_apri_l_albero).
+	var p := _partita_di_oggi()
 	p.tieni_premuto(R.SOGLIA_DI_INNESCO / (R.TAP_AL_SECONDO * R.IDROGENO_PER_TAP))
 	for k in [1, 2, 3, 4]:
 		p.livelli[k] = 3
@@ -314,7 +317,8 @@ func prove_del_re_design() -> void:
 
 ## Lo sfondo della Run (prompt 71): un resto per reset, anche dopo molte run (R-COS-849).
 func prova_dei_resti() -> void:
-	var p := Partita.new()
+	# La stella massiccia, con il nodo Stella di neutroni aperto (R-COS-1651).
+	var p := _partita_di_oggi()
 	controlla(p.resti_delle_stelle_chiuse().is_empty(), "prima del primo reset lo sfondo e vuoto")
 	for i in 3:
 		p.tieni_premuto(50.0)

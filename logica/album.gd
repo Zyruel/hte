@@ -18,6 +18,10 @@ extends RefCounted
 const D := preload("res://logica/dati_degli_album.gd")
 ## Lo strato 2 delle voci, uscito da dati_degli_album.gd (A-COS-195).
 const S2 := preload("res://logica/dati_dello_strato_2.gd")
+## La condizione del reset della quarta run delle prime stelle, la prima supernova vera (R-COS-1445): da le voci della
+## supernova, come la stella molto massiccia (R-COS-028, scelta di design del prompt 93, motivo "Ogni supernova ha il suo
+## resto"). Non e il nome di una voce.
+const PRIMA_SUPERNOVA := "prima supernova"
 
 ## Le copie ottenute di ogni voce, per nome. Non scendono mai.
 var copie: Dictionary = {}
@@ -295,11 +299,15 @@ func dopo_la_produzione(prodotto: Dictionary) -> Array:
 ## carbonio-13 e il tecnezio-99 se la cattura lenta e partita (R-COS-016, R-COS-258). Una voce con la via
 ## "condizione" che non e tra loro conta un'occasione andata a vuoto, per la sua sagoma.
 ## La stella molto massiccia da anche le voci della supernova, il Resto di supernova e la luce della
-## supernova, tranne quando arriva il Collasso diretto, che non ha supernova (A-COS-162, F-COS-253, F-COS-254).
-func al_reset(classe: String = Classi.MASSICCIA, condizioni: Array = []) -> Array:
+## supernova, tranne quando arriva il Collasso diretto, che non ha supernova (A-COS-162, F-COS-253, F-COS-254). Le stesse
+## voci le da la quarta run delle prime stelle, la prima supernova vera, con la condizione PRIMA_SUPERNOVA (R-COS-028).
+func al_reset(classe: String = Classi.MASSICCIA, condizioni: Array = [], senza: Array = []) -> Array:
 	var ricevute := []
 	var collasso := false
 	for v in D.VOCI:
+		# "senza": le voci che questo reset non da, come il resto senza il suo nodo dell'albero (R-COS-1651).
+		if v["nome"] in senza:
+			continue
 		# Una voce puo venire da piu classi: il Neon-22 dalla massiccia e dalla molto massiccia.
 		if not classe in v.get("classi", [v.get("classe", Classi.MASSICCIA)]):
 			continue
@@ -328,7 +336,7 @@ func al_reset(classe: String = Classi.MASSICCIA, condizioni: Array = []) -> Arra
 					ricevute.append(v["nome"])
 				else:
 					falliti[v["nome"]] = falliti.get(v["nome"], 0) + 1
-	if classe == Classi.MOLTO_MASSICCIA and not collasso:
+	if (classe == Classi.MOLTO_MASSICCIA and not collasso) or PRIMA_SUPERNOVA in condizioni:
 		for v in D.VOCI:
 			if v.get("anche_dalla_molto_massiccia", false):
 				_dai_copia(v["nome"])

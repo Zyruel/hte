@@ -18,6 +18,9 @@ const INTERMEDIA := "intermedia"
 ## La "nube troppo piccola" (R-COS-224): non e una classe giocabile, e una run che non comincia, ma la
 ## scelta la mostra tra le classi.
 const NUBE_TROPPO_PICCOLA := "nube_troppo_piccola"
+## Le run delle prime stelle (R-COS-1445): le prime quattro run del capitolo 1, finche il ferro e chiuso nell'albero degli
+## elementi. Non si scelgono: le gioca la partita (AlberoDegliElementi.classe_aperta).
+const PRIME_STELLE := "prime_stelle"
 
 ## L'ordine della scelta: per massa, dalla piu piccola (R-COS-226).
 const ORDINE := [INTERMEDIA, MASSICCIA, MOLTO_MASSICCIA]
@@ -71,6 +74,19 @@ const PROFILI := {
 		"tipo": "Run lenta",
 		"testo_del_finale": "Dopo l'avviso si apre la cattura lenta di neutroni: aspettare paga in elementi.",
 		"lascia": "Lascia una nana bianca, carbonio, azoto, ossigeno, fluoro e sodio, e con la cattura lenta stronzio, ittrio, zirconio, bario e piombo."},
+	# Le prime stelle (R-COS-1445, R-COS-1629): producono come la stella massiccia, con meno generatori accesi, quelli del
+	# tronco aperto; senza venti, Rotazione e resto, come nel simulatore (la classe "prime_stelle"). La loro supernova
+	# debole apre lo strato dopo. Il finale e normale: dopo l'avviso la stella continua, e il reset lo sceglie il
+	# giocatore. Il nome a schermo e "Stella senza metalli", la definizione delle stelle di Popolazione III in parole
+	# semplici, come i nomi descrittivi delle altre classi (scelta di design del prompt 93); gli altri testi sono proposte.
+	PRIME_STELLE: {"nome": "Stella senza metalli", "masse": "molte decine di masse solari",
+		"produzione": 1.0, "quota": 1.0, "fascia": [13.0, 25.0], "finale": NORMALE,
+		"fusioni": 7, "venti": false, "rotazione": false, "in_piu": {},
+		"resto": "", "voce_del_resto": "",
+		"nome_del_reset": "Supernova debole", "nel_prototipo": true,
+		"tipo": "Run rapida",
+		"testo_del_finale": "Dopo l'avviso produce ancora il suo ultimo elemento.",
+		"lascia": "Una supernova debole: esce solo uno strato della stella, e apre i suoi elementi."},
 }
 
 ## La nube troppo piccola nella scelta (R-COS-224): pochi secondi di tap, un bagliore di deuterio, e la

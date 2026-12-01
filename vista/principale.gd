@@ -156,7 +156,7 @@ func _ready() -> void:
 	contatore.misura_anche(finestra_3d)
 	interfaccia.contatore_chiesto.connect(contatore.cambia)
 	schermate = {"Tavola": SchermataTavola.new(partita), "Album": SchermataAlbum.new(partita),
-		"Albero": SchermataAlbero.new(partita), "Ragnatela": SchermataRagnatela.new(partita, finestre),
+		"Albero": SchermataAlbero.new(partita, finestre), "Ragnatela": SchermataRagnatela.new(partita, finestre),
 		"Futuro": SchermataFuturo.new(partita)}
 	# Le pagine dell'orologio delle decadi, a tutto schermo sopra le finestre (scelta di design "X: a tutto schermo").
 	# Nello stesso livello, sotto le pagine, il nero del Grande Freddo: le sue due pagine si aprono sopra di lui.
@@ -183,6 +183,13 @@ func _ready() -> void:
 		mostra("Tavola")
 		schermate["Tavola"].apri_la_scheda(elemento))
 	schermate["Tavola"].apri_voce.connect(func(album: String, voce: String):
+		mostra("Album")
+		schermate["Album"].apri_la_voce(album, voce))
+	# I rimandi della scheda di un nodo dell'albero (prompt 92): alla scheda dell'elemento nella Tavola, o alla voce.
+	schermate["Albero"].apri_elemento.connect(func(elemento: String):
+		mostra("Tavola")
+		schermate["Tavola"].apri_la_scheda(elemento))
+	schermate["Albero"].apri_voce.connect(func(album: String, voce: String):
 		mostra("Album")
 		schermate["Album"].apri_la_voce(album, voce))
 	for nome in schermate:
@@ -212,6 +219,9 @@ func _ready() -> void:
 	var versione: String = ProjectSettings.get_setting("application/config/version", "0.1")
 	interfaccia.mostra_novita(Novita.da_mostrare(Salvataggio.versione_vista(), versione))
 	Salvataggio.scrivi_versione_vista(versione)
+	# Un salvataggio di prima dell'albero degli elementi e stato messo da parte (R-COS-1454): la finestra dice il perche.
+	if caricata.has("di_prima"):
+		interfaccia.mostra_il_salvataggio_di_prima(caricata["di_prima"])
 	# Il prologo (R-GEN-420): una partita che non lo ha fatto riparte da li, dall'inizio del passo dove era. Una
 	# partita di una versione senza prologo, dopo le novita, chiede una volta se guardarlo (R-GEN-422); la finestra
 	# dell'offline aspetta la risposta.

@@ -45,15 +45,16 @@ static func _ossigeno_alla_massa(massa: float) -> float:
 	return ossigeno[-1]
 
 
-## La metallicita della formula: la radice quarta del ferro per il fattore di resa, per la quota della
-## classe, per difetto (R-COS-359, R-COS-550; la molto massiccia rende meta, R-COS-363).
+## La metallicita della formula, con l'albero degli elementi (R-COS-1448, R-COS-1631, R-COS-1632): la radice quarta della
+## somma dei metalli della run per il coefficiente dei metalli e per il fattore di resa, per la quota della classe, per
+## difetto (R-COS-550; la molto massiccia rende meta, R-COS-363). Prima dell'albero era la radice quarta del ferro, o del
+## carbonio per l'intermedia (R-COS-359).
 static func metallicita_della_formula(p: Partita) -> NumeroGrande:
-	# Il ferro per le massicce, il carbonio per l'intermedia (R-COS-363).
-	var fine_vita := p.quantita_prodotta(p.prodotto_di_fine_vita())
-	if fine_vita.e_zero():
+	var metalli := AlberoDegliElementi.metalli_della_run(p)
+	if metalli.e_zero():
 		return NumeroGrande.zero()
-	return fine_vita.per(fattore_di_resa(p)).potenza(R.ESPONENTE_DELLA_METALLICITA) \
-		.per(Classi.profilo(p.classe)["quota"]).piu(R.MARGINE).per_difetto()
+	return metalli.per(AlberoDegliElementi.COEFFICIENTE_DEI_METALLI * fattore_di_resa(p)) \
+		.potenza(R.ESPONENTE_DELLA_METALLICITA).per(Classi.profilo(p.classe)["quota"]).piu(R.MARGINE).per_difetto()
 
 
 ## La metallicita dei venti di questa run, con i decimali (nodo Venti stellari, R-COS-312). Solo
@@ -179,6 +180,8 @@ static func fai_reset(p: Partita) -> Dictionary:
 	# Al reset delle massicce arrivano gli elementi dell'esplosione (R-COS-521); a quello dell'intermedia il
 	# tecnezio, se la cattura lenta e partita (R-COS-258, R-COS-534).
 	var esplosione := _elementi_della_nebulosa(p) if intermedia else _elementi_dell_esplosione(p, ferro)
+	# La catena si blocca (R-COS-1440): gli elementi chiusi nell'albero non escono, nemmeno nel riepilogo.
+	esplosione = AlberoDegliElementi.solo_aperti(p.albero, esplosione)
 	for elemento in esplosione:
 		esplosione[elemento] = esplosione[elemento].per(fattore)
 	var della_run := {}
@@ -188,11 +191,11 @@ static func fai_reset(p: Partita) -> Dictionary:
 	var righe_della_run := {}
 	for elemento in p.dalle_righe:
 		righe_della_run[elemento] = p.dalle_righe[elemento].per(fattore)
-	if azoto > 0.0:
+	if azoto > 0.0 and AlberoDegliElementi.elemento_aperto(p.albero, "azoto"):
 		della_run["azoto"] = NumeroGrande.da(azoto).per(fattore)
 	var capitolo_prima := p.capitolo()
 	var riepilogo := {
-		"nome": Classi.profilo(p.classe)["nome_del_reset"],
+		"nome": p.nome_del_reset(),
 		"classe": p.classe,
 		"numero_run": p.numero_run,
 		"minuti": p.secondi_di_run / 60.0,
@@ -230,7 +233,9 @@ static func fai_reset(p: Partita) -> Dictionary:
 	# La cattura lenta della galassia, dalla prima run che parte a capitolo 4 aperto, se la run non e di intermedia
 	# (R-COS-728, R-COS-1308): senza il fattore di resa, con le porte dell'inizio della run.
 	if p.aperto_il_capitolo(4) and not intermedia:
-		riepilogo["galassia"] = Capitolo4.cattura_lenta_della_galassia(p.effetti_tavola.get("porte", []))
+		# La catena si blocca anche fuori dalla run (R-COS-1645): gli elementi chiusi non arrivano.
+		riepilogo["galassia"] = AlberoDegliElementi.solo_aperti(p.albero,
+			Capitolo4.cattura_lenta_della_galassia(p.effetti_tavola.get("porte", [])))
 		for elemento in riepilogo["galassia"]:
 			p._aggiungi_al_totale(elemento, riepilogo["galassia"][elemento])
 	# Dopo la run del Sole la pagina fissa decade per i secondi di questa run (pagina_fissa.gd, R-COS-721): non e produzione
@@ -255,7 +260,9 @@ static func fai_reset(p: Partita) -> Dictionary:
 			if p.prodotto.has(e):
 				cattura[e] = p.quantita_prodotta(e)
 		riepilogo["cattura_lenta"] = cattura
-		condizioni.append(p.nana_bianca())
+		# La nana bianca arriva solo con il suo nodo (R-COS-1651, R-COS-1652).
+		if AlberoDegliElementi.resto_lasciato(p.albero, Classi.profilo(p.classe)["resto"]):
+			condizioni.append(p.nana_bianca())
 		if p.livelli[CL.INDICE] >= 1:
 			condizioni.append("Tecnezio-99")
 	# Il Neon-22: ogni run di stella massiccia o molto massiccia con la riga del neon accesa (R-COS-017).
@@ -263,14 +270,22 @@ static func fai_reset(p: Partita) -> Dictionary:
 		condizioni.append("Neon-22")
 	# La binaria a raggi X e la Supernova magnetorotazionale del capitolo 3 (esplosioni_del_capitolo_3.gd).
 	condizioni.append_array(EsplosioniDelCapitolo3.condizioni_del_reset(p))
-	var dal_reset := p.album.al_reset(p.classe, condizioni)
+	# La quarta run delle prime stelle esplode davvero: da le voci della supernova (R-COS-028, prompt 93).
+	if p.e_la_prima_supernova():
+		condizioni.append(Album.PRIMA_SUPERNOVA)
+	# Il resto della run aspetta il suo nodo (R-COS-1651): senza, la voce del resto non arriva.
+	var resto: String = Classi.profilo(p.classe)["resto"]
+	var lasciato := AlberoDegliElementi.resto_lasciato(p.albero, resto)
+	var senza := [] if lasciato else [Classi.profilo(p.classe)["voce_del_resto"]]
+	var dal_reset := p.album.al_reset(p.classe, condizioni, senza)
 	riepilogo["voci"] = p.voci_dei_venti.map(func(v): return v + " (dai venti)") + dal_reset + traguardi
 	EsplosioniDelCapitolo3.dopo_il_reset(p, dal_reset, riepilogo)
 	# L'esito raro della molto massiccia: il collasso diretto da il buco nero e la metallicita normale, e il
 	# riepilogo prende il suo nome (R-COS-257, R-COS-738).
 	if "Collasso diretto, senza supernova" in dal_reset:
 		riepilogo["nome"] = "Collasso diretto"
-	p.resti.append(Classi.profilo(p.classe)["resto"])
+	if lasciato:
+		p.resti.append(resto)
 	# Il capitolo 4: il censimento, l'apertura, le voci dell'album Galassia e il bonus della run dopo (capitolo_4.gd).
 	Capitolo4.al_reset(p, riepilogo)
 	# Il capitolo 5: i pianeti del disco, le voci rare del disco, l'apertura e il disco protoplanetario (capitolo_5.gd).
@@ -311,6 +326,16 @@ static func fai_reset(p: Partita) -> Dictionary:
 	riepilogo["achievement"] = p.achievement_della_run + arrivati
 	riepilogo["totale_dopo"] = p.metallicita_totale
 	riepilogo["spendibile_dopo"] = p.metallicita_spendibile
+	# La supernova debole di una run delle prime stelle apre lo strato dopo (R-COS-1445): l'ossigeno, poi il neon e il
+	# magnesio, il silicio, e con la quarta il ferro e la supernova da collasso.
+	riepilogo["strato_aperto"] = []
+	riepilogo["prima_stella"] = 0
+	if p.classe == Classi.PRIME_STELLE:
+		var stadio := AlberoDegliElementi.stadio_delle_prime_stelle(p.albero)
+		if stadio > 0:
+			riepilogo["strato_aperto"] = AlberoDegliElementi.apri_lo_strato(p.albero, stadio)
+			# Quale delle quattro: il riepilogo ha il suo riquadro (prompt 93).
+			riepilogo["prima_stella"] = stadio
 	p._apri_il_capitolo_3()
 	# Il capitolo che questo reset apre, se ne apre uno: il riepilogo lo annuncia (R-COS-744).
 	riepilogo["capitolo_nuovo"] = p.capitolo() if p.capitolo() > capitolo_prima else 0

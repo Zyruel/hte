@@ -9,6 +9,12 @@ extends RefCounted
 
 ## Dalla piu recente alla piu vecchia. "voci" sono frasi brevi, una per cambiamento.
 const VERSIONI := [
+	{"versione": "1.0.0-alpha.2", "data": "2026-12-02", "voci": [
+		"L'albero del Cosmo è diventato l'albero degli elementi: ogni elemento, evento, stella e capitolo è un nodo, e si apre comprando il suo nodo. È disegnato come una galassia a spirale: trascinalo con un dito, ingrandiscilo con due o con i bottoni + e −.",
+		"La partita riparte da zero, dal prologo: le regole sono cambiate troppo per portare avanti la partita di prima. Quella resta salvata a parte, ma il suo codice non si può importare.",
+		"Il capitolo 1 comincia con quattro stelle senza metalli: le prime tre finiscono in supernove deboli, che aprono uno strato della stella alla volta; la quarta è la prima supernova vera.",
+		"Tocca un nodo per la sua scheda: perché esiste, che cosa fa e che cosa serve per comprarlo, con quanto ti manca.",
+	]},
 	{"versione": "1.0.0-alpha.1", "data": "2026-11-29", "voci": [
 		"I numeri delle versioni ripartono: questa è la 1.0.0-alpha.1, la prima versione pubblica. Finché HtE è un prototipo le versioni sono alpha.",
 		"Nell'elenco delle novità le versioni di prima si chiamano Prototipo, dalla 0.1 alla 2.23.0. La partita e i codici delle partite di prima restano buoni.",

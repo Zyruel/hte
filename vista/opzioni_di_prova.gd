@@ -65,6 +65,8 @@ extends RefCounted
 ## Il capitolo 7: --ragnatela=RESET:FILAMENTO:FLUSSO (i capitoli 3-7 aperti, la run del Sole fatta, e sulla mappa RESET
 ## reset gia scorsi con FLUSSO masse solari ciascuno e il filamento FILAMENTO toccato, da 0 a 4, -1 senza tocco: le voci
 ## vanno nell'album), --nodo-ragnatela=NODO (la scheda di quel nodo aperta, "casa", "vicino", "lontano", "convergenza").
+## L'albero degli elementi (prompt 92): --al-reset (la partita come dal riepilogo del reset, dove i nodi si comprano),
+## --nodo-albero=ID (la scheda di quel nodo dell'albero aperta, con --schermata=Albero).
 ## Il finale: --finale=DECADE (i capitoli 3-7 aperti, Laniakea, e l'orologio delle decadi portato a quella decade con i
 ## conti della logica, con totali regalati agli elementi degli orologi: per Futuro; sessione 9b-15), --pagina=NOME (la
 ## pagina dell'orologio con quel nome, a tutto schermo, per esempio "L'era degenere", o "Il Grande Freddo" per la pagina
@@ -395,6 +397,11 @@ static func dopo_l_avvio(p) -> void:
 			p.mostra(argomento.get_slice("=", 1))
 		if argomento.begins_with("--nodo-ragnatela="):
 			p.schermate["Ragnatela"]._apri_il_nodo(argomento.get_slice("=", 1))
+		if argomento == "--al-reset":
+			p.partita.al_reset = true
+			p.schermate["Albero"].aggiorna()
+		if argomento.begins_with("--nodo-albero="):
+			p.schermate["Albero"].apri_la_scheda(argomento.get_slice("=", 1))
 		if argomento.begins_with("--tocca="):
 			p._tocca_da_solo = argomento.get_slice("=", 1)
 		if argomento.begins_with("--copie="):

@@ -6,9 +6,11 @@ extends "res://prove/base_delle_prove.gd"
 ## simulatore che li danno sono in tools/cosmo/casi_di_prova/capitolo_2.py.
 
 
-## Una partita appena resettata, con la metallicita totale data: e il momento della scelta.
+## Una partita appena resettata, con la metallicita totale data: e il momento della scelta. L'albero degli elementi e aperto
+## come quello di un giocatore arrivato a quella metallicita (_apri_l_albero): sotto 40 senza i nodi del capitolo 2.
 func _partita_al_reset(totale: float) -> Partita:
 	var p := Partita.new()
+	_apri_l_albero(p, totale)
 	p.metallicita_totale = NumeroGrande.da(totale)
 	p.al_reset = true
 	return p
@@ -26,12 +28,19 @@ func prova_del_capitolo() -> void:
 	controlla(not Classi.giocabile(Classi.NUBE_TROPPO_PICCOLA, 39.0) and Classi.giocabile(Classi.NUBE_TROPPO_PICCOLA, 40.0),
 		"la nube troppo piccola si prova dal capitolo 2 (dalla 2.2.2)")
 	controlla(not Classi.c_e_una_scelta(39.0) and Classi.c_e_una_scelta(40.0), "la scelta compare dal capitolo 2")
-	# Il reset che passa la soglia annuncia il capitolo (R-COS-744); quello dopo no.
+	# Con l'albero degli elementi il capitolo 2 si apre con il nodo Stella molto massiccia (R-COS-1450), che si compra dalla
+	# soglia: il reset che passa la soglia non apre il capitolo da solo, e lo apre l'acquisto del nodo.
 	var p := Partita.new()
+	_apri_l_albero(p, 35.0)
 	p.metallicita_totale = NumeroGrande.da(35.0)
 	_gioca_fino_all_avviso(p)
 	var r := p.fai_reset()
-	controlla(r["capitolo_nuovo"] == 2, "il reset che porta il totale da 35 a %s apre il capitolo 2" % r["totale_dopo"].testo())
+	controlla(r["capitolo_nuovo"] == 0 and p.capitolo() == 1,
+		"il reset che porta il totale da 35 a %s non apre il capitolo 2 senza il nodo" % r["totale_dopo"].testo())
+	p.metallicita_spendibile = NumeroGrande.da(50)
+	controlla(p.compra_nodo(AlberoDegliElementi.NODO_DEL_CAPITOLO_2) and p.capitolo() == 2,
+		"comprato il nodo Stella molto massiccia, il capitolo 2 e aperto")
+	controlla(p.classe_aperta(Classi.MOLTO_MASSICCIA) and p.c_e_una_scelta(), "e la stella molto massiccia si sceglie")
 	_gioca_fino_all_avviso(p)
 	controlla(p.fai_reset()["capitolo_nuovo"] == 0, "il reset dopo non annuncia niente")
 
@@ -55,7 +64,7 @@ func prova_della_scelta() -> void:
 # ---------- la molto massiccia contro il simulatore (R-COS-363) ----------
 
 func prova_della_molto_massiccia_contro_il_simulatore() -> void:
-	var p := Partita.new()
+	var p := _partita_di_oggi()
 	p.classe = Classi.MOLTO_MASSICCIA
 	var t0 := R.SOGLIA_DI_INNESCO / (R.TAP_AL_SECONDO * R.IDROGENO_PER_TAP)
 	p.avanza(t0)
@@ -95,7 +104,7 @@ func prova_della_molto_massiccia_contro_il_simulatore() -> void:
 # ---------- la stella si ferma all'avviso (R-COS-223, R-COS-228) ----------
 
 func prova_della_stella_ferma() -> void:
-	var p := Partita.new()
+	var p := _partita_di_oggi()
 	p.classe = Classi.MOLTO_MASSICCIA
 	p.albero.livelli["venti"] = 1
 	_gioca_fino_all_avviso(p)
@@ -113,7 +122,7 @@ func prova_della_stella_ferma() -> void:
 	controlla(not p.condizioni_degli_eventi().values().has(true), "ferma, niente eventi")
 	controlla(p.puo_fare_reset(), "il reset si fa")
 	# Un passo lungo che scavalca l'avviso: la stella produce fino all'avviso e poi si ferma, anche a meta passo.
-	var q := Partita.new()
+	var q := _partita_di_oggi()
 	q.classe = Classi.MOLTO_MASSICCIA
 	var t0 := R.SOGLIA_DI_INNESCO / (R.TAP_AL_SECONDO * R.IDROGENO_PER_TAP)
 	q.avanza(t0)
@@ -125,7 +134,7 @@ func prova_della_stella_ferma() -> void:
 		"un passo lungo si ferma al ferro della soglia: %f" % q.quantita_prodotta("ferro").a_float())
 	controlla(vicini(q.secondi_di_run, t0 + 100000.0), "il tempo passa tutto")
 	# La massiccia invece continua (R-COS-228).
-	var m := Partita.new()
+	var m := _partita_di_oggi()
 	_gioca_fino_all_avviso(m)
 	var ferro_m := m.quantita_prodotta("ferro").a_float()
 	m.avanza(60.0)
@@ -191,7 +200,7 @@ func prova_del_collasso_diretto() -> void:
 		"senza supernova, niente voci della supernova (A-COS-162, F-COS-254): %s" % [r["voci"]])
 	controlla(p.album.falliti[COLLASSO] == 0, "dopo la copia la garanzia riparte")
 	# Una massiccia non tenta il collasso diretto.
-	var m := Partita.new()
+	var m := _partita_di_oggi()
 	_gioca_fino_all_avviso(m)
 	m.fai_reset()
 	controlla(m.album.falliti.get(COLLASSO, 0) == 0 and m.album.copie_di(COLLASSO) == 0, "la massiccia non lo tenta")
@@ -200,7 +209,7 @@ func prova_del_collasso_diretto() -> void:
 # ---------- offline (R-COS-555) ----------
 
 func prova_dell_offline_della_molto_massiccia() -> void:
-	var p := Partita.new()
+	var p := _partita_di_oggi()
 	p.classe = Classi.MOLTO_MASSICCIA
 	p.albero.livelli["rotazione"] = 1   # l'acquisto automatico, anche offline (R-COS-561)
 	var t0 := R.SOGLIA_DI_INNESCO / (R.TAP_AL_SECONDO * R.IDROGENO_PER_TAP)
@@ -213,7 +222,7 @@ func prova_dell_offline_della_molto_massiccia() -> void:
 	controlla(vicini(p.secondi_di_run, t0 + 5000.0, 1e-9), "il tempo offline passa tutto")
 	controlla(esito["supernove"].is_empty() and esito["avviso_arrivato"], "senza Reset automatico aspetta il giocatore")
 	# Con il Reset automatico resetta all'avviso e la run dopo resta molto massiccia.
-	var q := Partita.new()
+	var q := _partita_di_oggi()
 	q.classe = Classi.MOLTO_MASSICCIA
 	q.albero.livelli["rotazione"] = 1
 	q.albero.livelli["reset_auto"] = 1
@@ -254,18 +263,18 @@ func prova_della_sezione() -> void:
 	controlla(vicini(r["ossigeno"], sqrt(8.24 / 30.0)) and vicini(r["elio"], sqrt(9.95 / 30.0)) and r["idrogeno"] == 1.0,
 		"ossigeno, elio e idrogeno come la massa racchiusa")
 	controlla(r["idrogeno"] - r["elio"] > 0.4, "l'inviluppo di idrogeno e grosso: due terzi della massa")
-	var p := Partita.new()
+	var p := _partita_di_oggi()
 	p.classe = Classi.MOLTO_MASSICCIA
 	_gioca_fino_all_avviso(p)
 	controlla(SezioneDellaStella.stato(p)["fronti"].is_empty(), "la stella ferma non ha fronti accesi")
-	var m := Partita.new()
+	var m := _partita_di_oggi()
 	_gioca_fino_all_avviso(m)
 	controlla(not SezioneDellaStella.stato(m)["fronti"].is_empty(), "la massiccia all'avviso brucia ancora")
 	# La pelle della stella (R-COS-890, Proposta): azzurra la molto massiccia, supergigante blu senza
 	# rotazione a [Fe/H] circa -3 (F-COS-895); arancioni le altre.
 	controlla(SezioneDellaStella.stato(p)["superficie"] == "azzurra", "la molto massiccia ha la superficie azzurra")
 	controlla(SezioneDellaStella.stato(m)["superficie"] == "arancione", "la massiccia resta arancione")
-	var i := Partita.new()
+	var i := _partita_di_oggi()
 	i.classe = Classi.INTERMEDIA
 	controlla(SezioneDellaStella.stato(i)["superficie"] == "arancione", "l'intermedia resta arancione")
 	# Il disco dell'Accrescimento (Proposta, sessione 4b): c'e finche l'Accrescimento produce, con una forza da
@@ -273,7 +282,7 @@ func prova_della_sezione() -> void:
 	var forza_m: float = SezioneDellaStella.stato(m)["accrescimento"]
 	controlla(forza_m >= 0.15 and forza_m <= 1.0, "la massiccia all'avviso accresce ancora: forza %f" % forza_m)
 	controlla(SezioneDellaStella.stato(p)["accrescimento"] == 0.0, "la stella ferma non ha il disco")
-	var nuova := Partita.new()
+	var nuova := _partita_di_oggi()
 	nuova.livelli[0] = 0
 	controlla(SezioneDellaStella.forza_dell_accrescimento(nuova) == 0.0, "senza livelli dell'Accrescimento niente disco")
 
@@ -315,7 +324,7 @@ func prova_della_nube_troppo_piccola() -> void:
 # ---------- la nana rossa e il Brillamento di nana rossa (R-COS-033, R-COS-256, R-COS-339) ----------
 
 func prova_della_nana_rossa_e_del_brillamento() -> void:
-	var p := Partita.new()
+	var p := _partita_di_oggi()
 	p.metallicita_totale = NumeroGrande.da(36.0)
 	_gioca_fino_all_avviso(p)
 	var r := p.fai_reset()
@@ -337,7 +346,7 @@ func prova_della_nana_rossa_e_del_brillamento() -> void:
 	p.avanza(t0)
 	p.tieni_premuto(t0)
 	controlla(p.condizioni_degli_eventi()["Brillamento di nana rossa"], "con la stella accesa compare")
-	var senza := Partita.new()
+	var senza := _partita_di_oggi()
 	senza.fase = Partita.Fase.ACCESA
 	controlla(not senza.condizioni_degli_eventi()["Brillamento di nana rossa"], "senza la nana rossa no")
 	p.eventi.caso.seed = 3
@@ -377,7 +386,7 @@ func prova_dei_nodi_del_brillamento() -> void:
 	controlla(vicini(q.albero.fattore_frequenza("Brillamento di nana rossa"), caso("ritaratura/effetti/attesa_per_livello")[1]),
 		"un livello della frequenza: l'attesa per circa 0,935 (R-COS-1008)")
 	# La raccolta: il Brillamento che nessuno tocca da lo stesso la voce e una copia della nana rossa.
-	var r := Partita.new()
+	var r := _partita_di_oggi()
 	r.metallicita_totale = NumeroGrande.da(40.0)
 	r.album.aggiungi_copia("Nana rossa")
 	r.albero.livelli["brillamento_raccolta"] = 10
@@ -403,7 +412,7 @@ func prova_dei_nodi_del_brillamento() -> void:
 # ---------- le altre voci del capitolo 2 ----------
 
 func prova_delle_altre_voci() -> void:
-	var p := Partita.new()
+	var p := _partita_di_oggi()
 	controlla(p.album.istruzione("Nana bruna").contains("nube troppo piccola"), "l'istruzione della nana bruna dice la nube")
 	controlla(p.album.istruzione("Nana rossa") != "" and p.album.istruzione("Neon-22") != "", "e quelle della nana rossa e del Neon-22")
 	controlla(p.album.dati_della_voce("Nana nera")["via"] == "non_esiste", "la nana nera non esiste ancora")
@@ -420,6 +429,9 @@ func prova_delle_altre_voci() -> void:
 	var i := _partita_al_reset(40.0)
 	i.scegli_classe(Classi.INTERMEDIA)
 	i.albero.livelli["rotazione"] = 1
+	# L'azoto si apre con il nodo Azoto (R-COS-1440, R-COS-1453): il Ciclo CNO accelera la fusione dell'idrogeno, ma
+	# l'azoto all'avviso e alla chiusura e lo stesso, perche segue il carbonio.
+	i.albero.livelli["cno"] = 1
 	var t0 := R.SOGLIA_DI_INNESCO / (R.TAP_AL_SECONDO * R.IDROGENO_PER_TAP)
 	i.avanza(t0)
 	i.tieni_premuto(t0)

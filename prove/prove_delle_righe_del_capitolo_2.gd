@@ -76,10 +76,12 @@ func prova_degli_effetti() -> void:
 ## fluoro hanno le quote dell'intermedia; dal fluoro arriva neon; il tecnezio ha la quota del molibdeno.
 func prova_dell_intermedia_con_le_righe() -> void:
 	var dal_simulatore: Dictionary = caso("righe_del_capitolo_2/intermedia_con_le_righe")
-	var p := Partita.new()
+	var p := _partita_di_oggi()
 	p.elementi_totali = _totali(_livelli_intermedia())
 	p.classe = Classi.INTERMEDIA
 	p.albero.livelli["rotazione"] = 1
+	# Il nodo Azoto apre l'azoto, che la riga del carbonio alza (R-COS-1453, R-COS-172).
+	p.albero.livelli["cno"] = 1
 	p._nuova_run()
 	var t0 := R.SOGLIA_DI_INNESCO / (R.TAP_AL_SECONDO * R.IDROGENO_PER_TAP)
 	p.avanza(t0)
@@ -112,7 +114,7 @@ func prova_dell_intermedia_con_le_righe() -> void:
 func prova_del_filo_del_neon() -> void:
 	var dal_simulatore: Dictionary = caso("righe_del_capitolo_2/filo_del_neon")
 	var livelli := interi(dal_simulatore["livelli"])
-	var p := Partita.new()
+	var p := _partita_di_oggi()
 	p.elementi_totali = _totali(livelli)
 	p._nuova_run()
 	controlla(vicini(p.effetti_tavola["righe"]["R-COS-177"], 1.16), "con lo stronzio nella Tavola la riga del neon e accesa")
@@ -132,7 +134,7 @@ func prova_del_filo_del_neon() -> void:
 		"lo zinco dell'esplosione piu quello del filo: %s" % esplosione["zinco"].a_float())
 	controlla("Neon-22" in r["voci"], "con la riga del neon accesa arriva il Neon-22 (R-COS-017): %s" % [r["voci"]])
 	# Con il nodo Rotazione il filo e quello della stella che ruota: il rame del simulatore con la Rotazione.
-	var q := Partita.new()
+	var q := _partita_di_oggi()
 	q.elementi_totali = _totali(livelli)
 	q.albero.livelli["rotazione"] = 1
 	q._nuova_run()
@@ -142,7 +144,7 @@ func prova_del_filo_del_neon() -> void:
 	controlla(vicini(r2["elementi_dell_esplosione"]["rame"].a_float(), dal_simulatore["rame_con_la_rotazione"] * ferro_q / 10000.0, 1e-6),
 		"con la Rotazione il filo ruota: rame %s" % r2["elementi_dell_esplosione"]["rame"].a_float())
 	# Senza lo stronzio nella Tavola niente filo e niente Neon-22.
-	var s := Partita.new()
+	var s := _partita_di_oggi()
 	var senza := livelli.duplicate()
 	senza.erase("stronzio")
 	s.elementi_totali = _totali(senza)
@@ -156,7 +158,7 @@ func prova_del_filo_del_neon() -> void:
 # ---------- le schede delle righe ----------
 
 func prova_delle_schede_delle_righe() -> void:
-	var p := Partita.new()
+	var p := _partita_di_oggi()
 	p.metallicita_totale = NumeroGrande.da(40.0)
 	p.elementi_totali = _totali({"zirconio": 4, "niobio": 1, "carbonio": 3})
 	p._nuova_run()

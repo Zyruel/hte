@@ -25,7 +25,7 @@ func _aspetta_evento(p: Partita, nome: String, entro: float) -> float:
 
 func prove_degli_eventi() -> void:
 	# Le condizioni: prima del primo tocco nessun evento; il Grumo dal primo tocco (anche all'innesco).
-	var p := Partita.new()
+	var p := _partita_di_oggi()
 	p.eventi.caso.seed = 3
 	p.album.caso.seed = 3
 	_passa_eventi(p, 120.0)
@@ -74,7 +74,7 @@ func prove_degli_eventi() -> void:
 	controlla(p.eventi.stato == stato_prima, "il tempo della run e l'offline non fanno avanzare gli eventi")
 
 	# Berillio-8: solo con la fusione dell'elio accesa; un istante, piu lungo a ogni occasione mancata.
-	var b := Partita.new()
+	var b := _partita_di_oggi()
 	b.eventi.caso.seed = 5
 	b.tieni_premuto(50.0)
 	_passa_eventi(b, 300.0)
@@ -99,7 +99,7 @@ func prove_degli_eventi() -> void:
 		"con lo strato 2 della voce ogni occasione mancata vale il doppio (R-GEN-192)")
 
 	# Il Raggio cosmico: dopo la prima supernova; ogni tocco prova una sola voce mancante e porta frammenti.
-	var r := Partita.new()
+	var r := _partita_di_oggi()
 	r.eventi.caso.seed = 11
 	r.album.caso.seed = 11
 	r.tieni_premuto(50.0)
@@ -146,7 +146,7 @@ func prove_degli_eventi() -> void:
 
 	# La raccolta automatica: l'evento finito senza tocco da lo stesso la sua ricompensa. Al livello 10 li raccoglie
 	# tutti (R-COS-1008); i livelli sotto, a turno, li guarda prove_della_ritaratura.gd.
-	var c := Partita.new()
+	var c := _partita_di_oggi()
 	c.eventi.caso.seed = 2
 	c.albero.livelli["grumo_raccolta"] = 10
 	c.tocca()
@@ -309,7 +309,7 @@ func prove_del_tocco() -> void:
 	controlla(tocchi_contati[0] >= 399 and in_tempo[0] == 0, "tenere premuto 100 s (%d tocchi) non prende la pulsazione in tempo: %d volte" % [tocchi_contati[0], in_tempo[0]])
 
 	# La Pulsazione si compra solo da 94 di metallicita totale.
-	p = Partita.new()
+	p = _partita_di_oggi()
 	p.al_reset = true
 	p.metallicita_spendibile = NumeroGrande.da(50)
 	p.metallicita_totale = NumeroGrande.da(93)
@@ -319,22 +319,26 @@ func prove_del_tocco() -> void:
 	controlla(p.compra_nodo("tocco_pulsazione"), "da 94 di metallicita totale la Pulsazione si compra")
 
 	# La scheda del litio conta le copie: con 4 copie e livello 1, con lo strato 2 aperto (R-COS-795).
-	p = Partita.new()
+	p = _partita_di_oggi()
 	p.album.copie["Elementi:litio"] = 4
 	var scheda := Tavola.scheda(p, "litio")
 	controlla(scheda["livello"] == 1 and scheda["strato_2"] and scheda["livello"] == Tavola.livello_di(p, "litio"),
 		"la scheda del litio con 4 copie dice livello 1 e strato 2 aperto: livello %d" % scheda["livello"])
 
 	# La metallicita resta intera: 14 - 10 fa 4, e un nodo da 4 si compra (prima restava 3,9999999999999996).
-	p = Partita.new()
+	p = _partita_di_oggi()
 	p.al_reset = true
 	p.metallicita_totale = NumeroGrande.da(63)
 	p.metallicita_spendibile = NumeroGrande.da(14)
+	# La Rotazione si compra con il nodo Azoto, suo genitore (R-COS-1453).
+	p.albero.livelli["cno"] = 1
 	p.compra_nodo("rotazione")
 	controlla(p.metallicita_spendibile.confronta(4) == 0, "14 - 10 di metallicita fa 4 esatto")
-	p = Partita.new()
+	p = _partita_di_oggi()
 	p.al_reset = true
 	p.metallicita_spendibile = NumeroGrande.da(14)
+	# La Rotazione si compra con il nodo Azoto, suo genitore (R-COS-1453).
+	p.albero.livelli["cno"] = 1
 	p.compra_nodo("rotazione")
 	p.albero.livelli["tocco_gas"] = 1
 	controlla(p.puo_comprare_nodo("tocco_gas"), "con 4 di metallicita il secondo livello della Riserva di gas, che costa 4, si compra")

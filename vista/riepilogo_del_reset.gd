@@ -38,6 +38,9 @@ static func fai_reset(ui: Interfaccia) -> void:
 			+ (", con i metalli trattenuti ×%s" % Stile.decimale(r["metalli_trattenuti"]) if r.get("metalli_trattenuti", 1.0) > 1.0 else "")),
 		Stile.testo("Totale %s → %s · spendibile %s → %s" % [r["totale_prima"].testo(), r["totale_dopo"].testo(),
 			r["spendibile_prima"].testo(), r["spendibile_dopo"].testo()])]
+	# Una run delle prime stelle: come e finita la stella e che cosa si apre nell'albero, in un riquadro (prompt 93).
+	if r.get("prima_stella", 0) > 0:
+		righe.append(riquadro_della_prima_stella(int(r["prima_stella"])))
 	# Il capitolo che il reset apre, in un riquadro (R-COS-744); poi la strada verso il prossimo (R-COS-738).
 	if r.get("capitolo_nuovo", 0) == 2:
 		righe.append(riquadro_del_capitolo_2(ui))
@@ -249,9 +252,10 @@ static func strada_verso_il_prossimo_capitolo(ui: Interfaccia, totale: NumeroGra
 		var kilonova := "la prima kilonova è fatta" if ui.partita.banco.kilonove_totali > 0 else "con la prima kilonova, al banco"
 		return "Capitolo 4, Generazioni e galassia: %s, e alla metallicità totale %d." % [
 			kilonova, int(Classi.SOGLIA_DEL_CAPITOLO_4)]
-	if Classi.capitolo(t) < 2:
-		return "Capitolo 2, Destini stellari: alla metallicità totale %d, ne mancano %d." % [
-			int(Classi.SOGLIA_DEL_CAPITOLO_2), Classi.metallicita_che_manca(Classi.SOGLIA_DEL_CAPITOLO_2, t)]
+	if ui.partita.capitolo() < 2:
+		# Con l'albero degli elementi il capitolo 2 si apre con il nodo della stella molto massiccia (R-COS-1450).
+		return "Capitolo 2, Destini stellari: con %s nell'albero, dalla metallicità totale %d." % [
+			Nomi.nodo("Stella molto massiccia"), int(Classi.SOGLIA_DEL_CAPITOLO_2)]
 	var mancano: Array = Classi.resti_che_mancano(ui.partita.album).map(func(v): return Nomi.voce(v))
 	var parti := []
 	if not mancano.is_empty():
@@ -430,6 +434,15 @@ static func riepilogo_della_run_del_sole(ui: Interfaccia, r: Dictionary) -> void
 
 ## Il riquadro del capitolo 2 nel riepilogo (R-COS-744): il capitolo e cio che arriva con lui. La nube troppo
 ## piccola arriva con la terza sessione del prompt 75 (R-GEN-356).
+## Il riquadro di una run delle prime stelle, da 1 a 4 (prompt 93): il titolo e il testo di TestiDellAlbero, come il
+## riquadro di un capitolo che si apre (R-COS-744).
+static func riquadro_della_prima_stella(stadio: int) -> PanelContainer:
+	var t: Dictionary = TestiDellAlbero.RIQUADRI_DELLE_PRIME_STELLE[stadio - 1]
+	var p := Stile.riquadro(t["titolo"], "run %d di 4" % stadio, true)
+	Stile.riga(p, Nomi.nel_testo(t["testo"]), "")
+	return p
+
+
 static func riquadro_del_capitolo_2(ui: Interfaccia) -> PanelContainer:
 	var p := Stile.riquadro("Capitolo 2: " + Classi.NOMI_DEI_CAPITOLI[2], "si apre", true)
 	Stile.riga(p, "A ogni nuova stella scegli la sua massa: la massa decide come finisce e che cosa lascia.", "")
@@ -447,20 +460,20 @@ static func riquadro_del_capitolo_2(ui: Interfaccia) -> PanelContainer:
 ## bassa per la nube troppo piccola (R-COS-224). Le classi aperte ma non ancora nel prototipo sono spente,
 ## con "Si apre più avanti" (R-GEN-356). Chiusa senza scegliere (il gesto indietro), resta la classe di prima.
 static func apri_la_scelta(ui: Interfaccia) -> void:
-	var totale := ui.partita.metallicita_totale.a_float()
 	var righe: Array = [Stile.testo("Scegli la stella", "Titolo"),
 		Stile.testo("La massa decide come finisce la stella e che cosa lascia.", "TestoPiccolo")]
 	for c in Classi.ORDINE:
-		if not Classi.aperta(c, totale):
+		# Le classi con il loro nodo dell'albero degli elementi (R-COS-1438).
+		if not ui.partita.classe_aperta(c):
 			continue
-		righe.append(carta_della_classe(ui, c, Classi.giocabile(c, totale)))
+		righe.append(carta_della_classe(ui, c, ui.partita.classe_giocabile(c)))
 	# Dal capitolo 3 il compagno, sotto le carte delle classi (R-COS-933).
 	if ui.partita.capitolo() >= 3:
 		righe.append(Stile.sezione("Compagno"))
 		righe.append(scelta_del_compagno(ui))
-	if Classi.aperta(Classi.NUBE_TROPPO_PICCOLA, totale):
+	if ui.partita.classe_aperta(Classi.NUBE_TROPPO_PICCOLA):
 		var nube := Stile.riquadro(Classi.NUBE["nome"],
-			"" if Classi.giocabile(Classi.NUBE_TROPPO_PICCOLA, totale) else "Si apre più avanti", false)
+			"" if ui.partita.classe_giocabile(Classi.NUBE_TROPPO_PICCOLA) else "Si apre più avanti", false)
 		Stile.riga(nube, Classi.NUBE["testo"])
 		var copie := ui.partita.album.copie_di("Nana bruna")
 		Stile.riga(nube, Nomi.voce("Nana bruna") + (": non ancora nell'album" if copie == 0 else ": nell'album ×%d" % copie))

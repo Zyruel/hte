@@ -12,10 +12,20 @@ extends RefCounted
 ## interno", non chiude la funzione, e restano nella partita perche le usa anche la run.
 
 
+## La versione del salvataggio. La 2 e quella dell'albero degli elementi (R-COS-1454): un salvataggio di versione 1 non
+## si converte, si mette da parte, e la partita riparte da zero (Salvataggio.carica).
+const VERSIONE := 2
+
+
+## Vero se il salvataggio e di prima dell'albero degli elementi (R-COS-1454): versione 1, o senza versione.
+static func di_prima_dell_albero(d: Dictionary) -> bool:
+	return int(d.get("versione", 1)) < VERSIONE
+
+
 ## Tutta la partita come dizionario di numeri e testi, da scrivere in JSON.
 static func a_dizionario(p: Partita) -> Dictionary:
 	var d := {
-		"versione": 1,
+		"versione": VERSIONE,
 		"fase": int(p.fase),
 		"idrogeno_dei_tap": p.idrogeno_dei_tap,
 		"livelli": p.livelli.duplicate(),
@@ -94,9 +104,6 @@ static func da_dizionario(d: Dictionary) -> Partita:
 	p.barra = VociDellaBarra.da_dizionario(d.get("barra", {}))
 	p.album = Album.da_dizionario(d.get("album", {}))
 	p.albero = Albero.da_dizionario(d.get("albero", {}))
-	# Un salvataggio di prima della 2.4.0: i nodi degli eventi tornano a zero e la metallicita spesa per loro torna
-	# spendibile (scelta di design). "rimborso" resta nell'albero, perche la Novita lo possa dire; non si salva.
-	p.metallicita_spendibile = p.metallicita_spendibile.piu(p.albero.rimborso)
 	p.al_reset = bool(d.get("al_reset", false))
 	p.secondi_all_accensione = float(d.get("secondi_all_accensione", 0.0))
 	p.resto_venti = float(d.get("resto_venti", 0.0))
@@ -129,8 +136,7 @@ static func da_dizionario(d: Dictionary) -> Partita:
 	var prodotti: Array = d.get("prodotto_dal_generatore", [])
 	for k in mini(prodotti.size(), p.prodotto_dal_generatore.size()):
 		p.prodotto_dal_generatore[k] = NumeroGrande.da_dizionario(prodotti[k])
-	# Il capitolo 2 (prompt 75). Un salvataggio di prima della 2.1.0 e tutto di stelle massicce: ogni reset
-	# ha lasciato una stella di neutroni.
+	# La classe della run. Un salvataggio di prima della 2.1.0 non ce l'ha: la stella massiccia.
 	p.classe = String(d.get("classe", Classi.MASSICCIA))
 	if not Classi.PROFILI.has(p.classe):
 		p.classe = Classi.MASSICCIA

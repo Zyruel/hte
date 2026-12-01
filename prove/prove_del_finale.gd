@@ -106,7 +106,7 @@ func prova_dell_orologio_saltato() -> void:
 ## Laniakea apre il finale nello stesso reset: il capitolo 8 nel codice, il torio-232, la pagina dell'era delle stelle,
 ## la voce Futuro nella barra. Dalla decade 11 la mappa e ferma: il reset non la fa scorrere, e lo Scontro non compare.
 func prova_del_finale_nella_partita() -> void:
-	var p := Partita.new()
+	var p := _partita_di_oggi()
 	p.apri_il_capitolo(7)
 	p.ragnatela.laniakea = true
 	var riepilogo := {"voci": []}
@@ -207,7 +207,7 @@ func prova_del_momento_del_grande_freddo() -> void:
 
 ## Dopo il Grande Freddo l'orologio e fermo: un reset non lo muove e non apre pagine (R-COS-488).
 func prova_dell_orologio_fermo() -> void:
-	var p := Partita.new()
+	var p := _partita_di_oggi()
 	p.apri_il_capitolo(7)
 	p.ragnatela.laniakea = true
 	Capitolo7.al_reset(p, {"voci": []}, 0.0)

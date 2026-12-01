@@ -61,6 +61,9 @@ var albero := Albero.new()
 ## Vero dal reset al primo tap della run nuova: e il momento "al reset" in cui si comprano i nodi
 ## (R-COS-446, R-COS-757). Il primo tap fa partire la run, e da li i nodi si guardano soltanto (R-COS-740).
 var al_reset := false
+## Cio che l'ultimo acquisto di un nodo ha aperto (AperturaDeiCapitoli.dopo_l_acquisto): {"capitolo", "voci"}, o vuoto.
+## La vista lo annuncia; non si salva.
+var ultima_apertura: Dictionary = {}
 ## I secondi di run al momento dell'accensione: i venti contano i minuti da li.
 var secondi_all_accensione := 0.0
 ## I decimali della metallicita dei venti, che passano alla run dopo (R-COS-758, come nel simulatore).
@@ -163,10 +166,18 @@ var polvere_dal_sole := 0.0
 
 
 func _init() -> void:
+	# L'albero degli elementi: una partita nuova comincia con i nodi aperti dall'inizio (R-COS-1439).
+	AlberoDegliElementi.apri_l_inizio(albero)
 	_nuova_run()
 
 
 func _nuova_run() -> void:
+	# Le run delle prime stelle (R-COS-1445): finche il ferro e chiuso la stella e una delle prime stelle; dalla run dopo la
+	# quarta e la stella massiccia di oggi.
+	if AlberoDegliElementi.stadio_delle_prime_stelle(albero) > 0:
+		classe = Classi.PRIME_STELLE
+	elif classe == Classi.PRIME_STELLE:
+		classe = Classi.MASSICCIA
 	fase = Fase.INNESCO
 	idrogeno_dei_tap = 0.0
 	livelli.clear()
@@ -178,7 +189,7 @@ func _nuova_run() -> void:
 	# da zero: nel simulatore quei livelli non esistono.
 	var di_partenza := albero.livelli_di_partenza()
 	for k in POSTI_DEI_GENERATORI:
-		livelli.append(di_partenza[k] if k < Classi.fusioni(classe) else 0)
+		livelli.append(di_partenza[k] if k < fusioni() else 0)
 		speso_dal_generatore.append(NumeroGrande.zero())
 		prodotto_dal_generatore.append(NumeroGrande.zero())
 	prodotto = {}
@@ -204,7 +215,7 @@ func _nuova_run() -> void:
 ## Vero se si puo provare la nube troppo piccola: dal capitolo 2, al posto della stella, prima del primo tap
 ## della run nuova (la scelta si fa prima, R-COS-858).
 func puo_provare_la_nube() -> bool:
-	return nube_piccola == null and fase == Fase.INNESCO and idrogeno_dei_tap == 0.0 		and Classi.giocabile(Classi.NUBE_TROPPO_PICCOLA, metallicita_totale.a_float())
+	return nube_piccola == null and fase == Fase.INNESCO and idrogeno_dei_tap == 0.0 		and classe_giocabile(Classi.NUBE_TROPPO_PICCOLA)
 
 
 ## Comincia la prova della nube troppo piccola. La classe della stella resta quella di prima.
@@ -225,9 +236,45 @@ func _avanza_la_nube_piccola(secondi: float) -> void:
 		nube_spenta.emit()
 
 
-## Il capitolo aperto (classi.gd): dal capitolo 2 c'e la scelta della classe, dal 3 il posto "compagno".
+## Il capitolo aperto: dal capitolo 2 c'e la scelta della classe, dal 3 il posto "compagno". Il capitolo 2 si apre con il
+## nodo della stella molto massiccia dell'albero degli elementi (R-COS-1450).
 func capitolo() -> int:
-	return capitolo_aperto if capitolo_aperto >= 3 else Classi.capitolo(metallicita_totale.a_float())
+	return capitolo_aperto if capitolo_aperto >= 3 else AlberoDegliElementi.capitolo(albero)
+
+
+## Vero se la classe si gioca adesso nell'albero degli elementi: le prime stelle finche il ferro e chiuso, poi la massiccia,
+## e le altre classi con il loro nodo (R-COS-1445).
+func classe_aperta(c: String) -> bool:
+	return AlberoDegliElementi.classe_aperta(albero, c)
+
+
+## Vero se questa run e la quarta delle prime stelle, quella che esplode davvero: la prima supernova (R-COS-1445).
+func e_la_prima_supernova() -> bool:
+	return classe == Classi.PRIME_STELLE and AlberoDegliElementi.stadio_delle_prime_stelle(albero) == AlberoDegliElementi.APERTI_DALLE_PRIME_STELLE.size()
+
+
+## Il nome del reset di questa run, per il bottone e il riepilogo: quello della classe (R-COS-738), ma la quarta run delle
+## prime stelle esplode davvero e si chiama "Supernova", non "Supernova debole" (prompt 93, Proposta).
+func nome_del_reset() -> String:
+	if e_la_prima_supernova():
+		return Classi.profilo(Classi.MASSICCIA)["nome_del_reset"]
+	return Classi.profilo(classe)["nome_del_reset"]
+
+
+## Vero se la classe e aperta e gia nel prototipo.
+func classe_giocabile(c: String) -> bool:
+	if c == Classi.NUBE_TROPPO_PICCOLA:
+		return classe_aperta(c) and Classi.NUBE["nel_prototipo"]
+	return classe_aperta(c) and Classi.profilo(c)["nel_prototipo"]
+
+
+## Vero se c'e una classe da scegliere: oltre alla massiccia, una classe con il suo nodo, o la nube troppo piccola. Con le
+## prime stelle la scelta non c'e.
+func c_e_una_scelta() -> bool:
+	for c in [Classi.MOLTO_MASSICCIA, Classi.INTERMEDIA, Classi.NUBE_TROPPO_PICCOLA]:
+		if classe_aperta(c):
+			return true
+	return false
 
 
 ## Vero se il capitolo n, dal 3 in su, e aperto: lo e anche quando si e gia aperto un capitolo dopo.
@@ -245,14 +292,14 @@ func apri_il_capitolo(n: int) -> void:
 ## ancora al capitolo 1, e la classe e la massiccia.
 func puo_scegliere_la_classe() -> bool:
 	# La run del Sole si gioca con la stella intermedia: non si sceglie (R-COS-291).
-	return Classi.c_e_una_scelta(metallicita_totale.a_float()) and fase == Fase.INNESCO \
+	return c_e_una_scelta() and fase == Fase.INNESCO \
 		and idrogeno_dei_tap == 0.0 and not e_la_run_del_sole
 
 
 ## Sceglie la classe della run nuova. Restituisce falso se la classe non si puo giocare adesso. La run nuova
 ## si prepara di nuovo, come dopo l'acquisto di un nodo: non e ancora partita.
 func scegli_classe(nuova: String) -> bool:
-	if not puo_scegliere_la_classe() or not Classi.giocabile(nuova, metallicita_totale.a_float()):
+	if not puo_scegliere_la_classe() or not classe_giocabile(nuova) or nuova == Classi.NUBE_TROPPO_PICCOLA:
 		return false
 	classe = nuova
 	# Con un'altra classe la stella di neutroni non da niente: il posto torna a Nessuno (R-COS-951).
@@ -268,6 +315,9 @@ func scegli_classe(nuova: String) -> bool:
 ## almeno una copia della sua voce nell'album e se il prototipo lo gioca. "" (Nessuno) si puo sempre.
 func puo_scegliere_il_compagno(resto: String) -> bool:
 	if capitolo() < 3 or not puo_scegliere_la_classe():
+		return false
+	# Con l'albero degli elementi il resto va al posto solo con i suoi nodi (R-COS-1641).
+	if not AlberoDegliElementi.resto_al_posto(albero, resto):
 		return false
 	if resto in Compagno.DAL_CAPITOLO_5 and capitolo() < 5:
 		return false
@@ -358,7 +408,7 @@ func aggiungi_metallicita(quanta: float) -> void:
 
 ## Gli elementi di una ricetta, nei totali e con la loro casella nella Tavola (R-GEN-058).
 func aggiungi_elementi(numeri: Dictionary) -> void:
-	for e in numeri:
+	for e in AlberoDegliElementi.solo_aperti(albero, numeri):
 		_aggiungi_al_totale(e, numeri[e])
 		album.elemento_nuovo(e)
 
@@ -380,7 +430,7 @@ static func dati_del_generatore(k: int) -> Dictionary:
 ## della fine vita (tutta per le massicce, fino alla fusione dell'elio per l'intermedia, R-COS-221) e, per
 ## l'intermedia, la cattura lenta, che si apre all'avviso (R-COS-214).
 func generatori() -> Array:
-	var lista := range(Classi.fusioni(classe))
+	var lista := range(fusioni())
 	if Classi.finale(classe) == Classi.CATTURA_LENTA:
 		lista.append(CL.INDICE)
 	return lista
@@ -389,14 +439,40 @@ func generatori() -> Array:
 ## Il generatore che fa il prodotto della fine vita: la fusione del silicio delle massicce, quella
 ## dell'elio dell'intermedia.
 func ultimo_della_catena() -> int:
-	return Classi.fusioni(classe) - 1
+	return fusioni() - 1
+
+
+## Quanti generatori della catena ha la run: quelli della classe, e non oltre il tronco aperto (R-COS-1440, R-COS-1446).
+func fusioni() -> int:
+	return mini(Classi.fusioni(classe), AlberoDegliElementi.generatori_accesi(albero))
 
 
 ## Il prodotto della fine vita (R-COS-363, colonna "Avviso di fine vita"): il ferro per le massicce, il
 ## carbonio per l'intermedia. L'avviso scatta quando la run ne ha prodotto R.SOGLIA_FINE_VITA, e la
 ## metallicita e la sua radice quarta.
 func prodotto_di_fine_vita() -> String:
+	# Nelle run delle prime stelle il prodotto dell'ultimo strato aperto all'inizio della run (R-COS-1630).
+	var stadio := AlberoDegliElementi.stadio_delle_prime_stelle(albero)
+	if classe == Classi.PRIME_STELLE and stadio > 0:
+		return AlberoDegliElementi.elemento_dell_avviso(stadio)
 	return R.GENERATORI[ultimo_della_catena()]["produce"]
+
+
+## La soglia dell'avviso di fine vita: R.SOGLIA_FINE_VITA, e nelle run delle prime stelle quella del loro strato
+## (R-COS-1635).
+func soglia_di_fine_vita() -> float:
+	var stadio := AlberoDegliElementi.stadio_delle_prime_stelle(albero)
+	if classe == Classi.PRIME_STELLE and stadio > 0:
+		return AlberoDegliElementi.soglia_dell_avviso(stadio)
+	return R.SOGLIA_FINE_VITA
+
+
+## Quanto cresce al secondo il prodotto della fine vita: la produzione dell'ultimo generatore; nelle run delle prime
+## stelle tutto cio che fa il loro elemento dell'avviso, che puo venire da piu generatori (R-COS-1630).
+func produzione_verso_la_fine() -> NumeroGrande:
+	if classe == Classi.PRIME_STELLE:
+		return produzione_al_secondo_di(prodotto_di_fine_vita())
+	return produzione_al_secondo(ultimo_della_catena())
 
 
 ## Gli altri elementi del generatore k, per la classe della run: quelli della fusione dell'elio
@@ -433,7 +509,7 @@ static func percento_della_chiusura() -> float:
 func punto_di_fine() -> float:
 	if Classi.finale(classe) == Classi.CATTURA_LENTA:
 		return R.SOGLIA_FINE_VITA * CL.CHIUSURA
-	return R.SOGLIA_FINE_VITA
+	return soglia_di_fine_vita()
 
 
 ## Vero quando la stella e arrivata al punto in cui gli automatismi la fermano o la resettano: l'avviso per le
@@ -603,7 +679,7 @@ func tocca_stella_accesa(dove: String = Tocco.STELLA) -> Dictionary:
 	var s_fusione: float = esito["secondi_di_fusione"]
 	var fusioni := {}
 	if s_fusione > 0.0:
-		for k in range(1, Classi.fusioni(classe)):
+		for k in range(1, fusioni()):
 			if livelli[k] == 0:
 				continue
 			var quanto := produzione_al_secondo(k).per(s_fusione)
@@ -635,6 +711,9 @@ func disponibile(elemento: String) -> NumeroGrande:
 
 
 func _aggiungi(elemento: String, quanto: NumeroGrande) -> void:
+	# La catena si blocca (R-COS-1440): la run non da un elemento chiuso nell'albero.
+	if not AlberoDegliElementi.elemento_aperto(albero, elemento):
+		return
 	prodotto[elemento] = quantita_prodotta(elemento).piu(quanto)
 	if elemento == "idrogeno":
 		_aggiorna_il_compagno()
@@ -663,7 +742,7 @@ func generatore_acceso(k: int) -> bool:
 		return false
 	if k == CL.INDICE:
 		return avviso and Classi.finale(classe) == Classi.CATTURA_LENTA
-	if k >= Classi.fusioni(classe):
+	if k >= fusioni():
 		return false
 	return k < 2 or livelli[generatore_prima_di(k)] > 0
 
@@ -731,7 +810,9 @@ func produzione_degli_elementi(k: int) -> Array:
 	var risultato := [[g["produce"], al_secondo]]
 	var altri := in_piu(k)
 	for elemento in altri:
-		risultato.append([elemento, al_secondo.per(altri[elemento] * quota.get(elemento, 1.0))])
+		# Un elemento chiuso nell'albero non esce (R-COS-1440).
+		if AlberoDegliElementi.elemento_aperto(albero, elemento):
+			risultato.append([elemento, al_secondo.per(altri[elemento] * quota.get(elemento, 1.0))])
 	return risultato
 
 
@@ -879,7 +960,7 @@ func _secondi_fino_all_avviso(secondi: float) -> float:
 	var al_secondo := produzione_al_secondo(ultimo, false).per(tocco.fattore_medio_del_calore(secondi, albero))
 	if al_secondo.e_zero():
 		return INF
-	var manca := NumeroGrande.da(R.SOGLIA_FINE_VITA).meno(quantita_prodotta(prodotto_di_fine_vita()))
+	var manca := NumeroGrande.da(soglia_di_fine_vita()).meno(quantita_prodotta(prodotto_di_fine_vita()))
 	return maxf(manca.diviso(al_secondo).a_float(), 0.0)
 
 
@@ -907,7 +988,7 @@ func _avanza_e_produci(secondi: float) -> void:
 	# L'azoto-14: l'azoto della run di intermedia alla soglia della run di riferimento (R-COS-015).
 	if Classi.finale(classe) == Classi.CATTURA_LENTA 			and quantita_prodotta("azoto").almeno(DatiDegliAlbum.SOGLIA_DELL_AZOTO_14 * (1.0 - R.TOLLERANZA_DELLE_SOGLIE)):
 		album.produzione_partita("Azoto-14")
-	if not avviso and quantita_prodotta(prodotto_di_fine_vita()).almeno(R.SOGLIA_FINE_VITA):
+	if not avviso and quantita_prodotta(prodotto_di_fine_vita()).almeno(soglia_di_fine_vita()):
 		_segna_l_avviso()
 
 
@@ -923,7 +1004,8 @@ func _produci_la_cattura_lenta(secondi: float) -> void:
 	var somma := 0.0
 	for e in uscita:
 		var q: float = uscita[e] * secondi
-		if q > 0.0:
+		# Un elemento chiuso nell'albero non esce (R-COS-1440).
+		if q > 0.0 and AlberoDegliElementi.elemento_aperto(albero, e):
 			_aggiungi(e, NumeroGrande.da(q))
 			somma += q
 			var m: float = quota.get(e, 1.0)
@@ -960,6 +1042,9 @@ func _produci(k: int, quanto: NumeroGrande) -> void:
 	prodotto_dal_generatore[k] = prodotto_dal_generatore[k].piu(quanto)
 	var altri := in_piu(k)
 	for elemento in altri:
+		# Un elemento chiuso nell'albero non esce (R-COS-1440).
+		if not AlberoDegliElementi.elemento_aperto(albero, elemento):
+			continue
 		# Le righe di Quota della tavola alzano gli elementi in piu delle fusioni (R-COS-535).
 		var base := quanto.per(altri[elemento])
 		var q: float = quota.get(elemento, 1.0)
@@ -1030,7 +1115,9 @@ func _traguardi_della_metallicita() -> Array:
 ## metallicita totale (R-COS-254, R-COS-930), dopo il capitolo 2 (R-COS-650). Si guarda al reset, dopo gli album, come
 ## nel simulatore, e quando si carica una partita. Una volta aperto resta aperto.
 func _apri_il_capitolo_3() -> void:
-	if not aperto_il_capitolo(3) and Classi.si_apre_il_capitolo_3(metallicita_totale.a_float(), album):
+	# Con l'albero degli elementi anche il suo nodo comprato (R-COS-1450).
+	if not aperto_il_capitolo(3) and Classi.si_apre_il_capitolo_3(metallicita_totale.a_float(), album) \
+			and AlberoDegliElementi.aperto(albero, AlberoDegliElementi.NODO_DEL_CAPITOLO_3):
 		apri_il_capitolo(3)
 
 
@@ -1084,17 +1171,27 @@ func puo_comprare_nodo(id: String) -> bool:
 		and not chiusura_del_sole
 
 
-## Vero se il nodo c'e gia nella lista dell'albero: un nodo con "dal_capitolo", come quelli del Brillamento
-## di nana rossa, c'e solo da quel capitolo (scelta di design del 2026-11-24). Prima non si vede e non si
-## compra.
+## Vero se il nodo si vede nell'albero degli elementi (R-COS-1442): quando il suo genitore e aperto, e non prima del suo
+## capitolo. Per il capitolo 2 basta la sua soglia di metallicita totale, come per comprare (AlberoDegliElementi.requisiti).
 func nodo_visibile(id: String) -> bool:
-	return capitolo() >= int(Albero.dati_del_nodo(id).get("dal_capitolo", 1))
+	return AlberoDegliElementi.visibile(self, id)
 
 
-## Vero se il nodo si puo gia comprare con la metallicita totale: alcuni nodi chiedono una soglia, come
-## la Pulsazione, che vuole i metalli (Albero.NODI, "soglia_totale").
+## Vero se il nodo ha tutti i requisiti dell'albero oltre al costo (R-COS-1449, R-COS-1450): il genitore e gli altri nodi
+## che chiede aperti, la metallicita totale, il capitolo, e i requisiti della partita (le kilonove, le porte, il resto al
+## posto, gli elementi prodotti, le voci, il censimento).
 func nodo_aperto(id: String) -> bool:
-	return metallicita_totale.almeno(Albero.dati_del_nodo(id).get("soglia_totale", 0.0))
+	return AlberoDegliElementi.comprabile(self, id)
+
+
+## Vero se il nodo mostra il suo nome: aperto, o con tutti i requisiti; prima e un punto di domanda (R-COS-1443).
+func nodo_noto(id: String) -> bool:
+	return AlberoDegliElementi.noto(self, id)
+
+
+## I requisiti del nodo, ognuno con la sua spunta (R-COS-1443): [[testo, vero se c'e]].
+func requisiti_del_nodo(id: String) -> Array:
+	return AlberoDegliElementi.requisiti(self, id)
 
 
 ## Compra un livello di un nodo. La run nuova non e ancora partita: si prepara di nuovo, cosi parte
@@ -1105,6 +1202,8 @@ func compra_nodo(id: String) -> bool:
 	metallicita_spendibile = _intera(metallicita_spendibile.meno(albero.costo(id)))
 	albero.aggiungi_livello(id)
 	_nuova_run()
+	# Un capitolo il cui nodo si compra al reset in cui le sue condizioni ci sono gia si apre adesso (R-COS-1644).
+	ultima_apertura = AperturaDeiCapitoli.dopo_l_acquisto(self, id)
 	return true
 
 
@@ -1149,6 +1248,9 @@ func primo_reset_fatto() -> bool:
 
 
 func _aggiungi_al_totale(elemento: String, quanto: NumeroGrande) -> void:
+	# La catena si blocca anche fuori dalla run (R-COS-1440): un elemento chiuso nell'albero non entra nei totali.
+	if not AlberoDegliElementi.elemento_aperto(albero, elemento):
+		return
 	elementi_totali[elemento] = elementi_totali.get(elemento, NumeroGrande.zero()).piu(quanto)
 
 

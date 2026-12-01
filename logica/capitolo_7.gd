@@ -91,7 +91,8 @@ static func al_reset(p: Partita, riepilogo: Dictionary, flusso: float) -> void:
 		riepilogo["ragnatela"] = {"flusso": flusso, "filamento": r.filamento_scelto, "voci": esito["voci_date"],
 			"laniakea": esito["laniakea"], "massa_da_fuori": esito["massa_da_fuori"], "scontri": scontri,
 			"nodi_accesi": r.nodi_accesi.duplicate(), "filamenti_accesi": r.filamenti_accesi.duplicate()}
-	if si_apre(p):
+	# Con l'albero degli elementi anche il nodo del capitolo (R-COS-1644).
+	if si_apre(p) and AlberoDegliElementi.apertura_comprata(p.albero, 7):
 		p.apri_il_capitolo(7)
 		p.album.aggiungi_copia(FONDO_COSMICO)
 		voci.append(FONDO_COSMICO)
@@ -141,7 +142,8 @@ static func al_reset_del_finale(p: Partita, riepilogo: Dictionary, laniakea_ora:
 	var voci := []
 	var esito := {"si_apre": false, "decadi_passate": []}
 	if not f.aperto:
-		if not (laniakea_ora or p.ragnatela.laniakea):
+		# Con l'albero degli elementi il finale si apre con il suo nodo (R-COS-1644): Laniakea aspetta.
+		if not (laniakea_ora or p.ragnatela.laniakea) or not AlberoDegliElementi.apertura_comprata(p.albero, Finale.CAPITOLO):
 			return []
 		voci = f.apri(p, p.album.caso.randf() < Finale.PARTENZA_DELLA_FUSIONE)
 		esito["si_apre"] = true

@@ -85,7 +85,7 @@ func prova_della_partita_del_frettoloso() -> void:
 # ---------- l'apertura e il reset nella partita ----------
 
 func _partita_con_il_sole() -> Partita:
-	var p := Partita.new()
+	var p := _partita_di_oggi()
 	p.prologo.fatto = true
 	for n in range(3, 7):
 		p.apri_il_capitolo(n)
@@ -100,7 +100,7 @@ func prova_dell_apertura() -> void:
 	controlla(not Capitolo7.si_apre(p), "sotto la soglia del censimento non si apre")
 	p.censimento.contatori["centro"] = 1.0
 	controlla(Capitolo7.si_apre(p), "alla soglia del censimento si apre")
-	var senza_sole := Partita.new()
+	var senza_sole := _partita_di_oggi()
 	senza_sole.censimento.contatori["disco"] = 2.0 * Capitolo7.SOGLIA_DEL_CENSIMENTO
 	controlla(not Capitolo7.si_apre(senza_sole), "senza la run del Sole completata no")
 	var riepilogo := {"voci": []}

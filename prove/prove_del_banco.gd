@@ -16,7 +16,7 @@ const NEUTRONI := Compagno.STELLA_DI_NEUTRONI
 
 ## Una partita al capitolo 3, a metallicita totale "totale", con queste copie, prima del primo tap.
 func _al_capitolo_3(totale: float, copie: Dictionary) -> Partita:
-	var p := Partita.new()
+	var p := _partita_di_oggi()
 	p.metallicita_totale = NumeroGrande.da(totale)
 	p.metallicita_spendibile = NumeroGrande.da(totale)
 	p.apri_il_capitolo(3)

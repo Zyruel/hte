@@ -63,7 +63,8 @@ static func al_reset(p: Partita, riepilogo: Dictionary) -> void:
 	if not strato_2.is_empty():
 		riepilogo["strato_2_del_sistema_solare"] = strato_2
 		riepilogo["voci"] += strato_2
-	if si_apre(p):
+	# Con l'albero degli elementi anche il nodo Run del Sole (R-COS-1644).
+	if si_apre(p) and AlberoDegliElementi.apertura_comprata(p.albero, 6):
 		p.apri_il_capitolo(6)
 
 
@@ -93,8 +94,10 @@ static func accendi(p: Partita) -> void:
 	# Gli elementi del decadimento arrivano nella Tavola, senza una quantita loro, se uranio e torio ci sono (R-COS-614,
 	# R-COS-722): crescono con le catene e con la pagina fissa.
 	if _nella_tavola(p, "uranio") and _nella_tavola(p, "torio"):
+		# Un elemento chiuso nell'albero degli elementi non arriva (R-COS-1645).
 		for e in PaginaFissa.ELEMENTI_DEL_DECADIMENTO:
-			p.album.elemento_nuovo(e)
+			if AlberoDegliElementi.elemento_aperto(p.albero, e):
+				p.album.elemento_nuovo(e)
 	isotopi_all_accensione(p)
 
 
@@ -234,7 +237,8 @@ static func chiudi(p: Partita) -> Dictionary:
 	p.polvere_della_chiusura_del_sole = r.polvere_al_secondo * maxf(0.0, p.secondi_di_run - p.secondi_all_accensione)
 	p.polvere_dal_sole = p.polvere_della_chiusura_del_sole
 	if p.aperto_il_capitolo(4):
-		riepilogo["galassia"] = Capitolo4.cattura_lenta_della_galassia(p.effetti_tavola.get("porte", []))
+		riepilogo["galassia"] = AlberoDegliElementi.solo_aperti(p.albero,
+			Capitolo4.cattura_lenta_della_galassia(p.effetti_tavola.get("porte", [])))
 		for elemento in riepilogo["galassia"]:
 			p._aggiungi_al_totale(elemento, riepilogo["galassia"][elemento])
 		for elemento in p.elementi_totali:

@@ -191,6 +191,9 @@ static func decadimento_tra(scorta_della_pagina: Dictionary, righe: Array, da: f
 static func aggiungi(p: Partita, dati: Dictionary) -> Dictionary:
 	var dati_grandi := {}
 	for e in dati:
+		# La catena si blocca anche fuori dalla run (R-COS-1645): un elemento chiuso nell'albero non arriva.
+		if not AlberoDegliElementi.elemento_aperto(p.albero, e):
+			continue
 		var q := NumeroGrande.da(dati[e])
 		p._aggiungi_al_totale(e, q)
 		p.album.elemento_nuovo(e)
