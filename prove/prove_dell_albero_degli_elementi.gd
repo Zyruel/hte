@@ -49,6 +49,11 @@ func prova_delle_prime_stelle() -> void:
 		var voci: Array = riepilogo["voci"]
 		controlla(della_supernova.all(func(v): return v in voci) if stadio == 4 else not della_supernova.any(func(v): return v in voci),
 			"prima stella %d: voci al reset %s" % [stadio, voci])
+		# Lo strato e pronto, non aperto, finche il giocatore non lo prende con il tocco (R-COS-1677).
+		controlla(p.tronco_da_prendere() == riepilogo["strato_aperto"] and riepilogo["strato_aperto"].all(
+			func(id): return not AlberoDegliElementi.aperto(p.albero, id)), "la supernova debole %d rende pronto lo strato" % stadio)
+		controlla(p.prendi_il_tronco() == riepilogo["strato_aperto"] and p.tronco_da_prendere().is_empty(),
+			"il tocco prende lo strato della prima stella %d" % stadio)
 		# Come il simulatore: la run dopo senza nodi comprati.
 		p.metallicita_spendibile = NumeroGrande.zero()
 	controlla(p.classe == Classi.MASSICCIA and AlberoDegliElementi.stadio_delle_prime_stelle(p.albero) == 0,
@@ -61,7 +66,7 @@ func prova_della_prima_supernova() -> void:
 	var c: Dictionary = caso("albero_degli_elementi/prima_supernova")
 	var p := _partita_nuova()
 	for stadio in range(1, 5):
-		AlberoDegliElementi.apri_lo_strato(p.albero, stadio)
+		_apri_lo_strato(p.albero, stadio)
 	p._nuova_run()
 	controlla(p.classe == Classi.MASSICCIA and p.fusioni() == 7, "con il ferro aperto la stella massiccia ha sette generatori")
 	var sec := _gioca_fino_all_avviso(p)
@@ -178,9 +183,9 @@ func prova_dei_nodi_contro_il_simulatore() -> void:
 func prova_della_catena_che_si_blocca() -> void:
 	var p := _partita_nuova()
 	for stadio in [1]:
-		AlberoDegliElementi.apri_lo_strato(p.albero, stadio)
+		_apri_lo_strato(p.albero, stadio)
 	p._nuova_run()
-	p.tieni_premuto(R.SOGLIA_DI_INNESCO / (R.TAP_AL_SECONDO * R.IDROGENO_PER_TAP))
+	p.tieni_premuto(p.soglia_di_innesco() / (R.TAP_AL_SECONDO * R.IDROGENO_PER_TAP))
 	for k in [1, 2]:
 		p.livelli[k] = 5
 	p.livelli[3] = 5
@@ -188,7 +193,7 @@ func prova_della_catena_che_si_blocca() -> void:
 	p.avanza(100.0)
 	controlla(not p.prodotto.has("neon") and not p.prodotto.has("sodio"), "e la run non da neon ne sodio")
 	# Con il neon e il magnesio aperti (la seconda prima stella) la fusione del carbonio c'e, ma il sodio resta chiuso.
-	AlberoDegliElementi.apri_lo_strato(p.albero, 2)
+	_apri_lo_strato(p.albero, 2)
 	controlla(p.generatore_acceso(3), "con il nodo Neon la fusione del carbonio si accende")
 	p.avanza(100.0)
 	controlla(p.quantita_prodotta("neon").a_float() > 0.0 and p.quantita_prodotta("magnesio").a_float() > 0.0,
@@ -222,12 +227,19 @@ func prova_dei_requisiti() -> void:
 		"i requisiti della Rotazione: l'Azoto con la spunta, la metallicita totale senza: %s" % [requisiti])
 	p.metallicita_totale = NumeroGrande.da(10)
 	controlla(p.nodo_noto("rotazione") and p.compra_nodo("rotazione"), "a 10 la Rotazione ha il nome e si compra")
-	# Il tronco: l'Ossigeno si vede ma non si compra, si apre giocando.
-	controlla(p.nodo_visibile("ossigeno") and not p.puo_comprare_nodo("ossigeno"), "l'Ossigeno si apre giocando, non si compra")
+	# Il tronco: l'Ossigeno non si vede finche la supernova debole non lo rende pronto; pronto si vede, ma non si compra:
+	# si prende con il tocco (R-COS-1677).
+	controlla(not p.nodo_visibile("ossigeno") and not p.puo_comprare_nodo("ossigeno"), "l'Ossigeno non si vede prima di essere pronto")
+	AlberoDegliElementi.rendi_pronto_lo_strato(p.albero, 1)
+	controlla(p.nodo_visibile("ossigeno") and not p.puo_comprare_nodo("ossigeno") and p.tronco_da_prendere() == ["ossigeno"],
+		"l'Ossigeno pronto si vede, e non si compra: si prende")
+	p.prendi_il_tronco()
 	# La Riga del neon: genitore Neon, e anche Azoto e Stronzio (R-COS-1487).
 	for stadio in range(1, 5):
-		AlberoDegliElementi.apri_lo_strato(p.albero, stadio)
+		_apri_lo_strato(p.albero, stadio)
 	p._nuova_run()
+	# Un figlio alla volta (R-COS-1676): la Riga del neon viene dopo sodio, alluminio, fosforo e cloro.
+	_apri_i_fratelli_prima(p, "riga_del_neon")
 	controlla(p.nodo_visibile("riga_del_neon") and not p.compra_nodo("riga_del_neon"), "senza lo Stronzio la Riga del neon non si compra")
 	p.albero.livelli["stronzio"] = 1
 	controlla(p.compra_nodo("riga_del_neon"), "con lo Stronzio e l'Azoto si compra")
@@ -248,7 +260,7 @@ func prova_delle_classi() -> void:
 	controlla(p.classe == Classi.PRIME_STELLE and not p.c_e_una_scelta() and p.capitolo() == 1,
 		"con le prime stelle non si sceglie, ed e il capitolo 1")
 	for stadio in range(1, 5):
-		AlberoDegliElementi.apri_lo_strato(p.albero, stadio)
+		_apri_lo_strato(p.albero, stadio)
 	p._nuova_run()
 	p.al_reset = true
 	p.metallicita_spendibile = NumeroGrande.da(100)
@@ -283,7 +295,7 @@ func prova_degli_eventi_comprati() -> void:
 func prova_del_resto() -> void:
 	var p := _partita_nuova()
 	for stadio in range(1, 5):
-		AlberoDegliElementi.apri_lo_strato(p.albero, stadio)
+		_apri_lo_strato(p.albero, stadio)
 	p._nuova_run()
 	_gioca_fino_all_avviso(p)
 	var r := p.fai_reset()
@@ -314,12 +326,12 @@ func prova_dei_pesi_dei_metalli() -> void:
 	var pesi := AlberoDegliElementi.pesi_dei_metalli(p)
 	controlla(pesi.size() == 3 and pesi[0] == 0.0 and pesi[1] == 0.0 and pesi[2] == 1.0,
 		"nella prima delle prime stelle conta solo il carbonio: l'ossigeno e chiuso: %s" % [pesi])
-	AlberoDegliElementi.apri_lo_strato(p.albero, 1)
+	_apri_lo_strato(p.albero, 1)
 	p._nuova_run()
 	controlla(vicini(AlberoDegliElementi.pesi_dei_metalli(p)[2], 1.0 + 3.875), "con l'ossigeno aperto, il carbonio e l'ossigeno")
 	var m := _partita_nuova()
 	for stadio in range(1, 5):
-		AlberoDegliElementi.apri_lo_strato(m.albero, stadio)
+		_apri_lo_strato(m.albero, stadio)
 	m._nuova_run()
 	var atteso := 1.0
 	for e in R.AL_RESET:
@@ -386,7 +398,9 @@ func prova_del_frettoloso_del_simulatore() -> void:
 		controlla(p.classe == String(x["classe"]), "%s: la classe e %s, il simulatore dice %s" % [dove, p.classe, x["classe"]])
 		var avviso := float(x["avviso_secondi"])
 		# Il bonus di Destini stellari della run e quello del simulatore: dalla run 7 l'album del prototipo da le voci rare
-		# Magnetar e Pulsar in run diverse dal simulatore, e il bonus cambia. Non e l'albero: e un punto aperto a parte.
+		# Magnetar e Pulsar in run diverse dal simulatore, e il bonus cambia. Non e l'albero e non e un errore: il
+		# prototipo tira le voci rare a sorte, il simulatore le da al tentativo mediano (R-COS-541). Che a meta dei
+		# giocatori i due tornino, anche per la seconda e la terza copia, lo guarda prove_della_tavola_e_degli_album.gd.
 		p.album.accrescimento = float(x["accrescimento"])
 		p._nuova_run()
 		var reset := float(x["reset_secondi"])
@@ -399,6 +413,8 @@ func prova_del_frettoloso_del_simulatore() -> void:
 		controlla(int(p.metallicita_della_formula().a_float()) == int(x["metallicita"]),
 			"%s: metallicita %s, il simulatore dice %s" % [dove, p.metallicita_della_formula().testo(), x["metallicita"]])
 		var r := p.fai_reset()
+		# Il giocatore prende il tronco pronto, prima degli acquisti, come il simulatore (R-COS-1767).
+		p.prendi_il_tronco()
 		controlla(int((r["metallicita_guadagnata"] as NumeroGrande).a_float()) == int(x["guadagno"])
 			and int(p.metallicita_totale.a_float()) == int(x["totale"]),
 			"%s: guadagno %s e totale %s, il simulatore dice %s e %s" % [dove, r["metallicita_guadagnata"].testo(),
@@ -470,6 +486,7 @@ func prova_dei_requisiti_della_partita() -> void:
 			continue
 		var p := _partita_con_tutti_i_requisiti()
 		p.albero.livelli[n["id"]] = 0
+		_apri_i_fratelli_prima(p, n["id"])
 		controlla(p.nodo_aperto(n["id"]) and p.puo_comprare_nodo(n["id"]), "%s si compra con tutti i requisiti" % n["id"])
 		for chiave in chiavi:
 			var q := _partita_con_tutti_i_requisiti()
@@ -632,6 +649,7 @@ func prova_delle_aperture_con_il_nodo() -> void:
 func _senza_poi_con(p: Partita, capitolo_n: int, al_reset: Callable) -> void:
 	var id: String = AlberoDegliElementi.NODI_DELLE_APERTURE[capitolo_n]
 	p.albero.livelli[id] = 0
+	_apri_i_fratelli_prima(p, id)
 	p._nuova_run()
 	al_reset.call(p)
 	controlla(not p.aperto_il_capitolo(capitolo_n), "senza il suo nodo il capitolo %d non si apre" % capitolo_n)

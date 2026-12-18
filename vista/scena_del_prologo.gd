@@ -5,7 +5,7 @@ extends Control
 ## le facce che guardano la camera si colorano con la luce, come quelle della nube in 3D.
 ##
 ## La scena va avanti con la barra del passo: "avanzamento" va da 0 a 1 e lo sceglie prologo_a_schermo.gd.
-## Si ridisegna a scatti, 15 passi al secondo, come la nube dell'innesco (R-COS-1296): "tempo" cresce a passi.
+## Si ridisegna a scatti, 15 passi al secondo (R-GEN-425): "tempo" cresce a passi.
 ## Nel passo 5 la nube vera e quella 3D della stella (stella.gd), che principale.gd mette sotto questa scena:
 ## qui c'e solo la nebbia che le va incontro.
 

@@ -117,22 +117,32 @@ func prove_degli_album() -> void:
 	var a := Album.new()
 	a.falliti["Titanio-44"] = 19
 	controlla(vicini(a.probabilita("Titanio-44"), 1.0), "dopo 19 tentativi a vuoto la voce arriva di sicuro")
-	# Il caso contro il simulatore: il tentativo entro cui ha la prima copia meta dei giocatori.
+	# Il caso contro il simulatore: il tentativo entro cui meta dei giocatori ha la prima, la seconda e la terza copia.
+	# Il simulatore non tira a sorte: da ogni copia al tentativo mediano (R-COS-541). Il prototipo tira a sorte, quindi
+	# un giocatore solo puo avere una copia prima o dopo il simulatore (A-COS-212); a meta dei giocatori i due tornano.
 	var attesi: Dictionary = caso("tavola_e_album/voci_rare")
 	for voce in attesi:
+		var copie_guardate: int = attesi[voce].size()
+		# tentativi[k]: per ogni giocatore, il tentativo in cui arriva la copia k + 1.
 		var tentativi := []
+		for k in copie_guardate:
+			tentativi.append([])
 		for giocatore in 2000:
 			var album := Album.new()
 			album.caso.seed = giocatore
 			var n := 0
-			while album.copie_di(voce) == 0:
+			while album.copie_di(voce) < copie_guardate:
+				var prima := album.copie_di(voce)
 				album.al_reset()
 				n += 1
-			tentativi.append(n)
-		tentativi.sort()
-		controlla(tentativi[999] == attesi[voce], "%s: meta dei giocatori la ha entro il tentativo %d, il simulatore dice %d" % [
-			voce, tentativi[999], attesi[voce]])
-		controlla(tentativi[-1] <= 20, "%s: nessun giocatore aspetta oltre la garanzia" % voce)
+				if album.copie_di(voce) > prima:
+					tentativi[prima].append(n)
+		for k in copie_guardate:
+			tentativi[k].sort()
+			controlla(tentativi[k][999] == int(attesi[voce][k]),
+				"%s: meta dei giocatori ha la copia %d entro il tentativo %d, il simulatore dice %d" % [
+				voce, k + 1, tentativi[k][999], attesi[voce][k]])
+		controlla(tentativi[0][-1] <= 20, "%s: nessun giocatore aspetta oltre la garanzia" % voce)
 
 
 # ---------- la scorta d'elio della riga del litio (prompt 67, Proposta) ----------
@@ -141,7 +151,7 @@ func prove_degli_album() -> void:
 func _accesa_con_litio(copie: int, nodi: Dictionary = {}) -> Partita:
 	var p := _partita_con(nodi)
 	p.album.copie["Elementi:litio"] = copie
-	p.tieni_premuto(R.SOGLIA_DI_INNESCO / R.TAP_AL_SECONDO)
+	p.tieni_premuto(p.soglia_di_innesco() / R.TAP_AL_SECONDO)
 	return p
 
 
@@ -190,7 +200,7 @@ func prove_della_scorta_del_litio() -> void:
 	# Al reset la scorta della run dopo e solo quella degli achievement, se ne arriva uno (R-COS-548).
 	var degli_achievement: float = p.scorta.get("elio", NumeroGrande.zero()).a_float()
 	controlla(p.elio_dal_litio.e_zero(), "dopo il reset la scorta del litio non resta")
-	p.tieni_premuto(R.SOGLIA_DI_INNESCO / R.TAP_AL_SECONDO)
+	p.tieni_premuto(p.soglia_di_innesco() / R.TAP_AL_SECONDO)
 	controlla(vicini(p.elio_dal_litio.a_float(), livello_2["elio"]) and vicini(p.scorta["elio"].a_float(), degli_achievement + livello_2["elio"]),
 		"la run dopo ha la sua scorta all'accensione, sommata a quella degli achievement: %s" % p.elio_dal_litio.testo())
 
@@ -199,7 +209,7 @@ func prove_della_scorta_del_litio() -> void:
 	p.album.copie["Elementi:litio"] = int(livello_1["copie"])
 	var vista := []
 	p.stella_accesa.connect(func(): vista.append(p.elio_dal_litio.a_float()))
-	p.tieni_premuto(R.SOGLIA_DI_INNESCO / R.TAP_AL_SECONDO)
+	p.tieni_premuto(p.soglia_di_innesco() / R.TAP_AL_SECONDO)
 	controlla(vista.size() == 1 and vicini(vista[0], livello_1["elio"]), "al segnale stella_accesa la scorta c'e gia: %s" % [vista])
 
 	# La scheda del litio dice la riga accesa: la parte del livello e, dopo l'accensione, l'elio dato.
@@ -208,7 +218,7 @@ func prove_della_scorta_del_litio() -> void:
 	var riga: Dictionary = Tavola.righe(p, "litio")[0]
 	controlla(riga["quando"].contains("8%") and not riga["quando"].contains("In questa run"),
 		"prima dell'accensione la riga del litio dice l'8%: " + riga["quando"])
-	p.tieni_premuto(R.SOGLIA_DI_INNESCO / R.TAP_AL_SECONDO)
+	p.tieni_premuto(p.soglia_di_innesco() / R.TAP_AL_SECONDO)
 	riga = Tavola.righe(p, "litio")[0]
 	controlla(riga["quando"].contains("+66"), "dopo l'accensione la riga del litio dice l'elio dato: " + riga["quando"])
 	p.album.copie["Elementi:litio"] = 507

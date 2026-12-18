@@ -14,8 +14,8 @@ extends "res://prove/base_delle_prove.gd"
 ## dell'idrogeno, compra tutto appena puo, e salta da un acquisto al successivo.
 func prova_della_prima_run() -> void:
 	var p := _partita_di_oggi()
-	p.avanza(R.SOGLIA_DI_INNESCO / (R.TAP_AL_SECONDO * R.IDROGENO_PER_TAP))
-	p.tieni_premuto(R.SOGLIA_DI_INNESCO / (R.TAP_AL_SECONDO * R.IDROGENO_PER_TAP))
+	p.avanza(p.soglia_di_innesco() / (R.TAP_AL_SECONDO * R.IDROGENO_PER_TAP))
+	p.tieni_premuto(p.soglia_di_innesco() / (R.TAP_AL_SECONDO * R.IDROGENO_PER_TAP))
 	var accensioni := []
 	for k in R.GENERATORI.size():
 		accensioni.append(-1.0)
@@ -82,7 +82,7 @@ func prova_della_prima_run_con_i_grumi() -> void:
 		# il passo arriva fino alla prossima comparsa del Grumo, all'accensione o al prossimo acquisto
 		var dt := minf(0.05, maxf(p.eventi.stato[GRUMO]["attesa"], 0.0))
 		if p.fase == Partita.Fase.INNESCO:
-			dt = minf(dt, (R.SOGLIA_DI_INNESCO - p.idrogeno_dei_tap) / R.TAP_AL_SECONDO)
+			dt = minf(dt, (p.soglia_di_innesco() - p.idrogeno_dei_tap) / R.TAP_AL_SECONDO)
 		else:
 			dt = minf(dt, _prossimo_evento(p))
 		dt = maxf(dt, 1e-9)

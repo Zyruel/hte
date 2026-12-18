@@ -163,7 +163,7 @@ static func gioca_offline(p: Partita, secondi_di_run: float) -> Dictionary:
 			if not p.albero.reset_automatico():
 				break
 			# L'innesco da solo, come il giocatore che tiene premuta la nube: 4 tap al secondo (R-COS-211).
-			var serve := (R.SOGLIA_DI_INNESCO - p.idrogeno_dei_tap) / (R.TAP_AL_SECONDO * p.albero.idrogeno_per_tap(R.IDROGENO_PER_TAP))
+			var serve := (p.soglia_di_innesco() - p.idrogeno_dei_tap) / (R.TAP_AL_SECONDO * p.albero.idrogeno_per_tap(R.IDROGENO_PER_TAP))
 			var t := minf(rimasti, maxf(serve, 0.0) * (1.0 + 1e-12) + 1e-9)
 			p.avanza(t)
 			p.tieni_premuto(t)

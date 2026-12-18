@@ -114,6 +114,9 @@ var kilonove_totali := 0
 ## riepilogo, dopo il reset, e della run nuova, che non e ancora partita.
 var run_dell_ultima_ricetta := 0
 var ultima_ricetta := ""
+## Il numero della run dell'ultima kilonova: i semi della cattura rapida della stella dopo (R-COS-1713, prompt 113) si
+## danno al reset di una run che ha fatto una kilonova, come una Supernova magnetorotazionale.
+var run_dell_ultima_kilonova := 0
 ## Quante ricette sono fatte nella run dell'ultima ricetta: con Inviluppo comune se ne fanno due (R-COS-973).
 var ricette_della_run := 0
 ## Il pacchetto di metallicita di una Ia fatta a run partita: entra al reset di questa run.
@@ -253,6 +256,11 @@ func fatte_in_questa_run(partita: Partita) -> int:
 
 
 ## Vero se le ricette della run sono gia fatte: una per run, due con Inviluppo comune.
+## Vero se la run di adesso ha fatto una kilonova (una ricetta fatta dal riepilogo, dopo il reset, e della run nuova).
+func kilonova_in_questa_run(partita: Partita) -> bool:
+	return run_dell_ultima_kilonova > 0 and run_dell_ultima_kilonova == partita.numero_run
+
+
 func fatta_in_questa_run(partita: Partita) -> bool:
 	return fatte_in_questa_run(partita) >= ricette_per_run(partita)
 
@@ -362,6 +370,7 @@ func fai(partita: Partita, ricetta: String) -> Dictionary:
 			partita.aggiungi_metallicita(pacchetto)
 	else:
 		kilonove_totali += 1
+		run_dell_ultima_kilonova = partita.numero_run
 		esito["numero"] = kilonove_totali
 		# Il suo Lampo gamma e onda gravitazionale compare dopo, con la Run davanti (R-COS-340, R-COS-911).
 		lampi_in_attesa += 1
@@ -421,7 +430,7 @@ func pacchetto_al_reset() -> int:
 func a_dizionario() -> Dictionary:
 	return {"ia_totali": ia_totali, "kilonove_totali": kilonove_totali,
 		"run_dell_ultima_ricetta": run_dell_ultima_ricetta, "ultima_ricetta": ultima_ricetta,
-		"ricette_della_run": ricette_della_run,
+		"ricette_della_run": ricette_della_run, "run_dell_ultima_kilonova": run_dell_ultima_kilonova,
 		"pacchetto_in_attesa": pacchetto_in_attesa, "lampi_in_attesa": lampi_in_attesa,
 		"buchi_neri_centrali_totali": buchi_neri_centrali_totali, "fusioni_totali": fusioni_totali, "ellittiche_totali": ellittiche_totali,
 		"spinta_in_attesa": spinta_in_attesa, "spinta_della_run": spinta_della_run}
@@ -433,6 +442,8 @@ static func da_dizionario(d: Dictionary) -> Banco:
 	b.kilonove_totali = int(d.get("kilonove_totali", 0))
 	b.run_dell_ultima_ricetta = int(d.get("run_dell_ultima_ricetta", 0))
 	b.ultima_ricetta = String(d.get("ultima_ricetta", ""))
+	# Un salvataggio di prima dei semi della cattura rapida non ha il numero: l'ultima ricetta, se era la kilonova, e quella.
+	b.run_dell_ultima_kilonova = int(d.get("run_dell_ultima_kilonova", b.run_dell_ultima_ricetta if b.ultima_ricetta == KILONOVA else 0))
 	# Prima della 2.4.0 il banco faceva una ricetta per run: un salvataggio con una ricetta fatta in una run ne conta una.
 	b.ricette_della_run = int(d.get("ricette_della_run", 1 if b.run_dell_ultima_ricetta > 0 else 0))
 	b.pacchetto_in_attesa = int(d.get("pacchetto_in_attesa", 0))

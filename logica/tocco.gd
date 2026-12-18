@@ -46,6 +46,9 @@ const SECONDI_DI_GONFIORE := 10.0
 const PERIODO := 5.0
 ## Quanti secondi prima e dopo il momento di massima compressione il tocco e "in tempo".
 const FINESTRA := 0.3
+## La finestra di adesso: FINESTRA, piu larga con il nichel della stella dopo (R-COS-1718). La legge dall'albero a ogni
+## avanza e a ogni tocco.
+var finestra := FINESTRA
 ## Quanti secondi di produzione delle fusioni da un tocco in tempo, per livello del nodo.
 const SECONDI_DI_PULSAZIONE := [0.5, 1.0, 1.5]
 
@@ -80,7 +83,10 @@ func avanza(secondi: float, albero: Albero) -> void:
 		return
 	if albero.livello("tocco_gas") > 0:
 		riserva = minf(RISERVA_MASSIMA, riserva + secondi / RICARICA_SECONDI)
-	calore = maxf(0.0, calore - CALORE_PERSO_AL_SECONDO * secondi)
+	# Il boro della stella dopo (R-COS-1760): il calore si perde piu piano.
+	calore = maxf(0.0, calore - CALORE_PERSO_AL_SECONDO * EffettiDegliElementi.fattore_della_perdita_di_calore(albero)
+		* secondi)
+	finestra = FINESTRA * EffettiDegliElementi.fattore_della_finestra(albero)
 	gonfiore = maxf(0.0, gonfiore - secondi)
 	if albero.livello("tocco_pulsazione") > 0:
 		var giri := (fase_della_pulsazione + secondi) / PERIODO
@@ -110,7 +116,8 @@ func tocca(albero: Albero, dove: String = STELLA) -> Dictionary:
 		var l_gas := albero.livello("tocco_gas")
 		if l_gas > 0 and riserva >= 1.0:
 			riserva -= 1.0
-			esito["secondi_di_gas"] = SECONDI_DI_GAS[l_gas - 1]
+			# Il fluoro della stella dopo (R-COS-1761): ogni tocco da piu gas.
+			esito["secondi_di_gas"] = SECONDI_DI_GAS[l_gas - 1] * EffettiDegliElementi.fattore_della_riserva(albero)
 		return esito
 	if albero.livello("tocco_calore") > 0 and gonfiore <= 0.0:
 		calore += CALORE_PER_TOCCO
@@ -120,6 +127,7 @@ func tocca(albero: Albero, dove: String = STELLA) -> Dictionary:
 			esito["gonfia"] = true
 		esito["calore"] = calore
 	var l_puls := albero.livello("tocco_pulsazione")
+	finestra = FINESTRA * EffettiDegliElementi.fattore_della_finestra(albero)
 	if l_puls > 0:
 		if pulsazione_usata:
 			esito["pulsazione"] = "gia usata"
@@ -135,7 +143,7 @@ func tocca(albero: Albero, dove: String = STELLA) -> Dictionary:
 
 ## Vero se adesso la stella e abbastanza vicina alla massima compressione, a meta pulsazione.
 func in_tempo() -> bool:
-	return absf(fase_della_pulsazione - PERIODO / 2.0) <= FINESTRA
+	return absf(fase_della_pulsazione - PERIODO / 2.0) <= finestra
 
 
 ## Quanti secondi mancano al momento piu stretto della pulsazione, a meta: positivi prima, negativi dopo.

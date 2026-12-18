@@ -192,71 +192,101 @@ func prova_dei_testi_degli_elementi() -> void:
 	controlla(plurali.is_empty(), "nessun elemento al plurale nei testi: %s" % str(plurali))
 
 
-# ---------- i numeri negli effetti dei nodi (prompt 81) ----------
+# ---------- i numeri negli effetti dei nodi (prompt 81, R-COS-1667) ----------
 
-## I numeri di un testo, come il gioco li scrive: interi o con la virgola ("1,5").
-func _numeri_del_testo(testo: String) -> Array:
-	return RegEx.create_from_string("[0-9]+(,[0-9]+)?").search_all(testo).map(func(m): return m.get_string(0))
-
-
-## Un numero come lo scrive il testo: senza decimali se e intero, con la virgola se no.
-func _come_nel_testo(x: float) -> String:
-	if x == floorf(x):
-		return str(int(x))
-	return String.num(x).replace(".", ",")
+## Il valore al livello dopo di un testo, senza il segno: "produce ×3,38 ⟦(×5,06)⟧." da "(×5,06)"; vuoto se non c'e.
+func _dopo_nel_testo(testo: String) -> String:
+	for p in Nomi.pezzi(testo):
+		if p.get("dopo", false):
+			return p["testo"]
+	return ""
 
 
-## Un albero con un nodo al livello dato, per leggere che cosa fa quel livello.
-func _albero_con(id: String, l: int) -> Albero:
-	var albero := Albero.new()
-	albero.livelli[id] = l
-	return albero
-
-
-## Il testo dell'effetto di un nodo dice i numeri che la logica usa: prima la Riserva di gas diceva 1, 2 o 3 secondi
-## mentre tocco.gd ne dava 3, 6 e 9 (R-COS-1011). Per ogni nodo che scrive dei numeri, i numeri attesi vengono dalle
-## costanti e dalle funzioni della logica, e devono essere tutti nel testo che il giocatore legge.
-func prova_dei_numeri_negli_effetti_dei_nodi() -> void:
-	var attesi := {
-		"cno": [Albero.FATTORE_CNO],
-		"tocco_gas": Tocco.SECONDI_DI_GAS + [Tocco.RISERVA_MASSIMA, Tocco.RICARICA_SECONDI],
-		"tocco_calore": Tocco.BONUS_DEL_CALORE.map(func(b): return b * 100.0) + [Tocco.SECONDI_DI_GONFIORE],
-		"tocco_pulsazione": Tocco.SECONDI_DI_PULSAZIONE,
-		"grumo_ricompensa": [Albero.RICOMPENSA_PER_LIVELLO * 100.0, Albero.LIVELLI_DEI_NODI_DEGLI_EVENTI],
-		"accensione_precoce": [Compagno.IDROGENO_PER_NOVA],
-		"crescita_per_accrescimento": [Banco.COPIE_DEL_BUCO_NERO_CENTRALE],
-		"compagna_larga": [Disco.POLVERE_CON_COMPAGNO],
-	}
-	# L'innesco: i secondi tenendo premuto, la soglia divisa per i tap al secondo e per il doppio a ogni livello; il
-	# testo li scrive interi, per difetto.
-	attesi["innesco"] = []
-	for l in Albero.livello_massimo("innesco") + 1:
-		attesi["innesco"].append(floorf(R.SOGLIA_DI_INNESCO / (R.TAP_AL_SECONDO * R.IDROGENO_PER_TAP
-			* pow(Albero.FATTORE_INNESCO, l))))
-	for l in range(1, Albero.livello_massimo("accensione_precoce") + 1):
-		attesi["accensione_precoce"].append(floorf(_albero_con("accensione_precoce", l).soglia_della_nova(
-			Compagno.IDROGENO_PER_NOVA)))
-	for l in range(1, Albero.livello_massimo("crescita_per_accrescimento") + 1):
-		attesi["crescita_per_accrescimento"].append(_albero_con("crescita_per_accrescimento", l)
-			.copie_del_buco_nero_centrale(Banco.COPIE_DEL_BUCO_NERO_CENTRALE))
-	for l in range(1, Albero.livello_massimo("compagna_larga")):
-		attesi["compagna_larga"].append(snappedf(_albero_con("compagna_larga", l).effetti_del_disco()["compagno"], 0.01))
-	# I nodi degli eventi dicono che al livello massimo l'effetto e pieno.
-	for n in Albero.NODI:
-		if n.has("evento"):
-			attesi[n["id"]] = attesi.get(n["id"], []) + [Albero.livello_massimo(n["id"])]
-	for id in attesi:
-		var testo := Nomi.effetto_del_nodo(Albero.effetto_del_nodo(id))
-		var nel_testo := _numeri_del_testo(testo)
-		var mancano: Array = attesi[id].map(func(x): return _come_nel_testo(x)).filter(func(x): return not x in nel_testo)
-		controlla(mancano.is_empty(), "il testo dell'effetto di %s dice i numeri della logica, mancano %s: \"%s\"" % [
-			id, mancano, testo])
-
-	# Ogni segno "{nome}" di un effetto ha il suo numero: un segno senza chiave resterebbe scritto a schermo.
+## Un nodo con piu livelli dice, a ogni livello, il valore di adesso e, tra i segni del livello dopo, quello del livello
+## dopo; al livello massimo il solo valore di adesso (R-COS-1667). Il valore dopo e il valore di adesso del livello
+## dopo, cosi il giocatore vede sempre lo stesso numero quando compra. Un nodo a un livello solo non ha il segno.
+## Nessun effetto resta con un segno "{nome}" senza numero: resterebbe scritto a schermo.
+func prova_dei_livelli_negli_effetti_dei_nodi() -> void:
 	var segno := RegEx.create_from_string("[{][a-z_]+[}]")
-	var con_segni := Albero.NODI.filter(func(n): return segno.search(Albero.effetto_del_nodo(n["id"])) != null)
-	controlla(con_segni.is_empty(), "nessun effetto dei nodi resta con un segno {nome} senza numero: %s" % [
-		con_segni.map(func(n): return n["id"])])
+	for n in Albero.NODI:
+		var id: String = n["id"]
+		var massimo := Albero.livello_massimo(id)
+		for l in massimo + 1:
+			var testo := Albero.effetto_del_nodo(id, l)
+			controlla(segno.search(testo) == null, "%s al livello %d non ha segni senza numero: \"%s\"" % [id, l, testo])
+			var dopo := _dopo_nel_testo(testo)
+			if massimo == 1 or l == massimo:
+				controlla(dopo == "", "%s al livello %d non dice un livello dopo: \"%s\"" % [id, l, testo])
+				continue
+			var ora_dopo: String = Albero.numeri_dell_effetto(id, l + 1)["ora"]
+			controlla(dopo == "(%s)" % ora_dopo and ("%s %s" % [Albero.numeri_dell_effetto(id, l)["ora"],
+				Nomi.livello_dopo(ora_dopo)]) in testo, "%s al livello %d dice adesso e dopo: \"%s\"" % [id, l, testo])
+
+
+## I numeri degli effetti vengono dalle costanti e dalle funzioni della logica: prima la Riserva di gas diceva 1, 2 o 3
+## secondi mentre tocco.gd ne dava 3, 6 e 9 (R-COS-1011). Qui alcuni livelli contati a mano dalle costanti, come li
+## legge il giocatore: il Ciclo CNO al livello 3 e 1,5 alla terza, 3,375, non 1,5 per 3 (la domanda di design che ha
+## portato a R-COS-1667).
+func prova_dei_numeri_negli_effetti_dei_nodi() -> void:
+	var casi := [
+		["cno", 3, "Fusione dell'idrogeno produce ×3,38 " + Nomi.livello_dopo("×5,06") + "."],
+		["cno", 0, "Fusione dell'idrogeno produce ×1 " + Nomi.livello_dopo("×1,5") + "."],
+		["cno", 5, "Fusione dell'idrogeno produce ×7,59."],
+		# L'innesco dura la soglia divisa per i tap al secondo e per l'idrogeno di un tap: 200 / (4 x 1) secondi.
+		["innesco", 0, "Ogni tap vale ×1 " + Nomi.livello_dopo("×2") + ": l'innesco dura 50 " + Nomi.livello_dopo("25") + " secondi."],
+		["innesco", 2, "Ogni tap vale ×4 " + Nomi.livello_dopo("×8") + ": l'innesco dura 12,5 " + Nomi.livello_dopo("6,25") + " secondi."],
+		# L'Arricchimento: la somma dei livelli di partenza, 5 + 5 + 2 e 10 + 10 + 4 + 2.
+		["arricchimento", 1, "La run parte con livelli già comprati: 12 " + Nomi.livello_dopo("26") + "."],
+		["tocco_gas", 1, "di 3 " + Nomi.livello_dopo("6") + " secondi"],
+		["tocco_calore", 0, "fino a +0% " + Nomi.livello_dopo("+10%") + "."],
+		["tocco_pulsazione", 3, "dà 1,5 secondi"],
+		["grumo_raccolta", 3, "3 " + Nomi.livello_dopo("4") + " su dieci"],
+		["grumo_ricompensa", 2, "porta gas ×1,3 " + Nomi.livello_dopo("×1,45") + "."],
+		["berillio_frequenza", 10, "l'attesa è ×0,512."],
+		["accensione_precoce", 2, "con 128 " + Nomi.livello_dopo("102,4") + " d'idrogeno"],
+		["crescita_per_accrescimento", 1, "consuma 23 " + Nomi.livello_dopo("21") + " buchi neri"],
+		["compagna_larga", 0, "tiene il 34% " + Nomi.livello_dopo("56%") + " della polvere"],
+		["compagna_larga", 3, "tiene il 100% della polvere"],
+		["flusso_guidato", 0, "porta il 50% " + Nomi.livello_dopo("60%") + " del flusso"],
+		["pozzi_di_materia_oscura", 1, "sono ×0,8 " + Nomi.livello_dopo("×0,64") + "."],
+		["linea_della_neve", 3, "cresce ×1,95, con la stessa polvere"],
+	]
+	for c in casi:
+		var testo := Albero.effetto_del_nodo(c[0], c[1])
+		controlla(String(c[2]) in testo, "%s al livello %d dice \"%s\": \"%s\"" % [c[0], c[1], c[2], testo])
+	# La Riserva di gas dice la riserva e la ricarica di tocco.gd.
+	var gas := Albero.effetto_del_nodo("tocco_gas", 1)
+	controlla(("tiene %d tocchi" % int(Tocco.RISERVA_MASSIMA)) in gas and ("ogni %d secondi" % int(Tocco.RICARICA_SECONDI)) in gas,
+		"la Riserva di gas dice la riserva e la ricarica: \"%s\"" % gas)
+	# A schermo il segno del livello dopo diventa un pezzo a parte, che la vista scrive in celeste; senza segni resta il
+	# testo tra parentesi.
+	controlla(Nomi.senza_segni(Albero.effetto_del_nodo("cno", 3)) == "Fusione dell'idrogeno produce ×3,38 (×5,06).",
+		"senza i segni il livello dopo resta tra parentesi")
+
+
+## I numeri dell'effetto di un nodo tengono conto degli elementi comprati, se si passa l'albero della partita (revisione
+## della versione 1.0.0-alpha.3): lo zolfo accorcia l'innesco, il fluoro allunga il gas di ogni tocco, il fosforo alza i
+## venti. Senza l'albero il testo resta quello del solo nodo.
+func prova_dei_numeri_dei_nodi_con_gli_elementi_comprati() -> void:
+	var a := Albero.new()
+	var innesco := Nomi.senza_segni(Albero.effetto_del_nodo("innesco", 1, a))
+	var gas := Nomi.senza_segni(Albero.effetto_del_nodo("tocco_gas", 1, a))
+	var venti := Nomi.senza_segni(Albero.effetto_del_nodo("venti", 1, a))
+	a.livelli["zolfo"] = 1
+	a.livelli["fluoro"] = 1
+	a.livelli["fosforo"] = 1
+	var innesco_con := Nomi.senza_segni(Albero.effetto_del_nodo("innesco", 1, a))
+	var gas_con := Nomi.senza_segni(Albero.effetto_del_nodo("tocco_gas", 1, a))
+	var venti_con := Nomi.senza_segni(Albero.effetto_del_nodo("venti", 1, a))
+	controlla("dura 25 " in innesco and "dura 20 " in innesco_con,
+		"lo zolfo accorcia l'innesco da 25 a 20 secondi: \"%s\" e \"%s\"" % [innesco, innesco_con])
+	controlla(gas != gas_con, "il fluoro cambia i secondi di gas: \"%s\" e \"%s\"" % [gas, gas_con])
+	controlla(venti != venti_con, "il fosforo cambia i venti: \"%s\" e \"%s\"" % [venti, venti_con])
+	# Senza l'albero della partita, e con l'albero senza elementi, il testo e lo stesso.
+	controlla(Nomi.senza_segni(Albero.effetto_del_nodo("innesco", 1)) == innesco,
+		"senza l'albero della partita il testo e quello del solo nodo")
+	# L'albero della partita non cambia: il conto lavora su una copia.
+	controlla(a.livello("innesco") == 0, "il conto dei numeri non scrive nell'albero della partita")
 
 
 ## I fatti corretti dal prompt 82 il 2026-11-28 (A-COS-199), copiati parola per parola dai documenti: il diametro
@@ -280,11 +310,14 @@ func prova_dei_fatti_corretti_il_2026_11_28() -> void:
 		"la riga della stella di neutroni dice venticinque chilometri (R-COS-1064)")
 
 
-## Il diametro della magnetar, ricontrollato il 2026-11-28 (A-COS-200): una magnetar e una stella di neutroni, e
-## nessuna misura le da un raggio suo, quindi ha i circa 25 km delle altre (F-COS-785, F-COS-1116).
+## Il diametro della magnetar, ricontrollato il 2026-11-28 (A-COS-200) e il 2026-12-02 (A-COS-204): nessuna
+## magnetar ha un raggio misurato, e le stime dai modelli non sono d'accordo. Il dato e un'Ipotesi, e una riga
+## su un'Ipotesi lo dice nel testo (R-GEN-357): "Forse", e il perche (F-COS-785, F-COS-1116).
 func prova_del_diametro_della_magnetar() -> void:
 	var dati: Dictionary = DatiDelloStrato2.DATI_DELLO_STRATO_2
-	controlla(dati["Magnetar"]["Dimensione"] == "Circa 25 km di diametro",
-		"la magnetar ha circa 25 km di diametro, come le altre stelle di neutroni (F-COS-785)")
+	controlla(dati["Magnetar"]["Dimensione"].begins_with("Forse circa 25 km di diametro"),
+		"la magnetar ha forse circa 25 km di diametro, come le altre stelle di neutroni (F-COS-785)")
+	controlla(dati["Magnetar"]["Dimensione"].contains("nessuna è stata misurata"),
+		"la riga della magnetar dice che il suo raggio non e misurato: e un'Ipotesi (R-GEN-357)")
 	controlla(dati["Supernova magnetorotazionale"]["Dimensione"].ends_with("; al centro resta una magnetar di circa 25 km"),
 		"la magnetar della supernova magnetorotazionale ha circa 25 km (F-COS-1116)")

@@ -9,6 +9,15 @@ extends RefCounted
 
 ## Dalla piu recente alla piu vecchia. "voci" sono frasi brevi, una per cambiamento.
 const VERSIONI := [
+	{"versione": "1.0.0-alpha.3", "data": "2026-12-18", "voci": [
+		"L'albero è una galassia vista di sbieco: i nodi sono piccoli solidi 3D, lo sfondo si accende man mano che apri i nodi, e ogni nodo che si apre fa un balzo e fa comparire il prossimo.",
+		"Di ogni nodo aperto vedi un solo figlio alla volta, il prossimo da comprare, nell'ordine in cui il ramo cresce.",
+		"Alla fine di ognuna delle prime quattro stelle i nodi nuovi del tronco aspettano un tuo tocco nel riepilogo: prendili, gratis, prima di far partire la stella nuova.",
+		"Ogni elemento che compri cambia le stelle dopo: per esempio il fosforo dà più venti, lo zolfo accorcia l'innesco, il fluoro dà più gas a ogni tocco. La scheda del nodo dice che cosa fa.",
+		"Nella scheda di un nodo con più livelli vedi il valore di adesso e, in celeste, quello del livello dopo.",
+		"Nell'ingranaggio ci sono tre opzioni di risparmio energetico: tetto a 30 fotogrammi, animazioni ridotte e sfondi semplici. Di serie il gioco va a 60 fotogrammi.",
+		"Il prologo e il giro delle immagini delle voci sono fluidi, e le sfere sono lisce.",
+	]},
 	{"versione": "1.0.0-alpha.2", "data": "2026-12-02", "voci": [
 		"L'albero del Cosmo è diventato l'albero degli elementi: ogni elemento, evento, stella e capitolo è un nodo, e si apre comprando il suo nodo. È disegnato come una galassia a spirale: trascinalo con un dito, ingrandiscilo con due o con i bottoni + e −.",
 		"La partita riparte da zero, dal prologo: le regole sono cambiate troppo per portare avanti la partita di prima. Quella resta salvata a parte, ma il suo codice non si può importare.",

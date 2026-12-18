@@ -41,6 +41,7 @@ const FILE_DELLE_PROVE := [
 	"res://prove/prove_del_finale.gd",
 	"res://prove/prove_dell_albero_degli_elementi.gd",
 	"res://prove/prove_della_schermata_dell_albero.gd",
+	"res://prove/prove_della_progressione_dell_albero.gd",
 ]
 
 var riuscite := 0

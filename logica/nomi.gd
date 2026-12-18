@@ -186,6 +186,17 @@ const CHIUDE := "}"
 const MASSA := "|"
 
 
+## Il segno del valore al livello dopo, negli effetti dei nodi dell'albero (R-COS-1667): la vista lo scrive tra
+## parentesi e in celeste. Due parentesi quadre bianche, che nei testi del gioco non compaiono mai.
+const APRE_IL_DOPO := "⟦"
+const CHIUDE_IL_DOPO := "⟧"
+
+
+## Il valore al livello dopo, segnato per la vista: "×5,06" diventa "⟦(×5,06)⟧", e a schermo "(×5,06)" in celeste.
+static func livello_dopo(valore: String) -> String:
+	return APRE_IL_DOPO + "(" + valore + ")" + CHIUDE_IL_DOPO
+
+
 ## Un pezzo di testo da disegnare in un tassello: "8" diventa "{8}".
 static func in_tassello(testo: String) -> String:
 	return APRE + testo + CHIUDE
@@ -195,8 +206,26 @@ static func in_tassello(testo: String) -> String:
 ## "Fusione {2} - la prima cenere" da [{"testo": "Fusione ", "tassello": false},
 ## {"testo": "2", "tassello": true}, {"testo": " - la prima cenere", "tassello": false}].
 ## Il tassello di un isotopo ha anche la massa: "{6|12}" da {"testo": "6", "tassello": true, "massa": "12"}.
-## Una graffa aperta e mai chiusa resta testo normale.
+## Una graffa aperta e mai chiusa resta testo normale. Il valore al livello dopo, "⟦(×5,06)⟧", e un pezzo con "dopo"
+## vero (R-COS-1667): {"testo": "(×5,06)", "tassello": false, "dopo": true}.
 static func pezzi(testo: String) -> Array:
+	var risultato := []
+	var da := 0
+	while da < testo.length():
+		var apre := testo.find(APRE_IL_DOPO, da)
+		var chiude := testo.find(CHIUDE_IL_DOPO, apre + 1) if apre >= 0 else -1
+		if apre < 0 or chiude < 0:
+			risultato.append_array(_pezzi_dei_tasselli(testo.substr(da)))
+			break
+		if apre > da:
+			risultato.append_array(_pezzi_dei_tasselli(testo.substr(da, apre - da)))
+		risultato.append({"testo": testo.substr(apre + 1, chiude - apre - 1), "tassello": false, "dopo": true})
+		da = chiude + 1
+	return risultato
+
+
+## I pezzi di un testo senza il segno del livello dopo: quelli normali e quelli nel tassello.
+static func _pezzi_dei_tasselli(testo: String) -> Array:
 	var risultato := []
 	var da := 0
 	while da < testo.length():

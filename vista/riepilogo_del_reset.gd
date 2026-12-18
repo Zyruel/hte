@@ -38,9 +38,21 @@ static func fai_reset(ui: Interfaccia) -> void:
 			+ (", con i metalli trattenuti ×%s" % Stile.decimale(r["metalli_trattenuti"]) if r.get("metalli_trattenuti", 1.0) > 1.0 else "")),
 		Stile.testo("Totale %s → %s · spendibile %s → %s" % [r["totale_prima"].testo(), r["totale_dopo"].testo(),
 			r["spendibile_prima"].testo(), r["spendibile_dopo"].testo()])]
-	# Una run delle prime stelle: come e finita la stella e che cosa si apre nell'albero, in un riquadro (prompt 93).
+	# Nuova stella si fa qui, prima: il riquadro delle prime stelle la accende quando il giocatore prende il tronco.
+	var nuova := Stile.bottone("Run del Sole" if ui.partita.e_la_run_del_sole else "Nuova stella")
+	# Una run delle prime stelle: come e finita la stella e il tronco pronto da prendere, in un riquadro (prompt 93,
+	# R-COS-1677). Finche non e preso Nuova stella e spenta (scelta di design "Nuova stella spenta", motivo "Il tocco non
+	# si salta"), e una riga sotto il riquadro dice che cosa prendere.
 	if r.get("prima_stella", 0) > 0:
-		righe.append(riquadro_della_prima_stella(int(r["prima_stella"])))
+		var prima := Stile.testo("", "TestoPiccolo")
+		prima.add_theme_color_override("font_color", SchedaDelNodo.C_MANCA)
+		righe.append(riquadro_della_prima_stella(int(r["prima_stella"]), ui, func():
+			nuova.disabled = not ui.partita.tronco_da_prendere().is_empty()
+			prima.visible = nuova.disabled))
+		nuova.disabled = not ui.partita.tronco_da_prendere().is_empty()
+		prima.text = "Prima di una stella nuova prendi %s." % SchermataAlbero._nomi_del_tronco(ui.partita.tronco_da_prendere())
+		prima.visible = nuova.disabled
+		righe.append(prima)
 	# Il capitolo che il reset apre, in un riquadro (R-COS-744); poi la strada verso il prossimo (R-COS-738).
 	if r.get("capitolo_nuovo", 0) == 2:
 		righe.append(riquadro_del_capitolo_2(ui))
@@ -188,7 +200,6 @@ static func fai_reset(ui: Interfaccia) -> void:
 	albero.pressed.connect(func():
 		ui.finestre.chiudi()
 		ui.spendi_nell_albero.emit())
-	var nuova := Stile.bottone("Run del Sole" if ui.partita.e_la_run_del_sole else "Nuova stella")
 	nuova.pressed.connect(func():
 		ui.finestre.chiudi()
 		# Dal capitolo 2 la stella nuova si sceglie (R-COS-219; scelta di design del 2026-11-23).
@@ -435,12 +446,56 @@ static func riepilogo_della_run_del_sole(ui: Interfaccia, r: Dictionary) -> void
 ## Il riquadro del capitolo 2 nel riepilogo (R-COS-744): il capitolo e cio che arriva con lui. La nube troppo
 ## piccola arriva con la terza sessione del prompt 75 (R-GEN-356).
 ## Il riquadro di una run delle prime stelle, da 1 a 4 (prompt 93): il titolo e il testo di TestiDellAlbero, come il
-## riquadro di un capitolo che si apre (R-COS-744).
-static func riquadro_della_prima_stella(stadio: int) -> PanelContainer:
+## riquadro di un capitolo che si apre (R-COS-744). Sotto, il bottone che prende il tronco pronto (R-COS-1677; scelta di
+## design "È pronto" e Prendi, motivo "Il gesto e il perché"): al tocco diventa la spunta "Preso", e sotto compare il
+## ruolo vero degli elementi presi (R-COS-1711, R-COS-1712). "preso" si chiama dopo il tocco. Senza ui (nelle prove del
+## testo) il riquadro non ha il bottone.
+static func riquadro_della_prima_stella(stadio: int, ui: Interfaccia = null, preso: Callable = Callable()) -> PanelContainer:
 	var t: Dictionary = TestiDellAlbero.RIQUADRI_DELLE_PRIME_STELLE[stadio - 1]
 	var p := Stile.riquadro(t["titolo"], "run %d di 4" % stadio, true)
 	Stile.riga(p, Nomi.nel_testo(t["testo"]), "")
+	if ui == null:
+		return p
+	var ruoli := []
+	for id in AlberoDegliElementi.APERTI_DALLE_PRIME_STELLE[stadio - 1]:
+		var ruolo := TestiDellAlbero.nella_stella_dopo(id)
+		if ruolo != "":
+			ruoli.append(Nomi.nel_testo(ruolo))
+	var ruolo := Stile.testo(" ".join(ruoli), "TestoPiccolo")
+	var riga := HBoxContainer.new()
+	var vuoto := Control.new()
+	vuoto.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	riga.add_child(vuoto)
+	var da_prendere := not ui.partita.tronco_da_prendere().is_empty()
+	var bottone: Button
+	if da_prendere:
+		bottone = Stile.bottone_a_due_righe(true)
+		Stile.scrivi_nel_bottone(bottone, Nomi.nel_testo(t["bottone"]), "gratis")
+	else:
+		bottone = _preso()
+	riga.add_child(bottone)
+	p.get_child(0).add_child(riga)
+	p.get_child(0).add_child(ruolo)
+	ruolo.visible = not da_prendere
+	if da_prendere:
+		bottone.pressed.connect(func():
+			ui.partita.prendi_il_tronco()
+			riga.remove_child(bottone)
+			bottone.queue_free()
+			riga.add_child(_preso())
+			ruolo.visible = true
+			if preso.is_valid():
+				preso.call()
+			ui.aggiorna())
 	return p
+
+
+## La spunta verde "Preso", al posto del bottone che ha preso il tronco.
+static func _preso() -> Button:
+	var fatto := Stile.riquadro_del_bottone(true)
+	Stile.scrivi_nel_bottone(fatto, "Preso", "", -1.0)
+	fatto.get_meta("sopra").add_theme_color_override("font_color", SchedaDelNodo.C_BASTA)
+	return fatto
 
 
 static func riquadro_del_capitolo_2(ui: Interfaccia) -> PanelContainer:

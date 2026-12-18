@@ -184,19 +184,55 @@ const PERCHE := {
 }
 
 
-## I riquadri del riepilogo delle quattro run delle prime stelle (prompt 93): il titolo e il testo, uno per run. Vengono
-## dalla tabella "I testi dei riquadri delle run delle prime stelle" di docs/cosmo/01-design-albero-degli-elementi.md
-## (Proposta): quando cambiano li, cambiano qui. La vista li fa passare da Nomi.nel_testo.
+## I riquadri del riepilogo delle quattro run delle prime stelle (prompt 93): il titolo, il testo e il bottone che prende
+## il tronco pronto (R-COS-1677, prompt 109), uno per run. Vengono dalla tabella "I testi dei riquadri delle run delle prime
+## stelle" di docs/cosmo/01-design-albero-degli-elementi.md: quando cambiano li, cambiano qui. La vista li fa passare da
+## Nomi.nel_testo.
 const RIQUADRI_DELLE_PRIME_STELLE := [
 	{"titolo": "Supernova debole",
-		"testo": "La stella ha vissuto pochi milioni di anni. Secondo i modelli molte delle prime stelle finivano così: l'esplosione è debole, e quasi tutta la stella ricade nel buco nero al centro. Esce solo una piccola parte, soprattutto carbonio e ossigeno, con pochissimo ferro. Nell'albero si apre l'ossigeno."},
+		"testo": "La stella ha vissuto pochi milioni di anni. Secondo i modelli molte delle prime stelle finivano così: l'esplosione è debole, e quasi tutta la stella ricade nel buco nero al centro. Esce solo una piccola parte, soprattutto carbonio e ossigeno, con pochissimo ferro. Nell'albero è pronto l'ossigeno: prendilo, e vedrai che cosa apre.",
+		"bottone": "Prendi l'ossigeno"},
 	{"titolo": "Supernova debole",
-		"testo": "Quanta energia ha l'esplosione cambia da stella a stella: questa porta fuori anche lo strato più sotto, dove il carbonio è diventato neon e magnesio. In una delle stelle più antiche che si conoscano si vedono carbonio e magnesio, ma quasi niente ferro: forse è nata dal gas di una sola supernova debole. Nell'albero si aprono il neon e il magnesio."},
+		"testo": "Quanta energia ha l'esplosione cambia da stella a stella: questa porta fuori anche lo strato più sotto, dove il carbonio è diventato neon e magnesio. In una delle stelle più antiche che si conoscano si vedono carbonio e magnesio, ma quasi niente ferro: forse è nata dal gas di una sola supernova debole. Nell'albero sono pronti il neon e il magnesio: prendili, e vedrai che cosa aprono.",
+		"bottone": "Prendi il neon e il magnesio"},
 	{"titolo": "Supernova debole",
-		"testo": "Esce anche lo strato dove l'ossigeno è diventato silicio. Il cuore della stella, il ferro, ricade ancora tutto nel buco nero. Nell'albero si apre il silicio."},
+		"testo": "Esce anche lo strato dove l'ossigeno è diventato silicio. Il cuore della stella, il ferro, ricade ancora tutto nel buco nero. Nell'albero è pronto il silicio: prendilo, e vedrai che cosa apre.",
+		"bottone": "Prendi il silicio"},
 	{"titolo": "La prima supernova",
-		"testo": "Questa volta l'esplosione ce la fa: il nucleo di ferro collassa in un secondo, e la stella esplode tutta, ferro compreso. Nell'albero si aprono il ferro e la supernova da collasso. Dalla prossima run la stella nasce dal gas arricchito dalle prime stelle, che si raffredda meglio e fa stelle più piccole: è la stella massiccia."},
+		"testo": "Questa volta l'esplosione ce la fa: il nucleo di ferro collassa in un secondo, e la stella esplode tutta, ferro compreso. Nell'albero sono pronti il ferro e la supernova da collasso: prendili, e vedrai che cosa aprono. Dalla prossima run la stella nasce dal gas arricchito dalle prime stelle, che si raffredda meglio e fa stelle più piccole: è la stella massiccia.",
+		"bottone": "Prendi il ferro e la supernova"},
 ]
+
+
+## I nodi del tronco da prendere con l'articolo, per le righe che dicono che cosa prendere (R-COS-1677).
+const CON_L_ARTICOLO := {"ossigeno": "l'ossigeno", "neon": "il neon", "magnesio": "il magnesio", "silicio": "il silicio",
+	"ferro": "il ferro", "supernova_da_collasso": "la supernova da collasso"}
+
+
+## Il ruolo vero degli elementi del tronco e di quelli aperti dall'inizio (R-COS-1711, R-COS-1712, Proposta): non hanno
+## un effetto in numeri sulla stella dopo, e la scheda del nodo e il riquadro del reset dicono il loro ruolo. Per elemento.
+const RUOLI_DEL_TRONCO := {
+	"idrogeno": "L'idrogeno non è un metallo: non conta nella metallicità del gas da cui nasce la stella dopo.",
+	"elio": "L'elio non è un metallo: non conta nella metallicità del gas da cui nasce la stella dopo.",
+	"litio": "Il litio si distrugge nella stella giovane: quanto ne resta dice fin dove arriva il rimescolamento.",
+	"carbonio": "Il carbonio raffredda il gas: con l'ossigeno è il refrigerante più importante nel gas delle prime supernove.",
+	"ossigeno": "L'ossigeno raffredda il gas: con il carbonio è il refrigerante più importante nel gas delle prime supernove.",
+	"neon": "Il neon non raffredda il gas.",
+	"magnesio": "Il magnesio sta nella polvere e dà elettroni alle stelle fredde.",
+	"silicio": "Il silicio sta nella polvere e dà elettroni alle stelle fredde.",
+	"ferro": "Il ferro spinge i venti delle stelle calde, sta nella polvere e dà elettroni alle stelle fredde.",
+}
+
+
+## Che cosa dice la scheda di un elemento sulla stella dopo (R-COS-1658, R-COS-1678): l'effetto di un elemento dei rami, o
+## il ruolo di un elemento del tronco. Vuoto per un nodo che non e un elemento.
+static func nella_stella_dopo(id: String) -> String:
+	if Albero.nodo_dell_albero(id).get("tipo", "") != "Elemento":
+		return ""
+	var elemento := "azoto" if id == "cno" else id
+	if RUOLI_DEL_TRONCO.has(elemento):
+		return RUOLI_DEL_TRONCO[elemento]
+	return EffettiDegliElementi.frase(elemento)
 
 
 ## Il perche di un nodo, con i nomi umani; vuoto se il nodo non e nella tabella.
@@ -206,7 +242,7 @@ static func perche(id: String) -> String:
 
 ## Gli effetti dei nodi nuovi dell'albero degli elementi, che la scheda dice sotto il perche (prompt 92). I 42 nodi di oggi
 ## hanno il loro effetto in Albero.effetto_del_nodo. Li ha scritti Claude dalle regole (prompt 92), riscritti nel prompt 93:
-## sono una proposta (A-COS-213). Un nodo che non e qui ha l'effetto del suo tipo, in EFFETTI_DEI_TIPI. Un evento o una
+## Per ora sono confermati (R-COS-1783, scelta di design). Un nodo che non e qui ha l'effetto del suo tipo, in EFFETTI_DEI_TIPI. Un evento o una
 ## voce scritti "[voce:nome umano]" prendono il nome a schermo (Nomi.effetto_del_nodo); i nomi dei generatori e degli
 ## elementi li cambia Nomi.nel_testo.
 const EFFETTI := {

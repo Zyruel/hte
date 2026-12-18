@@ -31,6 +31,16 @@ func _init(valore: float = 0.0, esponente_in_piu: int = 0) -> void:
 	_normalizza()
 
 
+## Un fattore di un potenziamento: "×1,5", "×3,38", "×0,19". Tre cifre significative come gli altri numeri
+## (R-GEN-329), senza gli zeri in fondo, che in un fattore non dicono niente. Lo usano la scheda del generatore
+## (R-COS-1378) e gli effetti dei nodi dell'albero (R-COS-1667): sta nella logica perche lo scrivono tutte e due.
+static func fattore(x: float) -> String:
+	var s := NumeroGrande.da(x).testo()
+	if "," in s and not "e" in s:
+		s = s.rstrip("0").trim_suffix(",")
+	return "×" + s
+
+
 ## Trasforma un numero qualsiasi (int, float o NumeroGrande) in un NumeroGrande.
 static func da(valore) -> NumeroGrande:
 	if valore is NumeroGrande:

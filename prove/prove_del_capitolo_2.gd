@@ -66,7 +66,7 @@ func prova_della_scelta() -> void:
 func prova_della_molto_massiccia_contro_il_simulatore() -> void:
 	var p := _partita_di_oggi()
 	p.classe = Classi.MOLTO_MASSICCIA
-	var t0 := R.SOGLIA_DI_INNESCO / (R.TAP_AL_SECONDO * R.IDROGENO_PER_TAP)
+	var t0 := p.soglia_di_innesco() / (R.TAP_AL_SECONDO * R.IDROGENO_PER_TAP)
 	p.avanza(t0)
 	p.tieni_premuto(t0)
 	var accensioni := []
@@ -124,7 +124,7 @@ func prova_della_stella_ferma() -> void:
 	# Un passo lungo che scavalca l'avviso: la stella produce fino all'avviso e poi si ferma, anche a meta passo.
 	var q := _partita_di_oggi()
 	q.classe = Classi.MOLTO_MASSICCIA
-	var t0 := R.SOGLIA_DI_INNESCO / (R.TAP_AL_SECONDO * R.IDROGENO_PER_TAP)
+	var t0 := p.soglia_di_innesco() / (R.TAP_AL_SECONDO * R.IDROGENO_PER_TAP)
 	q.avanza(t0)
 	q.tieni_premuto(t0)
 	for k in R.GENERATORI.size():
@@ -212,7 +212,7 @@ func prova_dell_offline_della_molto_massiccia() -> void:
 	var p := _partita_di_oggi()
 	p.classe = Classi.MOLTO_MASSICCIA
 	p.albero.livelli["rotazione"] = 1   # l'acquisto automatico, anche offline (R-COS-561)
-	var t0 := R.SOGLIA_DI_INNESCO / (R.TAP_AL_SECONDO * R.IDROGENO_PER_TAP)
+	var t0 := p.soglia_di_innesco() / (R.TAP_AL_SECONDO * R.IDROGENO_PER_TAP)
 	p.avanza(t0)
 	p.tieni_premuto(t0)
 	var esito := p.gioca_offline(5000.0)
@@ -342,7 +342,7 @@ func prova_della_nana_rossa_e_del_brillamento() -> void:
 	controlla(Partita.da_dizionario(vecchio).album.copie_di("Nana rossa") == 1, "un salvataggio di prima la riceve al caricamento")
 	# Il Brillamento: dal capitolo 2, con la nana rossa nell'album, sulla stella accesa.
 	controlla(p.condizioni_degli_eventi()["Brillamento di nana rossa"] == false, "sulla nube dell'innesco non compare")
-	var t0 := R.SOGLIA_DI_INNESCO / (R.TAP_AL_SECONDO * R.IDROGENO_PER_TAP)
+	var t0 := p.soglia_di_innesco() / (R.TAP_AL_SECONDO * R.IDROGENO_PER_TAP)
 	p.avanza(t0)
 	p.tieni_premuto(t0)
 	controlla(p.condizioni_degli_eventi()["Brillamento di nana rossa"], "con la stella accesa compare")
@@ -390,7 +390,7 @@ func prova_dei_nodi_del_brillamento() -> void:
 	r.metallicita_totale = NumeroGrande.da(40.0)
 	r.album.aggiungi_copia("Nana rossa")
 	r.albero.livelli["brillamento_raccolta"] = 10
-	var t0 := R.SOGLIA_DI_INNESCO / (R.TAP_AL_SECONDO * R.IDROGENO_PER_TAP)
+	var t0 := p.soglia_di_innesco() / (R.TAP_AL_SECONDO * R.IDROGENO_PER_TAP)
 	r.avanza(t0)
 	r.tieni_premuto(t0)
 	r.eventi.caso.seed = 3
@@ -432,7 +432,7 @@ func prova_delle_altre_voci() -> void:
 	# L'azoto si apre con il nodo Azoto (R-COS-1440, R-COS-1453): il Ciclo CNO accelera la fusione dell'idrogeno, ma
 	# l'azoto all'avviso e alla chiusura e lo stesso, perche segue il carbonio.
 	i.albero.livelli["cno"] = 1
-	var t0 := R.SOGLIA_DI_INNESCO / (R.TAP_AL_SECONDO * R.IDROGENO_PER_TAP)
+	var t0 := p.soglia_di_innesco() / (R.TAP_AL_SECONDO * R.IDROGENO_PER_TAP)
 	i.avanza(t0)
 	i.tieni_premuto(t0)
 	while not i.avviso:

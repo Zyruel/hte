@@ -83,7 +83,7 @@ func _enter_tree() -> void:
 ## Nel web Godot 4.7.2 aspetta tra un fotogramma e l'altro girando a vuoto, e tiene occupato il core del
 ## telefono anche con la stella ferma (R-GEN-402, A-GEN-093): lo fanno il tetto ai
 ## fotogrammi e la pausa del modo a basso consumo, che sul PC e su Android invece dormono davvero (R-GEN-320).
-## Nel web si spengono tutti e due, e il tetto dei 30 fotogrammi lo fa la pagina (html/head_include in
+## Nel web si spengono tutti e due, e il tetto ai fotogrammi lo fa la pagina (html/head_include in
 ## export_presets.cfg). Il modo a basso consumo resta acceso: lo schermo si ridisegna solo quando cambia
 ## qualcosa. Si spengono qui e non in project.godot perche li il valore solo per il web del tetto
 ## (max_fps.web) non prende: misurato il 2026-11-27. Spegnerli due volte non fa niente.
@@ -100,6 +100,10 @@ func _ready() -> void:
 	# La scala del gioco (R-GEN-348), prima di costruire le schermate: cosi si dispongono gia sullo
 	# spazio giusto. Le opzioni di prova di prima del caricamento (--senza-salvataggio, --scala) in OpzioniDiProva.
 	Scala.applica(get_tree().root, OpzioniDiProva.scala_del_gioco(Scala.salvata()))
+	# Le opzioni di risparmio energetico (R-GEN-458): si leggono dal loro file e si mettono in pratica.
+	RisparmioEnergetico.carica()
+	OpzioniDiProva.del_risparmio()
+	RisparmioASchermo.applica()
 	var caricata := Salvataggio.carica()
 	partita = caricata["partita"]
 	OpzioniDiProva.del_prologo(self)
@@ -278,7 +282,7 @@ func _anima_la_stella() -> void:
 
 
 func _gioca_da_solo(secondi: float) -> void:
-	partita.tieni_premuto(RegoleCapitolo1.SOGLIA_DI_INNESCO / RegoleCapitolo1.TAP_AL_SECONDO)
+	partita.tieni_premuto(partita.soglia_di_innesco() / RegoleCapitolo1.TAP_AL_SECONDO)
 	for i in int(secondi):
 		# I generatori della classe, con la cattura lenta dell'intermedia.
 		for k in partita.generatori():
@@ -338,7 +342,7 @@ func _process(delta: float) -> void:
 	else:
 		stella.mostra_sole(partita.e_la_run_del_sole)
 		stella.mostra(partita.fase == Partita.Fase.ACCESA,
-			partita.idrogeno_dei_tap / RegoleCapitolo1.SOGLIA_DI_INNESCO)
+			partita.idrogeno_dei_tap / partita.soglia_di_innesco())
 	# La stella pulsa con il nodo Pulsazione e si gonfia con troppo calore (logica/tocco.gd).
 	var pulsa := partita.fase == Partita.Fase.ACCESA and partita.albero.livello("tocco_pulsazione") > 0
 	stella.mostra_tocco(partita.tocco.compressione() if pulsa else 0.0, partita.tocco.gonfiore)
@@ -425,6 +429,8 @@ func _finisci_il_prologo() -> void:
 	# Il prologo non prende piu i tocchi: la Run sotto si puo gia toccare mentre compare.
 	finito.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var passaggio := create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	# Con le animazioni ridotte (R-GEN-458) il passaggio va piu veloce: speed_scale accorcia insieme durate e attese.
+	passaggio.set_speed_scale(1.0 / RisparmioEnergetico.durata_dei_passaggi())
 	passaggio.tween_property(finito, "modulate:a", 0.0, 0.6)
 	passaggio.tween_property(_contenitore_della_stella, "position", _area_della_stella.position, 0.9)
 	passaggio.tween_property(_contenitore_della_stella, "size", _area_della_stella.size, 0.9)
@@ -495,6 +501,8 @@ func _tocca_per_le_prove(delta: float) -> void:
 ## Da qui in poi questa scena non salva piu: salverebbe sopra la partita importata quella di prima.
 func _sostituisci_la_partita(nuova: Partita, istante: float) -> void:
 	_sostituita = true
+	# La mappa dell'albero ricorda cio che ha mostrato in una variabile statica, che la scena nuova si porta dietro.
+	AlberoDisegnato.dimentica_il_visto()
 	Salvataggio.salva_con_istante(nuova, istante)
 	get_tree().reload_current_scene()
 

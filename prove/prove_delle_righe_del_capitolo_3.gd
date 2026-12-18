@@ -84,7 +84,7 @@ func prova_dell_intermedia_con_le_righe() -> void:
 	p.classe = Classi.INTERMEDIA
 	p.albero.livelli["rotazione"] = 1
 	p._nuova_run()
-	var t0 := R.SOGLIA_DI_INNESCO / (R.TAP_AL_SECONDO * R.IDROGENO_PER_TAP)
+	var t0 := p.soglia_di_innesco() / (R.TAP_AL_SECONDO * R.IDROGENO_PER_TAP)
 	p.avanza(t0)
 	p.tieni_premuto(t0)
 	p.avanza_con_acquisti(100000.0, true)

@@ -7,8 +7,8 @@ extends SubViewportContainer
 ##
 ## Un SubViewportContainer mostra sullo schermo cio che disegna la sua SubViewport, una piccola finestra 3D a parte.
 ## L'immagine e ferma (R-GEN-409): la finestra si disegna una volta sola e poi non si ridisegna piu (UPDATE_ONCE), e costa come
-## un'immagine piatta (R-GEN-320). Toccata, fa un giro a scatti, 15 passi al secondo come la sezione della stella
-## (R-COS-784), e si ferma: solo durante il giro la finestra si ridisegna.
+## un'immagine piatta (R-GEN-320). Toccata, fa un giro fluido, a ogni fotogramma (R-GEN-461), e si ferma: solo durante
+## il giro la finestra si ridisegna. Con le animazioni ridotte (R-GEN-458) non gira.
 ##
 ## Il modello di ogni voce lo fa la funzione della sua famiglia (R-COS-1300), un file per famiglia, con i pezzi comuni
 ## in pezzi_delle_immagini.gd (R-GEN-430, scelta di design "Al capitolo 6"): immagini_dei_nuclei.gd (Nucleo),
@@ -17,7 +17,6 @@ extends SubViewportContainer
 ## galassia, e i pezzi delle galassie che servono anche alle altre), immagini_dei_disegni_propri.gd (i disegni
 ## propri), immagini_delle_reti.gd (Rete: i nodi e i filamenti della ragnatela, dalla sessione 9b-14). Questo file tiene il riquadro della scheda, il giro al tocco e la scelta della famiglia (modello).
 
-const PASSI_AL_SECONDO := 15.0
 ## Quanto dura il giro al tocco, in secondi.
 const DURATA_DEL_GIRO := 3.0
 ## Il raggio della cornice: un modello che arriva a questo raggio riempie l'altezza del riquadro.
@@ -31,7 +30,6 @@ var _gira: Node3D
 ## Quanto manca alla fine del giro, in secondi (0: ferma), e il tempo dall'inizio del giro.
 var _resta_del_giro := 0.0
 var _tempo := 0.0
-var _ultimo_passo := 0.0
 
 
 func _init(forma: Dictionary) -> void:
@@ -79,11 +77,11 @@ static func nella_scheda(forma: Dictionary) -> Button:
 
 ## Un giro al tocco: la finestra si ridisegna a ogni passo per DURATA_DEL_GIRO secondi, poi torna ferma.
 func fai_un_giro() -> void:
-	if _resta_del_giro > 0.0:
+	# Con le animazioni ridotte (R-GEN-458) l'immagine resta ferma.
+	if _resta_del_giro > 0.0 or RisparmioEnergetico.accesa(RisparmioEnergetico.ANIMAZIONI_RIDOTTE):
 		return
 	_resta_del_giro = DURATA_DEL_GIRO
 	_tempo = 0.0
-	_ultimo_passo = 0.0
 	_finestra.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
 
 
@@ -93,10 +91,6 @@ func _process(delta: float) -> void:
 	_resta_del_giro -= delta
 	_tempo += delta
 	var finito := _resta_del_giro <= 0.0
-	# A scatti: la forma si muove solo 15 volte al secondo, e solo allora la finestra ha qualcosa di nuovo.
-	if not finito and _tempo - _ultimo_passo < 1.0 / PASSI_AL_SECONDO:
-		return
-	_ultimo_passo = _tempo
 	var angolo := TAU * clampf(_tempo / DURATA_DEL_GIRO, 0.0, 1.0)
 	if finito:
 		angolo = 0.0
@@ -125,9 +119,23 @@ func _metti_il_modello(angolo: float) -> void:
 	_gira = _modello.get_node_or_null("gira")
 
 
+## Le famiglie (la chiave "famiglia" della forma) disegnate nel carattere Morbido (R-COS-1675): tutte, scelta di design
+## sul foglio di prova del prompt 104. Una famiglia nuova si aggiunge qui. Una forma con "morbido" vero o falso sceglie
+## da sola: cosi la galleria mostra la stessa voce prima e dopo ("NOME|morbido=no").
+const FAMIGLIE_MORBIDE: Array[String] = ["nucleo", "corpo", "anello_e_disco", "buco_nero", "guscio", "rete",
+	"disco_di_galassia", "sciame", "proprio"]
+
+
 ## La forma di una voce: un Node3D con dentro le sue mesh. Se ha una parte che gira, si chiama "gira".
 ## "angolo" serve alle famiglie che durante il giro si rifanno (il disco del buco nero, i gusci).
 static func modello(forma: Dictionary, angolo: float = 0.0) -> Node3D:
+	PezziDelleImmagini.morbido = forma.get("morbido", forma.get("famiglia", "") in FAMIGLIE_MORBIDE)
+	var fatto := _modello_della_famiglia(forma, angolo)
+	PezziDelleImmagini.morbido = false
+	return fatto
+
+
+static func _modello_della_famiglia(forma: Dictionary, angolo: float) -> Node3D:
 	match forma.get("famiglia", ""):
 		"nucleo":
 			return ImmaginiDeiNuclei.nucleo(forma["protoni"], forma["neutroni"])

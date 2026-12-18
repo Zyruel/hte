@@ -182,7 +182,14 @@ static func componi(paragrafo: TextParagraph, testo: String, font: Font, dimensi
 			paragrafo.max_lines_visible = -1
 			paragrafo.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
 	for p in Nomi.pezzi(testo):
-		if p["tassello"]:
+		if p.get("dopo", false):
+			# Il valore al livello dopo (R-COS-1667): un pezzo che il paragrafo non colora, quindi uno spazio della sua
+			# misura, come il tassello, dove poi si scrive il testo in celeste. Alto come una riga, cosi sta in linea.
+			var chiave_dopo := tasselli.size()
+			tasselli[chiave_dopo] = {"scritta": p["testo"]}
+			paragrafo.add_object(chiave_dopo, Vector2(font.get_string_size(p["testo"], HORIZONTAL_ALIGNMENT_LEFT, -1,
+				dimensione).x, font.get_height(dimensione)), INLINE_ALIGNMENT_CENTER)
+		elif p["tassello"]:
 			var chiave := tasselli.size()
 			var massa: String = p.get("massa", "")
 			tasselli[chiave] = {"numero": p["testo"], "massa": massa}
@@ -248,6 +255,16 @@ static func disegna(dove_disegnare: CanvasItem, paragrafo: TextParagraph, tassel
 	for riga in paragrafo.get_line_count():
 		for chiave in paragrafo.get_line_objects(riga):
 			if not tasselli.has(chiave):
+				continue
+			if tasselli[chiave].has("scritta"):
+				# Il valore al livello dopo, in celeste come i titoli di sezione, sulla stessa riga di base del testo.
+				var posto := paragrafo.get_line_object_rect(riga, chiave)
+				posto.position += dove
+				if contorno > 0:
+					font.draw_string_outline(tela, Vector2(posto.position.x, posto.position.y + font.get_ascent(dimensione)),
+						tasselli[chiave]["scritta"], HORIZONTAL_ALIGNMENT_LEFT, -1, dimensione, contorno, colore_del_contorno)
+				font.draw_string(tela, Vector2(posto.position.x, posto.position.y + font.get_ascent(dimensione)),
+					tasselli[chiave]["scritta"], HORIZONTAL_ALIGNMENT_LEFT, -1, dimensione, Color(Stile.C_SECONDO, colore.a))
 				continue
 			# Lo spazio che il paragrafo ha tenuto per il tassello, meno il filo ai lati.
 			var spazio := paragrafo.get_line_object_rect(riga, chiave)

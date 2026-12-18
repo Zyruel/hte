@@ -48,7 +48,7 @@ const C_STELLE_VECCHIE := Color("#ffd58a")
 const C_BIANCO_DELLA_GALASSIA := Color("#ffe6c8")
 const C_STELLE_GIOVANI := Color("#aacdff")
 const C_NUBI_ROSA := Color("#ff8fb0")
-const C_POLVERE := Color("#070a14")
+const C_POLVERE := Color("#05070d")
 const C_BOLLE := Color("#ff8f6b")
 const C_LONTANE := Color("#ff9f8a")
 ## Le Nubi di Magellano (R-COS-1321): dove stanno, in frazioni della scena, in basso a destra, ben sotto la fascia e

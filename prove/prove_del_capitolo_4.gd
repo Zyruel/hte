@@ -228,6 +228,8 @@ func prova_dei_nodi_del_capitolo_4() -> void:
 	var al_3 := _al_capitolo_3(700.0, 1)
 	var al_4 := _al_capitolo_4()
 	for id in ["stelle_in_ammassi", "crescita_per_accrescimento", "spinta_lunga", "galassia_nana_frequenza", "galassia_nana_raccolta"]:
+		# Un figlio alla volta (R-COS-1676): la prova guarda il capitolo, con i fratelli prima gia comprati.
+		_apri_i_fratelli_prima(al_4, id)
 		controlla(not al_3.nodo_visibile(id) and al_4.nodo_visibile(id), "il nodo %s c'e dal capitolo 4" % id)
 	controlla(Albero.dati_del_nodo("stelle_in_ammassi")["gruppo"] == Albero.GRUPPO_DEL_CAPITOLO_4
 		and Albero.dati_del_nodo("galassia_nana_raccolta")["gruppo"] == "Eventi", "i gruppi dei nodi del capitolo 4 (R-COS-988)")

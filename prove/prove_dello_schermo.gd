@@ -38,10 +38,10 @@ func prova_dei_conti_tolti_dalla_vista() -> void:
 func prova_della_temperatura_dell_innesco() -> void:
 	var p := Partita.new()
 	controlla(vicini(p.temperatura_del_nucleo(), 0.0), "all'inizio dell'innesco il nucleo e a zero")
-	p.tocca(R.SOGLIA_DI_INNESCO / 2.0 / R.IDROGENO_PER_TAP)
+	p.tocca(p.soglia_di_innesco() / 2.0 / R.IDROGENO_PER_TAP)
 	controlla(p.fase == Partita.Fase.INNESCO and vicini(p.temperatura_del_nucleo(), 6.0),
 		"a meta dell'idrogeno della soglia il nucleo e a 6 milioni di kelvin (%.4f)" % p.temperatura_del_nucleo())
-	p.tocca(R.SOGLIA_DI_INNESCO / R.IDROGENO_PER_TAP)
+	p.tocca(p.soglia_di_innesco() / R.IDROGENO_PER_TAP)
 	controlla(p.fase == Partita.Fase.ACCESA and vicini(p.temperatura_del_nucleo(), 12.0),
 		"alla soglia la stella si accende, a 12 milioni di kelvin")
 
@@ -58,7 +58,7 @@ func prove_della_sezione() -> void:
 		"i raggi degli strati seguono le masse, con il silicio allo spessore minimo")
 
 	var p := Partita.new()
-	p.tieni_premuto(R.SOGLIA_DI_INNESCO / (R.TAP_AL_SECONDO * R.IDROGENO_PER_TAP))
+	p.tieni_premuto(p.soglia_di_innesco() / (R.TAP_AL_SECONDO * R.IDROGENO_PER_TAP))
 	controlla(p.fase == Partita.Fase.ACCESA, "la stella della prova e accesa")
 	var s := SezioneDellaStella.stato(p)
 	controlla(s["strati"].size() == 1 and s["strati"][0]["elemento"] == "idrogeno" and s["fronti"].is_empty(),
@@ -177,7 +177,7 @@ func prove_dei_caratteri() -> void:
 func prova_dell_elenco_al_secondo() -> void:
 	# La stella massiccia con i suoi elementi aperti nell'albero degli elementi (_apri_l_albero).
 	var p := _partita_di_oggi()
-	p.tieni_premuto(R.SOGLIA_DI_INNESCO / (R.TAP_AL_SECONDO * R.IDROGENO_PER_TAP))
+	p.tieni_premuto(p.soglia_di_innesco() / (R.TAP_AL_SECONDO * R.IDROGENO_PER_TAP))
 	for k in [1, 2, 3, 4]:
 		p.livelli[k] = 3
 	# Il magnesio esce da due fusioni (R-COS-520): l'elenco somma le due righe dei generatori.
@@ -395,3 +395,35 @@ func prove_della_scala_grande() -> void:
 	var a_destra := EventiASchermo.angolo_della_scritta(Vector2(550.0, 250.0), 0.0, 30.0, 20.0, scena)
 	controlla(a_destra.x + EventiASchermo.LARGHEZZA_DELLA_SCRITTA <= scena.x - EventiASchermo.MARGINE_DELLA_SCRITTA,
 		"vicino al bordo destro la scritta resta dentro la scena")
+
+
+# ---------- le opzioni di risparmio energetico (R-GEN-458, R-GEN-459) ----------
+
+## Le tre opzioni, i loro nomi a schermo, i numeri che ne vengono e il file dove restano. Le prove non toccano il
+## file vero (user://): provano solo il testo che ci finisce, e rimettono le opzioni com'erano.
+func prova_delle_opzioni_di_risparmio() -> void:
+	var di_prima := RisparmioEnergetico.accese.duplicate()
+	controlla(RisparmioEnergetico.OPZIONI.size() == 3, "le opzioni di risparmio sono tre")
+	controlla(RisparmioEnergetico.NOMI.values() == ["Tetto a 30 fotogrammi", "Animazioni ridotte", "Sfondi semplici"],
+		"i nomi a schermo sono quelli di R-GEN-459, nell'ordine")
+	# Il ridisegno solo quando qualcosa si muove e una regola sempre attiva, non un'opzione (R-GEN-458).
+	controlla(ProjectSettings.get_setting("application/run/low_processor_mode", false) == true,
+		"il modo a basso consumo di Godot e acceso nel progetto")
+	RisparmioEnergetico.accese = []
+	controlla(RisparmioEnergetico.tetto() == 60 and RisparmioEnergetico.durata_dei_passaggi() == 1.0,
+		"di serie, tutte spente: 60 fotogrammi e i passaggi interi")
+	RisparmioEnergetico.accese = [RisparmioEnergetico.TETTO_A_30]
+	controlla(RisparmioEnergetico.tetto() == 30 and RisparmioEnergetico.durata_dei_passaggi() == 1.0,
+		"il tetto a 30 cambia solo i fotogrammi")
+	RisparmioEnergetico.accese = [RisparmioEnergetico.ANIMAZIONI_RIDOTTE]
+	controlla(RisparmioEnergetico.tetto() == 60 and RisparmioEnergetico.durata_dei_passaggi() < 1.0,
+		"le animazioni ridotte accorciano i passaggi e non toccano i fotogrammi")
+	var tutte: Array = RisparmioEnergetico.OPZIONI.duplicate()
+	tutte.reverse()
+	var testo := RisparmioEnergetico.scrivi(tutte)
+	controlla(RisparmioEnergetico.leggi(testo) == RisparmioEnergetico.OPZIONI,
+		"scritte e rilette, le opzioni tornano tutte, nell'ordine della finestra")
+	controlla(RisparmioEnergetico.scrivi([]) == "" and RisparmioEnergetico.leggi("").is_empty(), "nessuna accesa, file vuoto")
+	controlla(RisparmioEnergetico.leggi("sfondi_semplici\r\nsolo_quando_si_muove\nsfondi_semplici\n") == [RisparmioEnergetico.SFONDI_SEMPLICI],
+		"una riga sconosciuta (anche l'opzione tolta il 2026-12-04) si salta, una ripetuta conta una volta, il ritorno a capo di Windows non disturba")
+	RisparmioEnergetico.accese = di_prima

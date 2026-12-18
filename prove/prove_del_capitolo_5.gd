@@ -322,6 +322,8 @@ func prova_dei_nodi_del_capitolo_5() -> void:
 	var al_5 := _al_capitolo_4(Capitolo4.SOGLIA_POLVERE * 2.0)
 	al_5.apri_il_capitolo(5)
 	for id in dati["costi"]:
+		# Un figlio alla volta (R-COS-1676): la prova guarda il capitolo, con i fratelli prima gia comprati.
+		_apri_i_fratelli_prima(al_5, id)
 		controlla(not al_4.nodo_visibile(id) and al_5.nodo_visibile(id), "il nodo %s c'e dal capitolo 5" % id)
 	controlla(Albero.dati_del_nodo("linea_della_neve")["gruppo"] == Albero.GRUPPO_DEL_CAPITOLO_5
 		and Albero.dati_del_nodo("collisione_raccolta")["gruppo"] == "Eventi", "i gruppi dei nodi del capitolo 5 (R-COS-988)")
@@ -371,7 +373,7 @@ func prova_delle_run_con_collisioni_e_nodi() -> void:
 func _al_capitolo_5_acceso() -> Partita:
 	var p := _al_capitolo_4(Capitolo4.SOGLIA_POLVERE * 3.0)
 	p.apri_il_capitolo(5)
-	var t0 := R.SOGLIA_DI_INNESCO / (R.TAP_AL_SECONDO * p.albero.idrogeno_per_tap(R.IDROGENO_PER_TAP))
+	var t0 := p.soglia_di_innesco() / (R.TAP_AL_SECONDO * p.albero.idrogeno_per_tap(R.IDROGENO_PER_TAP))
 	p.avanza(t0)
 	p.tieni_premuto(t0)
 	p.avanza(1.0)

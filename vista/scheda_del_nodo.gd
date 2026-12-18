@@ -30,10 +30,18 @@ static func righe(p: Partita, id: String, compra: Callable, vai: Callable = Call
 		var perche := TestiDellAlbero.perche(id)
 		if perche != "":
 			righe_.append(Stile.testo(Nomi.nel_testo(perche)))
-		var effetto := Nomi.effetto_del_nodo(Albero.effetto_del_nodo(id)) if Albero.di_oggi(id) 			else Nomi.effetto_del_nodo(TestiDellAlbero.effetto(id))
+		# Un nodo con piu livelli dice il valore di adesso e quello del livello dopo (R-COS-1667).
+		# I numeri si calcolano sull'albero della partita, con gli elementi comprati (R-COS-1667).
+		var effetto := (Nomi.effetto_del_nodo(Albero.effetto_del_nodo(id, p.albero.livello(id), p.albero))
+			if Albero.di_oggi(id) else Nomi.effetto_del_nodo(TestiDellAlbero.effetto(id)))
 		if effetto != "":
 			righe_.append(Stile.sezione("Effetto"))
 			righe_.append(Stile.testo(effetto))
+		# Un elemento dice che cosa da alla stella dopo, o il suo ruolo vero se e del tronco (R-COS-1658, R-COS-1678).
+		var dopo := TestiDellAlbero.nella_stella_dopo(id)
+		if dopo != "":
+			righe_.append(Stile.sezione("Nella stella dopo"))
+			righe_.append(Stile.testo(Nomi.nel_testo(dopo)))
 	var requisiti := p.requisiti_del_nodo(id)
 	if not requisiti.is_empty():
 		righe_.append(Stile.sezione("Requisiti"))
@@ -75,7 +83,7 @@ static func sottotitolo(p: Partita, id: String) -> String:
 	var massimo := Albero.livello_massimo(id)
 	var livello := ("%d di %d" % [l, massimo]) if massimo > 1 else ("Comprato" if l > 0 else "Una volta sola")
 	if n.get("aperto_dall_inizio", false) or n.get("si_apre_giocando", false):
-		livello = "Aperto" if l > 0 else "Si apre giocando"
+		livello = "Aperto" if l > 0 else ("Pronto" if AlberoDegliElementi.pronto(p.albero, id) else "Si apre giocando")
 	return "%s · %s" % [String(n["tipo"]), livello]
 
 
@@ -107,6 +115,13 @@ static func _acquisto(p: Partita, id: String, compra: Callable) -> HBoxContainer
 	var a_sinistra := Stile.testo(testo_dell_acquisto(p, id))
 	a_sinistra.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	riga.add_child(a_sinistra)
+	# Un nodo del tronco pronto si prende con un tocco, gratis (R-COS-1677): il bottone Prendi.
+	if AlberoDegliElementi.pronto(p.albero, id):
+		var prendi := Stile.bottone_a_due_righe(true)
+		Stile.scrivi_nel_bottone(prendi, "Prendi", "gratis")
+		prendi.pressed.connect(func(): compra.call(id))
+		riga.add_child(prendi)
+		return riga
 	# Un nodo del tronco non si compra: si apre giocando (R-COS-1449), e la riga dice solo questo.
 	if n.get("aperto_dall_inizio", false) or n.get("si_apre_giocando", false):
 		return riga
@@ -141,6 +156,8 @@ static func testo_dell_acquisto(p: Partita, id: String) -> String:
 	var n := Albero.nodo_dell_albero(id)
 	if n.get("aperto_dall_inizio", false):
 		return "Aperto dall'inizio."
+	if AlberoDegliElementi.pronto(p.albero, id):
+		return "Pronto: si prende con un tocco."
 	if n.get("si_apre_giocando", false):
 		return "Aperto giocando." if AlberoDegliElementi.aperto(p.albero, id) else "Si apre giocando, con le prime stelle."
 	var c := p.albero.costo(id)

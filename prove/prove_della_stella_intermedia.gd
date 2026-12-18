@@ -15,7 +15,7 @@ func _intermedia_accesa() -> Partita:
 	var p := _partita_di_oggi()
 	p.classe = Classi.INTERMEDIA
 	p.albero.livelli["rotazione"] = 1
-	var t0 := R.SOGLIA_DI_INNESCO / (R.TAP_AL_SECONDO * R.IDROGENO_PER_TAP)
+	var t0 := p.soglia_di_innesco() / (R.TAP_AL_SECONDO * R.IDROGENO_PER_TAP)
 	p.avanza(t0)
 	p.tieni_premuto(t0)
 	return p
@@ -240,7 +240,7 @@ func prova_del_reset_dell_intermedia() -> void:
 	controlla(p.scegli_classe(Classi.INTERMEDIA), "l'intermedia si sceglie dal capitolo 2")
 	p.albero.livelli["rotazione"] = 1
 	p.albero.livelli["venti"] = 3
-	var t0 := R.SOGLIA_DI_INNESCO / (R.TAP_AL_SECONDO * R.IDROGENO_PER_TAP)
+	var t0 := p.soglia_di_innesco() / (R.TAP_AL_SECONDO * R.IDROGENO_PER_TAP)
 	p.avanza(t0)
 	p.tieni_premuto(t0)
 	p.avanza_con_acquisti(100000.0, true)

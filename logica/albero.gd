@@ -29,13 +29,13 @@ const NODI := [
 	# Il Ciclo CNO e il nodo Azoto dell'albero degli elementi, con gli stessi cinque livelli, lo stesso effetto e gli stessi
 	# costi (R-COS-1453); l'id resta "cno", la chiave del salvataggio e del simulatore.
 	{"id": "cno", "nome": "Azoto", "costi": [2, 3, 4, 6, 8],
-		"effetto": "Fusione dell'idrogeno produce 1,5 volte tanto a ogni livello."},
+		"effetto": "Fusione dell'idrogeno produce {ora}."},
 	{"id": "arricchimento", "nome": "Arricchimento chimico", "costi": [3, 4, 6, 8, 11, 15],
-		"effetto": "La run parte con livelli già comprati: una fase in più a ogni livello."},
+		"effetto": "La run parte con livelli già comprati: {ora}."},
 	{"id": "innesco", "nome": "Innesco rapido", "costi": [2, 3, 5],
-		"effetto": "Ogni tap vale il doppio a ogni livello: l'innesco dura 50, 25, 12 e 6 secondi."},
+		"effetto": "Ogni tap vale {ora}: l'innesco dura {secondi} secondi."},
 	{"id": "venti", "nome": "Venti stellari", "costi": [8, 16, 32],
-		"effetto": "Una parte della metallicità arriva dai venti, di più nelle run lunghe e con più metallicità totale."},
+		"effetto": "Dai venti arriva metallicità: {ora} al minuto, di più con più metallicità totale, al massimo metà di quella del reset."},
 	{"id": "rotazione", "nome": "Rotazione", "costi": [10],
 		"effetto": "La stella produce anche azoto, il figlio del ciclo. Apre l'acquisto automatico dei generatori."},
 	{"id": "reset_auto", "nome": "Reset automatico", "costi": [20],
@@ -44,103 +44,104 @@ const NODI := [
 	# tocco sulla stella accesa non da niente (R-COS-791). Non hanno una versione automatica: sono il
 	# ramo di chi gioca attivo. I numeri sono in tocco.gd; costi segnaposto. Nei loro effetti i numeri si scrivono
 	# "{nome}", e effetto_del_nodo li prende da tocco.gd: un numero scritto a mano qui restava indietro quando tocco.gd
-	# cambiava (la Riserva di gas diceva 1, 2 o 3 secondi dopo la ritaratura a 3, 6 e 9, R-COS-1011; prompt 81).
+	# cambiava (la Riserva di gas diceva 1, 2 o 3 secondi dopo la ritaratura a 3, 6 e 9, R-COS-1011; prompt 81). Lo
+	# stesso per tutti i nodi con piu livelli: "{ora}" e il valore del livello, da numeri_dell_effetto (R-COS-1667).
 	{"id": "tocco_gas", "gruppo": "Tocco", "nome": "Riserva di gas", "costi": [2, 4, 6],
-		"effetto": "Ogni tocco attorno alla stella accesa fa cadere il gas di {secondi_di_gas} secondi di accrescimento. La riserva tiene {riserva_massima} tocchi e ne ricarica uno ogni {ricarica_secondi} secondi."},
+		"effetto": "Ogni tocco attorno alla stella accesa fa cadere il gas di {ora} secondi di accrescimento. La riserva tiene {riserva_massima} tocchi e ne ricarica uno ogni {ricarica_secondi} secondi."},
 	{"id": "tocco_calore", "gruppo": "Tocco", "nome": "Compressione del nucleo", "costi": [3, 5, 8],
-		"effetto": "Ogni tocco sulla stella scalda il nucleo e le fusioni vanno più forte, fino a {bonus_del_calore}. Il calore si perde da solo; troppo, e la stella si gonfia per {secondi_di_gonfiore} secondi."},
+		"effetto": "Ogni tocco sulla stella scalda il nucleo e le fusioni vanno più forte, fino a {ora}. Il calore si perde da solo; troppo, e la stella si gonfia per {secondi_di_gonfiore} secondi."},
 	# La Pulsazione si compra solo da 94 di metallicita totale: le pulsazioni delle stelle massicce
 	# (beta Cephei) partono da Z = 0,007, meta della metallicita della Galassia, che sulla scala della
 	# metallicita del gioco (R-COS-930: 20 punti per ogni fattore 10, 40 a [Fe/H] -3) vale 94. Scelta di design.
 	{"id": "tocco_pulsazione", "gruppo": "Tocco", "nome": "Pulsazione", "costi": [3, 5, 8], "soglia_totale": 94.0,
-		"effetto": "Con abbastanza metalli la stella pulsa. Il primo tocco di ogni pulsazione, quando la stella è più stretta, dà {secondi_di_pulsazione} secondi delle fusioni."},
+		"effetto": "Con abbastanza metalli la stella pulsa. Il primo tocco di ogni pulsazione, quando la stella è più stretta, dà {ora} secondi delle fusioni."},
 	# Negli effetti un evento o una voce si scrive "[voce:nome umano]": a schermo prende il nome che gli da Nomi.voce,
 	# il nome descrittivo, come l'evento a schermo (R-COS-854; A-COS-194, scelta di design "Descrittivo per tutti").
 	# I potenziamenti degli eventi, un nodo per potenziamento, sotto Eventi (R-COS-745). Frequenza e
 	# raccolta automatica per tutti; la ricompensa solo per il Grumo, perche quella del Raggio cosmico la
 	# decide la tavola (R-COS-347) e quella di Berillio-8 e la sua voce. Costi segnaposto (Proposta).
 	{"id": "grumo_frequenza", "gruppo": "Eventi", "evento": "Grumo di gas in caduta", "nome": "Grumi più frequenti",
-		"scala": "frequenza", "effetto": "L'evento [voce:Grumo di gas in caduta] arriva più spesso: l'attesa scende di circa un quindicesimo a ogni livello, e al livello 10 è la metà."},
+		"scala": "frequenza", "effetto": "L'evento [voce:Grumo di gas in caduta] arriva più spesso: l'attesa è {ora}."},
 	{"id": "grumo_ricompensa", "gruppo": "Eventi", "evento": "Grumo di gas in caduta", "nome": "Grumi più grossi",
-		"scala": "frequenza", "effetto": "Ogni evento [voce:Grumo di gas in caduta] porta il 15% di gas in più a ogni livello: al livello 10, due volte e mezzo."},
+		"scala": "frequenza", "effetto": "Ogni evento [voce:Grumo di gas in caduta] porta gas {ora}."},
 	{"id": "grumo_raccolta", "gruppo": "Eventi", "evento": "Grumo di gas in caduta", "nome": "Grumi raccolti",
-		"scala": "raccolta", "effetto": "Degli eventi [voce:Grumo di gas in caduta] che nessuno tocca ne arriva lo stesso alla stella uno su dieci a ogni livello, a turno, con tutto il suo gas: al livello 10 tutti."},
+		"scala": "raccolta", "effetto": "Degli eventi [voce:Grumo di gas in caduta] che nessuno tocca ne arriva lo stesso alla stella {ora} su dieci, a turno, con tutto il suo gas."},
 	{"id": "berillio_frequenza", "gruppo": "Eventi", "evento": "Berillio-8", "nome": "Berillio-8 più frequente",
-		"scala": "frequenza", "effetto": "L'evento [voce:Berillio-8] compare più spesso: l'attesa scende di circa un quindicesimo a ogni livello, e al livello 10 è la metà."},
+		"scala": "frequenza", "effetto": "L'evento [voce:Berillio-8] compare più spesso: l'attesa è {ora}."},
 	{"id": "berillio_raccolta", "gruppo": "Eventi", "evento": "Berillio-8", "nome": "Berillio-8 raccolto",
-		"scala": "raccolta", "effetto": "Degli eventi [voce:Berillio-8] che nessuno tocca ne dà lo stesso la sua voce uno su dieci a ogni livello, a turno: al livello 10 tutti."},
+		"scala": "raccolta", "effetto": "Degli eventi [voce:Berillio-8] che nessuno tocca ne dà lo stesso la sua voce {ora} su dieci, a turno."},
 	{"id": "raggio_frequenza", "gruppo": "Eventi", "evento": "Raggio cosmico", "nome": "Raggi più frequenti",
-		"scala": "frequenza", "effetto": "L'evento [voce:Raggio cosmico] passa più spesso: l'attesa scende di circa un quindicesimo a ogni livello, e al livello 10 è la metà."},
+		"scala": "frequenza", "effetto": "L'evento [voce:Raggio cosmico] passa più spesso: l'attesa è {ora}."},
 	{"id": "raggio_raccolta", "gruppo": "Eventi", "evento": "Raggio cosmico", "nome": "Raggi raccolti",
-		"scala": "raccolta", "effetto": "Degli eventi [voce:Raggio cosmico] che nessuno tocca ne porta lo stesso i suoi frammenti uno su dieci a ogni livello, a turno: al livello 10 tutti."},
+		"scala": "raccolta", "effetto": "Degli eventi [voce:Raggio cosmico] che nessuno tocca ne porta lo stesso i suoi frammenti {ora} su dieci, a turno."},
 	# I due nodi del Brillamento di nana rossa (scelta di design del 2026-11-24, Proposta): come quelli di
 	# Berillio-8, l'evento gemello, con gli stessi costi. "dal_capitolo" dice da quale capitolo il nodo
 	# c'e: prima non si vede nella lista e non si compra, per non nominare la nana rossa prima del tempo.
 	{"id": "brillamento_frequenza", "gruppo": "Eventi", "evento": "Brillamento di nana rossa", "dal_capitolo": 2,
 		"nome": "Brillamenti più frequenti", "scala": "frequenza",
-		"effetto": "L'evento [voce:Brillamento di nana rossa] compare più spesso: l'attesa scende di circa un quindicesimo a ogni livello, e al livello 10 è la metà."},
+		"effetto": "L'evento [voce:Brillamento di nana rossa] compare più spesso: l'attesa è {ora}."},
 	{"id": "brillamento_raccolta", "gruppo": "Eventi", "evento": "Brillamento di nana rossa", "dal_capitolo": 2,
 		"nome": "Brillamenti raccolti", "scala": "raccolta",
-		"effetto": "Degli eventi [voce:Brillamento di nana rossa] che nessuno tocca ne dà lo stesso la sua voce e una copia di [voce:Nana rossa] uno su dieci a ogni livello, a turno: al livello 10 tutti."},
+		"effetto": "Degli eventi [voce:Brillamento di nana rossa] che nessuno tocca ne dà lo stesso la sua voce e una copia di [voce:Nana rossa] {ora} su dieci, a turno."},
 	# Il nodo del Lampo gamma e onda gravitazionale (R-COS-915, R-COS-918): solo la raccolta automatica, perche il
 	# Lampo compare a ogni kilonova e la sua frequenza non si compra. Dal capitolo 3, con l'evento.
 	{"id": "lampo_raccolta", "gruppo": "Eventi", "evento": "Lampo gamma e onda gravitazionale", "dal_capitolo": 3,
 		"nome": "Lampi raccolti", "scala": "raccolta",
-		"effetto": "Degli eventi [voce:Lampo gamma e onda gravitazionale] che nessuno tocca ne dà lo stesso la sua voce e i suoi elementi uno su dieci a ogni livello, a turno: al livello 10 tutti."},
+		"effetto": "Degli eventi [voce:Lampo gamma e onda gravitazionale] che nessuno tocca ne dà lo stesso la sua voce e i suoi elementi {ora} su dieci, a turno."},
 	# I due nodi della Galassia nana in arrivo (R-COS-915, R-COS-920): la frequenza e la raccolta automatica, dal
 	# capitolo 4, con la scala dei costi del capitolo 4 (R-COS-1009: B 29,7). "capitolo_dei_costi" dice la scala.
 	{"id": "galassia_nana_frequenza", "gruppo": "Eventi", "evento": "Galassia nana in arrivo", "dal_capitolo": 4,
 		"capitolo_dei_costi": 4, "nome": "Galassie nane più frequenti", "scala": "frequenza",
-		"effetto": "L'evento [voce:Galassia nana in arrivo] compare più spesso: l'attesa scende di circa un quindicesimo a ogni livello, e al livello 10 è la metà."},
+		"effetto": "L'evento [voce:Galassia nana in arrivo] compare più spesso: l'attesa è {ora}."},
 	{"id": "galassia_nana_raccolta", "gruppo": "Eventi", "evento": "Galassia nana in arrivo", "dal_capitolo": 4,
 		"capitolo_dei_costi": 4, "nome": "Galassie nane raccolte", "scala": "raccolta",
-		"effetto": "Degli eventi [voce:Galassia nana in arrivo] che nessuno tocca ne dà lo stesso la sua voce e una copia di [voce:Galassia nana satellite] uno su dieci a ogni livello, a turno: al livello 10 tutti."},
+		"effetto": "Degli eventi [voce:Galassia nana in arrivo] che nessuno tocca ne dà lo stesso la sua voce e una copia di [voce:Galassia nana satellite] {ora} su dieci, a turno."},
 	# I due nodi della Collisione nel disco di detriti (R-COS-898, R-COS-902): la frequenza e la raccolta automatica, dal
 	# capitolo 5, dopo quelli della Galassia nana, con la scala dei costi del capitolo 5 (R-COS-1009: B 25,9).
 	{"id": "collisione_frequenza", "gruppo": "Eventi", "evento": "Collisione nel disco di detriti", "dal_capitolo": 5,
 		"capitolo_dei_costi": 5, "nome": "Collisioni più frequenti", "scala": "frequenza",
-		"effetto": "L'evento [voce:Collisione nel disco di detriti] compare più spesso: l'attesa scende di circa un quindicesimo a ogni livello, e al livello 10 è la metà."},
+		"effetto": "L'evento [voce:Collisione nel disco di detriti] compare più spesso: l'attesa è {ora}."},
 	{"id": "collisione_raccolta", "gruppo": "Eventi", "evento": "Collisione nel disco di detriti", "dal_capitolo": 5,
 		"capitolo_dei_costi": 5, "nome": "Collisioni raccolte", "scala": "raccolta",
-		"effetto": "Degli eventi [voce:Collisione nel disco di detriti] che nessuno tocca ne dà lo stesso la sua voce, una copia di [voce:Disco di detriti] e la sua polvere uno su dieci a ogni livello, a turno: al livello 10 tutti."},
+		"effetto": "Degli eventi [voce:Collisione nel disco di detriti] che nessuno tocca ne dà lo stesso la sua voce, una copia di [voce:Disco di detriti] e la sua polvere {ora} su dieci, a turno."},
 	# I due nodi dello Sciame di meteore (R-COS-915, R-COS-920): la frequenza e la raccolta automatica, dal capitolo 6, dopo
 	# quelli della Collisione, con la scala dei costi del capitolo 6, che e quella del capitolo 5 (R-COS-1009: B 25,9).
 	{"id": "sciame_frequenza", "gruppo": "Eventi", "evento": "Sciame di meteore", "dal_capitolo": 6,
 		"capitolo_dei_costi": 6, "nome": "Sciami più frequenti", "scala": "frequenza",
-		"effetto": "L'evento [voce:Sciame di meteore] compare più spesso: l'attesa scende di circa un quindicesimo a ogni livello, e al livello 10 è la metà."},
+		"effetto": "L'evento [voce:Sciame di meteore] compare più spesso: l'attesa è {ora}."},
 	{"id": "sciame_raccolta", "gruppo": "Eventi", "evento": "Sciame di meteore", "dal_capitolo": 6,
 		"capitolo_dei_costi": 6, "nome": "Sciami raccolti", "scala": "raccolta",
-		"effetto": "Degli eventi [voce:Sciame di meteore] che nessuno tocca ne dà lo stesso la sua voce uno su dieci a ogni livello, a turno, e il primo anche [voce:Comete]: al livello 10 tutti."},
+		"effetto": "Degli eventi [voce:Sciame di meteore] che nessuno tocca ne dà lo stesso la sua voce {ora} su dieci, a turno, e il primo anche [voce:Comete]."},
 	# I due nodi dello Scontro tra ammassi (R-COS-898, R-COS-902): la frequenza e la raccolta automatica, dal capitolo 7,
 	# dopo quelli dello Sciame, con la scala dei costi del capitolo 7 (R-COS-1009: B 103,4). Sessione 9b-13.
 	{"id": "scontro_frequenza", "gruppo": "Eventi", "evento": "Scontro tra ammassi", "dal_capitolo": 7,
 		"capitolo_dei_costi": 7, "nome": "Scontri più frequenti", "scala": "frequenza",
-		"effetto": "L'evento [voce:Scontro tra ammassi] compare più spesso: l'attesa scende di circa un quindicesimo a ogni livello, e al livello 10 è la metà."},
+		"effetto": "L'evento [voce:Scontro tra ammassi] compare più spesso: l'attesa è {ora}."},
 	{"id": "scontro_raccolta", "gruppo": "Eventi", "evento": "Scontro tra ammassi", "dal_capitolo": 7,
 		"capitolo_dei_costi": 7, "nome": "Scontri raccolti", "scala": "raccolta",
-		"effetto": "Degli eventi [voce:Scontro tra ammassi] che nessuno tocca ne dà lo stesso la sua voce, una copia di [voce:Ammasso in collisione] e la spinta all'ammasso uno su dieci a ogni livello, a turno: al livello 10 tutti."},
+		"effetto": "Degli eventi [voce:Scontro tra ammassi] che nessuno tocca ne dà lo stesso la sua voce, una copia di [voce:Ammasso in collisione] e la spinta all'ammasso {ora} su dieci, a turno."},
 	# I nodi di capitolo del capitolo 3 (R-COS-970, R-COS-972, R-COS-973, R-COS-974), in un gruppo con il titolo del
 	# capitolo, dopo Eventi (R-COS-988): ci sono dal capitolo 3. Potenziano lo strumento nuovo del capitolo, il posto
 	# "compagno" e il banco. I livelli e gli effetti sono quelli di R-COS-1001, i costi la scala del capitolo 3
 	# (R-COS-1002): tre livelli che costano B, 2B e 4B, e un nodo a un livello solo che costa 4B.
 	{"id": "accensione_precoce", "gruppo": GRUPPO_DEL_CAPITOLO_3, "dal_capitolo": 3, "nome": "Accensione precoce",
 		"scala": "capitolo", "livelli": 3,
-		"effetto": "La nana bianca al posto compagno fa la nova con meno idrogeno: un quinto in meno a ogni livello, da 200 a 160, 128 e 102. Più novae per run."},
+		"effetto": "La nana bianca al posto compagno fa la nova con {ora} d'idrogeno: più novae per run."},
 	{"id": "inviluppo_comune", "gruppo": GRUPPO_DEL_CAPITOLO_3, "dal_capitolo": 3, "nome": "Inviluppo comune",
 		"scala": "capitolo", "livelli": 1,
 		"effetto": "Il banco fa due ricette per run invece di una, anche offline."},
 	{"id": "trasferimento_di_massa", "gruppo": GRUPPO_DEL_CAPITOLO_3, "dal_capitolo": 3, "nome": "Trasferimento di massa",
 		"scala": "capitolo", "livelli": 3,
-		"effetto": "Al compagno arriva un quarto d'idrogeno in più a ogni livello, senza toglierne di più alla stella: al livello 3 quasi il doppio."},
+		"effetto": "Al compagno arriva idrogeno {ora}, senza toglierne di più alla stella."},
 	# I nodi di capitolo del capitolo 4 (R-COS-970, R-COS-975, R-COS-976, R-COS-977), dal capitolo 4, nel loro gruppo dopo
 	# quello del capitolo 3 (R-COS-988). Potenziano il censimento, il buco nero centrale e la spinta della Fusione. I
 	# livelli e gli effetti sono quelli di R-COS-1001, i costi la scala del capitolo 4 (R-COS-1002): 30, 59 e 119.
 	{"id": "stelle_in_ammassi", "gruppo": GRUPPO_DEL_CAPITOLO_4, "dal_capitolo": 4, "nome": "Stelle in ammassi",
 		"scala": "capitolo", "livelli": 3,
-		"effetto": "Ogni stella che muore porta un quarto di massa in più al censimento galattico a ogni livello: le voci della galassia arrivano prima. Al livello 3 quasi il doppio."},
+		"effetto": "Ogni stella che muore porta al censimento galattico massa {ora}: le voci della galassia arrivano prima."},
 	{"id": "crescita_per_accrescimento", "gruppo": GRUPPO_DEL_CAPITOLO_4, "dal_capitolo": 4,
 		"nome": "Crescita per accrescimento", "scala": "capitolo", "livelli": 3,
-		"effetto": "Il buco nero centrale cresce soprattutto mangiando gas: la sua ricetta consuma due buchi neri stellari in meno a ogni livello, da 25 a 23, 21 e 19."},
+		"effetto": "Il buco nero centrale cresce soprattutto mangiando gas: la sua ricetta consuma {ora} buchi neri stellari."},
 	{"id": "spinta_lunga", "gruppo": GRUPPO_DEL_CAPITOLO_4, "dal_capitolo": 4, "nome": "Spinta lunga",
 		"scala": "capitolo", "livelli": 1,
 		"effetto": "La spinta della Fusione con una galassia nana dura due run invece di una."},
@@ -149,39 +150,39 @@ const NODI := [
 	# effetti sono quelli di R-COS-1001, i costi la scala del capitolo 5 (R-COS-1002): 26, 52 e 104. Nel prototipo: R-COS-1343.
 	{"id": "linea_della_neve", "gruppo": GRUPPO_DEL_CAPITOLO_5, "dal_capitolo": 5, "nome": "Linea della neve",
 		"scala": "capitolo", "livelli": 3,
-		"effetto": "Oltre la linea della neve gela il ghiaccio: il nucleo della zona fredda cresce di un quarto in più a ogni livello, con la stessa polvere. Al livello 3 quasi il doppio."},
+		"effetto": "Oltre la linea della neve gela il ghiaccio: il nucleo della zona fredda cresce {ora}, con la stessa polvere."},
 	{"id": "accrescimento_di_ciottoli", "gruppo": GRUPPO_DEL_CAPITOLO_5, "dal_capitolo": 5,
 		"nome": "Accrescimento di ciottoli", "scala": "capitolo", "livelli": 3,
-		"effetto": "I ciottoli frenati dal gas cadono sui nuclei: i nuclei delle due zone crescono di un quarto in più a ogni livello. Al livello 3 quasi il doppio."},
+		"effetto": "I ciottoli frenati dal gas cadono sui nuclei: i nuclei delle due zone crescono {ora}."},
 	{"id": "ambiente_tranquillo", "gruppo": GRUPPO_DEL_CAPITOLO_5, "dal_capitolo": 5, "nome": "Ambiente tranquillo",
 		"scala": "capitolo", "livelli": 3,
-		"effetto": "La stella è nata lontano dalle stelle massicce, che fanno evaporare i dischi: il gas del disco dura un quarto in più a ogni livello. Al livello 3 quasi il doppio."},
+		"effetto": "La stella è nata lontano dalle stelle massicce, che fanno evaporare i dischi: il gas del disco dura {ora}."},
 	{"id": "compagna_larga", "gruppo": GRUPPO_DEL_CAPITOLO_5, "dal_capitolo": 5, "nome": "Compagna larga",
 		"scala": "capitolo", "livelli": 3,
-		"effetto": "Il resto al posto compagno gira più lontano: il disco perde meno polvere, da 0,34 a 0,56, 0,78 e al livello 3 a nessuna perdita."},
+		"effetto": "Il resto al posto compagno gira più lontano: il disco tiene il {ora} della polvere."},
 	# I nodi di capitolo del capitolo 6 (R-COS-970, R-COS-982, R-COS-983), dal capitolo 6, nel loro gruppo dopo quello
 	# del capitolo 5 (R-COS-988): si comprano prima della run del Sole. Potenziano la run del Sole. I livelli e gli
 	# effetti sono quelli di R-COS-1001, i costi la scala del capitolo 6, che e quella del capitolo 5 (R-COS-1002): 26,
 	# 52 e 104. Nel prototipo dalla 2.12.0, sessione 9b-8.
 	{"id": "nebulosa_massiccia", "gruppo": GRUPPO_DEL_CAPITOLO_6, "dal_capitolo": 6, "nome": "Nebulosa massiccia",
 		"scala": "capitolo", "livelli": 3,
-		"effetto": "La nube da cui nasce il Sistema Solare era più massiccia del minimo: nella run del Sole il disco fa un quarto di polvere in più a ogni livello, e la run si accorcia. Al livello 3 quasi il doppio."},
+		"effetto": "La nube da cui nasce il Sistema Solare era più massiccia del minimo: nella run del Sole il disco fa polvere {ora}, e la run si accorcia."},
 	{"id": "giove_che_migra", "gruppo": GRUPPO_DEL_CAPITOLO_6, "dal_capitolo": 6, "nome": "Giove che migra",
 		"scala": "capitolo", "livelli": 3,
-		"effetto": "Giove scende verso la stella e poi torna indietro, e stringe la materia dei pianeti di roccia: nella run del Sole, dopo i quattro giganti, la zona calda riceve un quarto di polvere in più a ogni livello. Al livello 3 quasi il doppio."},
+		"effetto": "Giove scende verso la stella e poi torna indietro, e stringe la materia dei pianeti di roccia: nella run del Sole, dopo i quattro giganti, la zona calda riceve polvere {ora}."},
 	# I nodi di capitolo del capitolo 7 (R-COS-970, R-COS-984, R-COS-985, R-COS-986), dal capitolo 7, nel loro gruppo dopo
 	# quello del capitolo 6 (R-COS-988). Potenziano la mappa della ragnatela; i conti li fa ragnatela.gd (R-COS-1005,
 	# R-COS-1006). I livelli e gli effetti sono quelli di R-COS-1001, i costi la scala del capitolo 7 (R-COS-1002): 103,
 	# 207 e 413. Sessione 9b-13.
 	{"id": "flusso_guidato", "gruppo": GRUPPO_DEL_CAPITOLO_7, "dal_capitolo": 7, "nome": "Flusso guidato",
 		"scala": "capitolo", "livelli": 3,
-		"effetto": "Negli ammassi la materia arriva soprattutto lungo i filamenti: il filamento che tocchi porta più flusso, perché la parte degli altri quattro cala di un quinto a ogni livello. Al livello 3 il filamento toccato porta tre quarti del flusso invece della metà."},
+		"effetto": "Negli ammassi la materia arriva soprattutto lungo i filamenti: il filamento che tocchi porta il {ora} del flusso, e gli altri quattro il resto."},
 	{"id": "pozzi_di_materia_oscura", "gruppo": GRUPPO_DEL_CAPITOLO_7, "dal_capitolo": 7,
 		"nome": "Pozzi di materia oscura", "scala": "capitolo", "livelli": 3,
-		"effetto": "La massa degli ammassi è soprattutto materia oscura: le soglie che accendono un nodo della mappa e lo fanno ammasso calano di un quinto a ogni livello. Al livello 3 circa la metà."},
+		"effetto": "La massa degli ammassi è soprattutto materia oscura: le soglie che accendono un nodo della mappa e lo fanno ammasso sono {ora}."},
 	{"id": "galassie_che_cadono", "gruppo": GRUPPO_DEL_CAPITOLO_7, "dal_capitolo": 7, "nome": "Galassie che cadono",
 		"scala": "capitolo", "livelli": 3,
-		"effetto": "Gli ammassi crescono raccogliendo galassie lungo i filamenti: una copia di [voce:Galassia a disco] arriva a un nodo con un quinto di massa in meno a ogni livello. Al livello 3 basta circa la metà."},
+		"effetto": "Gli ammassi crescono raccogliendo galassie lungo i filamenti: una copia di [voce:Galassia a disco] arriva a un nodo con massa {ora}."},
 ]
 
 
@@ -435,6 +436,13 @@ const NODI_DEGLI_EVENTI := {
 ## I livelli comprati di ogni nodo, per id: i nodi di oggi e quelli dell'albero degli elementi. Un nodo aperto ha almeno
 ## un livello.
 var livelli: Dictionary = {}
+## Vero se gli elementi comprati hanno il loro effetto sulla stella dopo (R-COS-1678). Lo spengono solo le prove che
+## confrontano il gioco con un caso del simulatore giocato senza albero, dove gli effetti non ci sono, come
+## l'interruttore del simulatore. Non si salva.
+var effetti_accesi := true
+## I nodi del tronco che una supernova delle prime stelle ha reso pronti, e che il giocatore non ha ancora preso con il
+## tocco nel riepilogo del reset (R-COS-1677). Un nodo pronto non e aperto: lo apre prendi_il_tronco della partita.
+var pronti: Array = []
 
 
 func livello(id: String) -> int:
@@ -451,6 +459,8 @@ static func dati_del_nodo(id: String) -> Dictionary:
 ## I nodi dell'albero degli elementi per id, fatti la prima volta che servono: una variabile statica e una sola per
 ## tutta la classe, come una costante, ma si puo riempire.
 static var _nodi_per_id := {}
+## B di ogni capitolo, calcolata una volta (base_dei_costi).
+static var _basi_dei_costi := {}
 
 
 ## La riga di un nodo dell'albero degli elementi (NODI_DELL_ALBERO), o vuota se l'id non e un nodo dell'albero.
@@ -476,19 +486,96 @@ static func strato_di(id: String) -> String:
 	return ""
 
 
-## Il testo dell'effetto di un nodo, come lo legge il giocatore prima dei nomi a schermo (Nomi.effetto_del_nodo): i
-## numeri scritti "{nome}" vengono dalle costanti della logica che li usa (i nodi del Tocco, da tocco.gd).
+## Il testo dell'effetto di un nodo al livello dato, come lo legge il giocatore prima dei nomi a schermo
+## (Nomi.effetto_del_nodo). In un nodo con piu livelli ogni numero e scritto "{chiave}" e diventa il valore di adesso e,
+## subito dopo, il valore al livello dopo, segnato per la vista che lo scrive tra parentesi e in celeste (R-COS-1667;
+## scelta di design "Solo i numeri"): "produce ×3,38 (×5,06)". Al livello massimo resta il solo valore di adesso.
 ## String.format sostituisce ogni "{chiave}" del testo con il valore della chiave nel dizionario; i segni "{1}" dei
 ## nomi degli elementi non sono chiavi del dizionario, e restano per Nomi.
-static func effetto_del_nodo(id: String) -> String:
-	return String(dati_del_nodo(id)["effetto"]).format({
-		"secondi_di_gas": _elenco_con_o(Tocco.SECONDI_DI_GAS),
+## "base" e l'albero della partita: i numeri si calcolano con gli elementi gia comprati, che li cambiano (lo zolfo
+## l'innesco, il fluoro il gas dei tocchi, il fosforo i venti). Senza, si calcolano sul solo nodo.
+static func effetto_del_nodo(id: String, livello_: int = 0, base: Albero = null) -> String:
+	var valori := {
 		"riserva_massima": _cifra(Tocco.RISERVA_MASSIMA),
 		"ricarica_secondi": _cifra(Tocco.RICARICA_SECONDI),
-		"bonus_del_calore": _elenco_con_o(Tocco.BONUS_DEL_CALORE.map(func(b): return b * 100.0), "+", "%"),
 		"secondi_di_gonfiore": _cifra(Tocco.SECONDI_DI_GONFIORE),
-		"secondi_di_pulsazione": _elenco_con_o(Tocco.SECONDI_DI_PULSAZIONE),
-	})
+	}
+	var adesso := numeri_dell_effetto(id, livello_, base)
+	var dopo := numeri_dell_effetto(id, livello_ + 1, base) if livello_ < livello_massimo(id) else {}
+	for chiave in adesso:
+		valori[chiave] = adesso[chiave] + (" " + Nomi.livello_dopo(dopo[chiave]) if dopo.has(chiave) else "")
+	return String(dati_del_nodo(id)["effetto"]).format(valori)
+
+
+## I numeri dell'effetto di un nodo con piu livelli a un livello, per chiave, scritti come li legge il giocatore. Li
+## calcolano le stesse funzioni che usa la partita, su un albero con il solo nodo a quel livello: cosi il testo non
+## ripete i conti e non resta indietro quando cambiano. Al livello 0 il valore e quello senza il nodo (×1, 0 su dieci).
+## Un nodo a un livello solo non ha numeri: il suo testo dice che cosa apre.
+## Con "base", l'albero della partita, il conto parte da una copia di lui con il solo nodo cambiato al livello dato: cosi
+## gli elementi comprati, che cambiano questi numeri, ci sono. Senza, l'albero e vuoto.
+static func numeri_dell_effetto(id: String, l: int, base: Albero = null) -> Dictionary:
+	var a := Albero.new()
+	if base != null:
+		a = Albero.da_dizionario(base.a_dizionario())
+		a.effetti_accesi = base.effetti_accesi
+	a.livelli[id] = l
+	var n := dati_del_nodo(id)
+	if n.has("evento"):
+		match String(n["scala"]):
+			"frequenza":
+				if id == "grumo_ricompensa":
+					return {"ora": NumeroGrande.fattore(a.fattore_grumo())}
+				return {"ora": NumeroGrande.fattore(a.fattore_frequenza(String(n["evento"])))}
+			"raccolta":
+				return {"ora": str(a.livello_della_raccolta(String(n["evento"])))}
+	var disco := a.effetti_del_disco()
+	match id:
+		"cno":
+			return {"ora": NumeroGrande.fattore(a.fattore_cno())}
+		"arricchimento":
+			var somma := 0
+			for x in a.livelli_di_partenza():
+				somma += int(x)
+			return {"ora": str(somma)}
+		"innesco":
+			var per_tap := a.idrogeno_per_tap(RegoleCapitolo1.IDROGENO_PER_TAP)
+			return {"ora": NumeroGrande.fattore(per_tap / RegoleCapitolo1.IDROGENO_PER_TAP),
+				"secondi": _cifra(RegoleCapitolo1.SOGLIA_DI_INNESCO * EffettiDegliElementi.fattore_dell_innesco(a)
+					/ (RegoleCapitolo1.TAP_AL_SECONDO * per_tap))}
+		"venti":
+			# Un minuto di venti con metallicita totale 0 e senza il tetto, che qui non conta.
+			return {"ora": _cifra(a.venti(1.0, 0.0, INF))}
+		"tocco_gas":
+			return {"ora": _cifra(Tocco.SECONDI_DI_GAS[l - 1] * EffettiDegliElementi.fattore_della_riserva(a)) if l > 0 else "0"}
+		"tocco_calore":
+			return {"ora": "+%s%%" % _cifra(Tocco.BONUS_DEL_CALORE[l - 1] * 100.0) if l > 0 else "+0%"}
+		"tocco_pulsazione":
+			return {"ora": _cifra(Tocco.SECONDI_DI_PULSAZIONE[l - 1]) if l > 0 else "0"}
+		"accensione_precoce":
+			return {"ora": _cifra(a.soglia_della_nova(Compagno.IDROGENO_PER_NOVA))}
+		"trasferimento_di_massa":
+			return {"ora": NumeroGrande.fattore(a.fattore_del_trasferimento())}
+		"stelle_in_ammassi":
+			return {"ora": NumeroGrande.fattore(a.fattore_delle_stelle_in_ammassi())}
+		"crescita_per_accrescimento":
+			return {"ora": str(a.copie_del_buco_nero_centrale(Banco.COPIE_DEL_BUCO_NERO_CENTRALE))}
+		"linea_della_neve":
+			return {"ora": NumeroGrande.fattore(disco.get("fredda", 1.0))}
+		"accrescimento_di_ciottoli":
+			return {"ora": NumeroGrande.fattore(disco.get("calda", 1.0))}
+		"ambiente_tranquillo":
+			return {"ora": NumeroGrande.fattore(disco.get("gas", 1.0))}
+		"compagna_larga":
+			return {"ora": _cifra(disco.get("compagno", Disco.POLVERE_CON_COMPAGNO) * 100.0) + "%"}
+		"nebulosa_massiccia":
+			return {"ora": NumeroGrande.fattore(disco.get("sole", 1.0))}
+		"giove_che_migra":
+			return {"ora": NumeroGrande.fattore(disco.get("giove", 1.0))}
+		"flusso_guidato":
+			return {"ora": _cifra(Ragnatela.quota_del_filamento(a.livelli) * 100.0) + "%"}
+		"pozzi_di_materia_oscura", "galassie_che_cadono":
+			return {"ora": NumeroGrande.fattore(Ragnatela.cala(l))}
+	return {}
 
 
 ## Un numero come lo scrive un testo: senza decimali se e intero, con la virgola se no (1,5). snappedf arrotonda al
@@ -498,14 +585,6 @@ static func _cifra(x: float) -> String:
 	if arrotondato == floorf(arrotondato):
 		return str(int(arrotondato))
 	return String.num(arrotondato).replace(".", ",")
-
-
-## I numeri dei livelli di un nodo in un elenco: "3, 6 o 9"; "+10%, +20% o +30%" con il prima e il dopo.
-static func _elenco_con_o(valori: Array, prima: String = "", dopo: String = "") -> String:
-	var parti: Array = valori.map(func(x): return prima + _cifra(x) + dopo)
-	if parti.size() < 2:
-		return ", ".join(parti)
-	return ", ".join(parti.slice(0, parti.size() - 1)) + " o " + parti[-1]
 
 
 static func livello_massimo(id: String) -> int:
@@ -521,11 +600,16 @@ static func base_dei_costi(capitolo: int) -> float:
 	# Il capitolo 6 ha la scala del capitolo 5 (R-COS-1002, 03-bilanciamento-albero.md): i suoi nodi costano come quelli.
 	if capitolo == 6:
 		return base_dei_costi(5)
+	# B dipende solo da costanti, ma il conto passa tutti i nodi dell'albero: si fa una volta per capitolo e si tiene. Senza,
+	# chi chiede i costi di tutti i nodi (la mappa dell'albero, a ogni fotogramma) rifaceva il giro per ogni nodo.
+	if _basi_dei_costi.has(capitolo):
+		return _basi_dei_costi[capitolo]
 	var parti := _parti_dei_nodi_di_oggi(capitolo)
 	for n in NODI_DELL_ALBERO:
 		if not di_oggi(n["id"]) and int(n.get("capitolo_dei_costi", 0)) == capitolo:
 			parti += _parti_del_nodo_nuovo(n)
-	return QUOTA_DEI_COSTI * METALLICITA_DEI_CAPITOLI[capitolo] / parti
+	_basi_dei_costi[capitolo] = QUOTA_DEI_COSTI * METALLICITA_DEI_CAPITOLI[capitolo] / parti
+	return _basi_dei_costi[capitolo]
 
 
 ## B di prima dell'albero degli elementi, con le sole parti dei nodi di capitolo di oggi (R-COS-1002): la tengono i nodi
@@ -653,6 +737,8 @@ func venti(minuti_da_accensione: float, totale: float, formula: float) -> float:
 	if l == 0:
 		return 0.0
 	var al_minuto := VENTI_AL_MINUTO * l * pow(1.0 + totale / VENTI_DIVISORE, VENTI_ESPONENTE)
+	# Il fosforo della stella dopo (R-COS-1715): i venti danno di piu.
+	al_minuto *= EffettiDegliElementi.fattore_dei_venti(self)
 	return minf(al_minuto * minuti_da_accensione, VENTI_TETTO * formula)
 
 
@@ -780,7 +866,7 @@ func effetti_del_disco() -> Dictionary:
 
 
 func a_dizionario() -> Dictionary:
-	return {"livelli": livelli.duplicate()}
+	return {"livelli": livelli.duplicate(), "pronti": pronti.duplicate()}
 
 
 ## Rilegge l'albero. Dal salvataggio di versione 2 (R-COS-1454) i livelli sono quelli dell'albero degli elementi: un
@@ -790,4 +876,8 @@ static func da_dizionario(d: Dictionary) -> Albero:
 	var a := Albero.new()
 	for id in d.get("livelli", {}):
 		a.livelli[id] = int(d["livelli"][id])
+	# I nodi del tronco pronti da prendere (R-COS-1677). Un salvataggio di prima del prompt 109 non li ha: i suoi nodi
+	# del tronco si erano aperti da soli.
+	for id in d.get("pronti", []):
+		a.pronti.append(String(id))
 	return a

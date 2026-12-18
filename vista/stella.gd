@@ -14,14 +14,22 @@ extends Node3D
 ## si ridisegna.
 var animata := true
 
-const FONDO := Color("#121a2e")
+## Il carattere Morbido (R-COS-1675, prompt 104): la superficie della stella e la nube lisce, con i vertici tutti alla
+## stessa distanza dal centro, invece che scabre. La nube vale anche per il suo bagliore e per il Sole della run del
+## Sole, fatti con lo stesso poliedro. Tutte e due Morbido, scelta di design sul foglio di prova del prompt 104. Si
+## leggono quando la stella si costruisce; l'opzione di prova --stella-morbida= le cambia (opzioni_di_prova.gd).
+static var superficie_morbida := true
+static var nube_morbida := true
+
+const FONDO := Color("#05070d")
 const COLORI_DELLA_STELLA := [Color("#a83a22"), Color("#e0562b"), Color("#ff8a3d"),
 	Color("#ffb04f"), Color("#ffd27a"), Color("#fff1b8")]
-## La superficie della stella molto massiccia, una supergigante blu (R-COS-890, Proposta): #6585FF, il
-## colore di una stella di 19.000 K nella tabella 5 di Harre e Heller 2021 (F-COS-1042), sulle facce in piena
-## luce; le facce in ombra piu scure, quelle che guardano la luce piu chiare, come nella tavolozza arancione.
-const COLORI_DELLA_STELLA_AZZURRA := [Color("#26336e"), Color("#33469a"), Color("#4660c8"),
-	Color("#5878ec"), Color("#6585ff"), Color("#b4c4ff")]
+## La superficie della stella molto massiccia, una supergigante blu (R-COS-890): #9CBDFF, il colore di una
+## stella di 19.000-21.000 K della tabella 5 di Harre e Heller 2021 portato in sRGB (F-COS-1042, F-COS-1830),
+## sulle facce in piena luce. Le facce in ombra sono la stessa luce piu debole (in luce lineare), quella che
+## guarda la luce e piu vicina al bianco; i passi sono quelli della tavolozza di prima.
+const COLORI_DELLA_STELLA_AZZURRA := [Color("#3e4d6b"), Color("#566990"), Color("#738cbe"),
+	Color("#8dace8"), Color("#9cbdff"), Color("#cbdaff")]
 const COLORI_DELLA_NUBE :=[Color("#2b3550"), Color("#36456a"), Color("#4a5d88"),
 	Color("#6a7fae"), Color("#8d9bbd"), Color("#b9c4dd")]
 ## Il colore di ogni elemento nella sezione: gli strati (R-COS-777) e i granelli (R-COS-779).
@@ -35,10 +43,10 @@ const COLORI_DEGLI_ELEMENTI := {
 	# grigio piombo, piu scuro e piu blu del ferro (prompt 75, Proposta).
 	"piombo": Color("#7a8094")}
 ## Il bagliore del deuterio della nube troppo piccola (R-COS-224): arancione, come una nana bruna giovane che
-## brucia il deuterio, a 2000-3000 K (Harre e Heller 2021: #FF913F a 2300-2400 K; i fatti sono in
-## docs/cosmo/02-fatti-capitolo-2.md). Le facce piu scure sono la stessa luce in ombra.
-const COLORI_DEL_BAGLIORE := [Color("#5a2a10"), Color("#86401a"), Color("#b85a26"),
-	Color("#e07432"), Color("#ff913f"), Color("#ffb877")]
+## brucia il deuterio, a 2000-3000 K (Harre e Heller 2021: #FF913F a 2300-2400 K, in RGB lineare, che in sRGB
+## e #FFB777; F-COS-905, F-COS-1830). Le facce piu scure sono la stessa luce in ombra (in luce lineare).
+const COLORI_DEL_BAGLIORE := [Color("#563b23"), Color("#7e5937"), Color("#ae7b4f"),
+	Color("#d79a63"), Color("#ffb777"), Color("#ffc9a0")]
 ## Da dove arriva la luce finta: dall'alto, da sinistra e un po' da davanti.
 const LUCE := Vector3(-0.5, 0.8, 0.45)
 const VELOCITA := 0.35   # radianti al secondo, la nube che gira
@@ -167,11 +175,13 @@ func _process(delta: float) -> void:
 	if _accesa and _e_il_sole:
 		_sole.rotate_y(GIRO_DEL_SOLE * delta)
 		return
-	# La nube e la sezione avanzano a passi, PASSI_AL_SECONDO volte al secondo: ogni passo fa ridisegnare la
-	# scena, e tra un passo e l'altro lo schermo resta fermo (R-GEN-320, R-COS-1296).
+	# La sezione avanza a passi, PASSI_AL_SECONDO volte al secondo: ogni passo fa ridisegnare la scena, e tra un
+	# passo e l'altro lo schermo resta fermo (R-GEN-320, R-COS-784). La nube dell'innesco gira fluida, a ogni
+	# fotogramma; a passi anche lei con l'opzione delle animazioni ridotte (R-GEN-458).
 	_dall_ultimo_passo += delta
 	if not _accesa:
-		if _dall_ultimo_passo >= 1.0 / PASSI_AL_SECONDO:
+		if (not RisparmioEnergetico.accesa(RisparmioEnergetico.ANIMAZIONI_RIDOTTE)
+				or _dall_ultimo_passo >= 1.0 / PASSI_AL_SECONDO):
 			_perno.rotate_y(VELOCITA * _dall_ultimo_passo)
 			_dall_ultimo_passo = 0.0
 		return
@@ -325,6 +335,8 @@ static func _stella_con_lo_spicchio(raggio: float, seme: int, colori: Array) -> 
 		for s in SPICCHI + 1:
 			var phi := TAU * s / SPICCHI
 			var r := r_del_polo if f == 0 or f == FASCE else raggio * caso.randf_range(0.93, 1.06)
+			if superficie_morbida:
+				r = raggio
 			riga.append(Vector3(sin(theta) * cos(phi) * r, cos(theta) * r, sin(theta) * sin(phi) * r))
 		# L'ultimo spicchio torna al primo: stesso punto, cosi la sfera si chiude senza fessure.
 		riga[SPICCHI] = riga[0]
@@ -368,7 +380,7 @@ static func _stella_con_lo_spicchio(raggio: float, seme: int, colori: Array) -> 
 ## Il disco dell'Accrescimento: un anello piatto nel piano dell'equatore (y = 0), tra "dentro" e "fuori", a
 ## poligoni come la stella (uno spicchio ogni 22,5 gradi). Manca lo spicchio tolto della stella, tra l'angolo 0
 ## (asse x) e 90 gradi (asse z), cosi il taglio si vede intero e il disco sembra tagliato con la stella.
-## Il bordo dentro sta un po' sotto la superficie, che ha i vertici spostati a caso: cosi il disco la tocca
+## Il bordo dentro sta un po' sotto la superficie, che e a facce (e fuori dal Morbido ha i vertici spostati a caso): cosi il disco la tocca
 ## sempre, e lo shader accende l'anello caldo dove il disco esce dalla stella.
 static func _disco_con_lo_spicchio(dentro: float, fuori: float) -> ArrayMesh:
 	var st := SurfaceTool.new()
@@ -407,7 +419,8 @@ static func _poliedro(raggio: float, colori: Array, seme: int) -> ArrayMesh:
 	var caso := RandomNumberGenerator.new()
 	caso.seed = seme
 	for i in punti.size():
-		punti[i] = punti[i].normalized() * raggio * caso.randf_range(0.9, 1.08)
+		var scarto := caso.randf_range(0.9, 1.08)
+		punti[i] = punti[i].normalized() * raggio * (1.0 if nube_morbida else scarto)
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for f in piu_facce:

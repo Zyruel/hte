@@ -180,7 +180,7 @@ func prove_degli_eventi() -> void:
 ## dell'idrogeno: abbastanza per avere idrogeno ed elio al secondo.
 func _stella_accesa_con(nodi: Dictionary) -> Partita:
 	var p := _partita_con(nodi)
-	p.tieni_premuto(R.SOGLIA_DI_INNESCO / R.TAP_AL_SECONDO)
+	p.tieni_premuto(p.soglia_di_innesco() / R.TAP_AL_SECONDO)
 	p.compra(0, 3)
 	p.compra(1, 2)
 	return p
@@ -316,6 +316,8 @@ func prove_del_tocco() -> void:
 	controlla(not p.puo_comprare_nodo("tocco_pulsazione") and p.puo_comprare_nodo("tocco_calore"),
 		"con 93 di metallicita totale la Pulsazione non si compra, la Compressione si")
 	p.metallicita_totale = NumeroGrande.da(94)
+	# Un figlio alla volta (R-COS-1676): prima della Pulsazione i Venti stellari.
+	_apri_i_fratelli_prima(p, "tocco_pulsazione")
 	controlla(p.compra_nodo("tocco_pulsazione"), "da 94 di metallicita totale la Pulsazione si compra")
 
 	# La scheda del litio conta le copie: con 4 copie e livello 1, con lo strato 2 aperto (R-COS-795).
@@ -341,6 +343,7 @@ func prove_del_tocco() -> void:
 	p.albero.livelli["cno"] = 1
 	p.compra_nodo("rotazione")
 	p.albero.livelli["tocco_gas"] = 1
+	_apri_i_fratelli_prima(p, "tocco_gas")
 	controlla(p.puo_comprare_nodo("tocco_gas"), "con 4 di metallicita il secondo livello della Riserva di gas, che costa 4, si compra")
 	var vecchia := NumeroGrande.da(14).meno(10)
 	var dal_salvataggio := Partita.da_dizionario({"metallicita_spendibile": vecchia.a_dizionario()})

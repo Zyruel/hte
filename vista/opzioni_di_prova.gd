@@ -15,6 +15,8 @@ extends RefCounted
 ## --misura (il contatore del costo della scena acceso, con le misure anche nel terminale),
 ## --margine-alto=PX (la fascia in alto alta PX, come sotto la fotocamera di un telefono),
 ## --scala=PER_CENTO (il gioco a quel gradino della scala, 80, 100, 115 o 130, senza salvarlo: R-GEN-348),
+## --risparmio=OPZIONE,OPZIONE (quelle opzioni di risparmio energetico accese, senza salvarle: R-GEN-458; i nomi
+## sono quelli di logica/risparmio_energetico.gd, per esempio tetto_a_30,sfondi_semplici),
 ## --impostazioni e --tutte-le-novita (le finestre dell'ingranaggio), --codice, --importa e --conferma-codice (le
 ## finestre del codice della partita, A-GEN-095),
 ## --esci-dopo=SECONDI (il gioco si chiude da solo dopo quei secondi, per le misure),
@@ -67,6 +69,13 @@ extends RefCounted
 ## vanno nell'album), --nodo-ragnatela=NODO (la scheda di quel nodo aperta, "casa", "vicino", "lontano", "convergenza").
 ## L'albero degli elementi (prompt 92): --al-reset (la partita come dal riepilogo del reset, dove i nodi si comprano),
 ## --nodo-albero=ID (la scheda di quel nodo dell'albero aperta, con --schermata=Albero).
+## --zoom-albero=Z (la mappa dell'albero a quello zoom, attorno al suo centro). --albero-3d=GRADI (la galassia
+## guardata da GRADI sul suo piano, al posto dei 45 di serie; 0 la mappa piatta, con i nodi in 2D), --tutto-l-albero (tutti i nodi
+## dell'albero al livello 1, per misurare la mappa piena). Il prompt 103: --moto=MODO (ondeggia, gira o galleggia, i modi
+## del moto dei solidi), --punto=FORMA (velato, filo o punto, la forma del nodo da scoprire), --anima-albero=SECONDI
+## (dopo quei secondi la mappa rifa l'animazione dell'apertura di un nodo, come il bottone Anima). --stella-morbida=si|no|superficie|nube (la stella in
+## sezione e la nube nel carattere Morbido, come di serie, o scabre con "no", o Morbido solo una delle due: per
+## confrontare con le forme di prima del prompt 104).
 ## Il finale: --finale=DECADE (i capitoli 3-7 aperti, Laniakea, e l'orologio delle decadi portato a quella decade con i
 ## conti della logica, con totali regalati agli elementi degli orologi: per Futuro; sessione 9b-15), --pagina=NOME (la
 ## pagina dell'orologio con quel nome, a tutto schermo, per esempio "L'era degenere", o "Il Grande Freddo" per la pagina
@@ -93,7 +102,25 @@ static func scala_del_gioco(salvata: int) -> int:
 			Stile.margine_forzato = float(argomento.get_slice("=", 1))
 		if argomento.begins_with("--scala="):
 			scala = int(argomento.get_slice("=", 1))
+		if argomento.begins_with("--albero-3d="):
+			AlberoDisegnato.alto_in_3d = float(argomento.get_slice("=", 1))
+		if argomento.begins_with("--moto="):
+			SolidiDellAlbero.modo_del_moto = argomento.get_slice("=", 1)
+		if argomento.begins_with("--punto="):
+			SolidiDellAlbero.forma_del_punto = argomento.get_slice("=", 1)
+		if argomento.begins_with("--stella-morbida="):
+			var quali := argomento.get_slice("=", 1)
+			Stella.superficie_morbida = quali in ["si", "superficie"]
+			Stella.nube_morbida = quali in ["si", "nube"]
 	return scala
+
+
+## --risparmio accende le opzioni di risparmio energetico dette (R-GEN-458) senza toccare il file dove sono salvate.
+## principale.gd la chiama dopo RisparmioEnergetico.carica() e prima di metterle in pratica.
+static func del_risparmio() -> void:
+	for argomento in OS.get_cmdline_user_args():
+		if argomento.begins_with("--risparmio="):
+			RisparmioEnergetico.accese = RisparmioEnergetico.leggi(argomento.get_slice("=", 1).replace(",", "\n"))
 
 
 ## Le opzioni del prologo, subito dopo aver caricato la partita: decidono da dove parte il gioco.
@@ -132,6 +159,11 @@ static func dopo_l_avvio(p) -> void:
 		if argomento.begins_with("--nodi="):
 			for id in argomento.get_slice("=", 1).split(","):
 				p.partita.albero.livelli[id.get_slice(":", 0)] = int(id.get_slice(":", 1)) if ":" in id else 1
+			p.partita._nuova_run()
+		if argomento == "--tutto-l-albero":
+			# Tutti i nodi dell'albero al livello 1: l'albero pieno, per misurare la mappa con tutti i nodi (prompt 102).
+			for n in Albero.NODI_DELL_ALBERO:
+				p.partita.albero.livelli[n["id"]] = 1
 			p.partita._nuova_run()
 		if argomento.begins_with("--a-vuoto="):
 			var coppia := argomento.get_slice("=", 1)
@@ -402,6 +434,12 @@ static func dopo_l_avvio(p) -> void:
 			p.schermate["Albero"].aggiorna()
 		if argomento.begins_with("--nodo-albero="):
 			p.schermate["Albero"].apri_la_scheda(argomento.get_slice("=", 1))
+		if argomento.begins_with("--anima-albero="):
+			var albero: AlberoDisegnato = p.schermate["Albero"].albero
+			p.get_tree().create_timer(float(argomento.get_slice("=", 1))).timeout.connect(albero.prova_l_animazione)
+		if argomento.begins_with("--zoom-albero="):
+			var a: AlberoDisegnato = p.schermate["Albero"].albero
+			a.ingrandisci(float(argomento.get_slice("=", 1)) / a.zoom, a.size / 2.0)
 		if argomento.begins_with("--tocca="):
 			p._tocca_da_solo = argomento.get_slice("=", 1)
 		if argomento.begins_with("--copie="):
@@ -430,5 +468,5 @@ static func dopo_l_avvio(p) -> void:
 		if argomento.begins_with("--accendi-dopo="):
 			# L'innesco si chiude da solo dopo quei secondi, come tenendo premuta la nube.
 			p.get_tree().create_timer(float(argomento.get_slice("=", 1))).timeout.connect(func():
-				p.partita.tieni_premuto(RegoleCapitolo1.SOGLIA_DI_INNESCO / RegoleCapitolo1.TAP_AL_SECONDO)
+				p.partita.tieni_premuto(p.partita.soglia_di_innesco() / RegoleCapitolo1.TAP_AL_SECONDO)
 				p.interfaccia.aggiorna())

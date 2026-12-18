@@ -182,7 +182,7 @@ func _pronta_per_il_capitolo_6(totale: float = 6000.0) -> Partita:
 
 
 func _accendi(p: Partita) -> void:
-	var t0 := R.SOGLIA_DI_INNESCO / (R.TAP_AL_SECONDO * p.albero.idrogeno_per_tap(R.IDROGENO_PER_TAP))
+	var t0 := p.soglia_di_innesco() / (R.TAP_AL_SECONDO * p.albero.idrogeno_per_tap(R.IDROGENO_PER_TAP))
 	p.avanza(t0)
 	p.tieni_premuto(t0)
 
@@ -642,6 +642,6 @@ func prova_dei_nomi_negli_effetti_dei_nodi() -> void:
 		and not "[" in a_schermo, "a schermo l'effetto dice Stelle cadenti e Ghiacci con la coda")
 	controlla(Nomi.effetto_del_nodo(Albero.dati_del_nodo("collisione_frequenza")["effetto"]).begins_with("L'evento Collisione nel disco compare"),
 		"la Collisione si chiama Collisione nel disco anche nell'albero")
-	controlla(Nomi.effetto_del_nodo(Albero.dati_del_nodo("berillio_frequenza")["effetto"]) == Nomi.nel_testo(
-		"L'evento Berillio-8 compare più spesso: l'attesa scende di circa un quindicesimo a ogni livello, e al livello 10 è la metà."),
+	controlla(Nomi.effetto_del_nodo(Albero.effetto_del_nodo("berillio_frequenza", 10)) == Nomi.nel_testo(
+		"L'evento Berillio-8 compare più spesso: l'attesa è ×0,512."),
 		"Berillio-8 resta il suo tassello")

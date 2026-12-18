@@ -31,12 +31,13 @@ const C_GAS := [Color("#4a5d88"), Color("#6a7fae"), Color("#8d9bbd"), Color("#b9
 const C_NUCLEO := Color("#ffd27a")
 const C_LAMPO := Color("#fff1b8")
 const C_RAGGIO := Color("#5fd0c4")
-## Il Brillamento di nana rossa: la piccola stella, che all'occhio e arancione (circa 3000 K), e il lampo
-## bianco azzurro del brillamento, a 9000-14.000 K, del colore di una stella di quella temperatura (Harre e
-## Heller 2021, tabella 5; i fatti sono in docs/cosmo/02-fatti-capitolo-2.md). Il lampo sale in fretta e scende
+## Il Brillamento di nana rossa: la piccola stella, che all'occhio e arancione (circa 3000 K, come Proxima: il
+## colore della sua immagine nell'album), e il lampo bianco azzurro del brillamento, a 9000-14.000 K, del colore di
+## una stella di quella temperatura (Harre e Heller 2021, tabella 5, portati in sRGB; i fatti sono in
+## docs/cosmo/02-fatti-capitolo-2.md, F-COS-1831, F-COS-908, F-COS-1830). Il lampo sale in fretta e scende
 ## piano, come la sua curva di luce.
-const C_NANA_ROSSA := Color("#ff913f")
-const C_BRILLAMENTO := Color("#849fff")
+const C_NANA_ROSSA := Color("#ffc482")
+const C_BRILLAMENTO := Color("#b5cdff")
 ## Il Lampo gamma e onda gravitazionale (R-COS-340), dal capitolo 3. Dalle fonti (docs/cosmo/02-fatti-capitolo-3.md,
 ## verifica del 2026-11-25, sessione C): prima arriva l'onda gravitazionale, il "chirp", che sale in frequenza e in
 ## ampiezza mentre le due stelle di neutroni si stringono, e allunga lo spazio in una direzione mentre lo comprime in

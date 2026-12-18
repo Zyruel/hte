@@ -12,7 +12,8 @@ extends Control
 ## Il prologo e finito: l'ultimo tocco dopo il passo 5.
 signal finito
 
-## La scena si ridisegna a scatti, come la nube dell'innesco (R-COS-1296).
+## La scena va fluida, a ogni fotogramma (R-GEN-460); con le animazioni ridotte (R-GEN-458) a scatti, 15 passi al secondo,
+## come la nube dell'innesco.
 const PASSI_AL_SECONDO := 15.0
 ## Le frasi sotto la barra (R-GEN-424).
 const AIUTO_DURANTE := "Tocca o tieni premuto per andare avanti"
@@ -109,12 +110,13 @@ func _process(delta: float) -> void:
 		_mostra(prologo.tieni_premuto(delta))
 		_barra.queue_redraw()
 	_avanzamento += (prologo.quota() - _avanzamento) * minf(1.0, delta * 4.0)
-	# La scena cambia solo a scatti di 1/15 di secondo: tra uno e l'altro lo schermo non si ridisegna.
+	# La scena cambia a ogni fotogramma; con le animazioni ridotte solo a scatti di 1/15 di secondo, e tra uno e
+	# l'altro lo schermo non si ridisegna.
 	_dall_ultimo_passo_della_scena += delta
-	if _dall_ultimo_passo_della_scena >= 1.0 / PASSI_AL_SECONDO:
-		_dall_ultimo_passo_della_scena = 0.0
+	if not RisparmioEnergetico.accesa(RisparmioEnergetico.ANIMAZIONI_RIDOTTE) or _dall_ultimo_passo_della_scena >= 1.0 / PASSI_AL_SECONDO:
 		_scena.avanzamento = _avanzamento
-		_scena.tempo += 1.0 / PASSI_AL_SECONDO
+		_scena.tempo += _dall_ultimo_passo_della_scena
+		_dall_ultimo_passo_della_scena = 0.0
 
 
 ## Quanto si e raccolta la nube del passo 5, da 0 a 1: come la nebbia della scena (scena_del_prologo.gd).

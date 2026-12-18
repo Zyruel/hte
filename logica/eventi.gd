@@ -91,7 +91,9 @@ func nuova_run(albero: Albero) -> void:
 ## L'attesa fino alla prossima comparsa: a caso nell'intervallo, accorciata dal nodo della frequenza.
 func _attesa(nome: String, albero: Albero) -> float:
 	var intervallo: Array = DATI[nome]["intervallo"]
-	return caso.randf_range(intervallo[0], intervallo[1]) * albero.fattore_frequenza(nome)
+	# Il sodio, il berillio e l'argon della stella dopo (R-COS-1787, R-COS-1759, R-COS-1762) accorciano l'attesa.
+	return (caso.randf_range(intervallo[0], intervallo[1]) * albero.fattore_frequenza(nome)
+		* EffettiDegliElementi.fattore_dell_attesa(albero, nome))
 
 
 ## Quanti secondi resta a schermo l'evento alla prossima comparsa. Per Berillio-8 si allunga a ogni

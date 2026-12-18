@@ -233,6 +233,9 @@ func _avanza_la_nube_piccola(secondi: float) -> void:
 	if nube_piccola.avanza(secondi):
 		nube_piccola = null
 		album.innesco_mancato()
+		# Il potassio della stella dopo (R-COS-1788): una copia in piu di Nana bruna.
+		for i in EffettiDegliElementi.copie_di_nana_bruna_in_piu(albero):
+			album.innesco_mancato()
 		nube_spenta.emit()
 
 
@@ -594,6 +597,10 @@ func tocca(quanti_tap: float = 1.0) -> void:
 	if fase != Fase.INNESCO:
 		tocca_stella_accesa(Tocco.STELLA)
 		return
+	# Se il giocatore e arrivato al primo tocco senza prendere il tronco pronto (la finestra del riepilogo chiusa in un
+	# altro modo), lo prende adesso: la run non resta ferma (Proposta di Claude, prompt 109).
+	if not run_partita() and not tronco_da_prendere().is_empty():
+		prendi_il_tronco()
 	al_reset = false
 	chiusura_del_sole = false
 	# Il primo tocco fa partire la run: prende la spinta della Fusione, se ce n'e una che aspetta (banco.gd). La run del
@@ -614,18 +621,23 @@ const TEMPERATURA_DELL_ACCENSIONE := 12.0
 func temperatura_del_nucleo() -> float:
 	if fase != Fase.INNESCO:
 		return TEMPERATURA_DELL_ACCENSIONE
-	return TEMPERATURA_DELL_ACCENSIONE * clampf(idrogeno_dei_tap / R.SOGLIA_DI_INNESCO, 0.0, 1.0)
+	return TEMPERATURA_DELL_ACCENSIONE * clampf(idrogeno_dei_tap / soglia_di_innesco(), 0.0, 1.0)
+
+
+## L'idrogeno che serve all'innesco: con lo zolfo della stella dopo la nube collassa prima (R-COS-1717).
+func soglia_di_innesco() -> float:
+	return R.SOGLIA_DI_INNESCO * EffettiDegliElementi.fattore_dell_innesco(albero)
 
 
 ## L'idrogeno che entra nella nube durante l'innesco: dai tocchi o da un Grumo di gas in caduta.
 ## Alla soglia la stella si accende.
 func _comprimi(idrogeno: float) -> void:
 	idrogeno_dei_tap += idrogeno
-	if idrogeno_dei_tap >= R.SOGLIA_DI_INNESCO:
+	if idrogeno_dei_tap >= soglia_di_innesco():
 		# Come nel simulatore, la run parte con l'idrogeno della soglia.
 		fase = Fase.ACCESA
 		secondi_all_accensione = secondi_di_run
-		prodotto["idrogeno"] = NumeroGrande.da(R.SOGLIA_DI_INNESCO)
+		prodotto["idrogeno"] = NumeroGrande.da(soglia_di_innesco())
 		_aggiorna_il_compagno()
 		# Il disco del capitolo 5 nasce quando la stella si accende (R-COS-280, R-COS-593).
 		Capitolo5.accendi_il_disco(self)
@@ -1192,6 +1204,21 @@ func nodo_noto(id: String) -> bool:
 ## I requisiti del nodo, ognuno con la sua spunta (R-COS-1443): [[testo, vero se c'e]].
 func requisiti_del_nodo(id: String) -> Array:
 	return AlberoDegliElementi.requisiti(self, id)
+
+
+## I nodi del tronco pronti, che aspettano il tocco del giocatore nel riepilogo del reset (R-COS-1677). Finche ci sono,
+## Nuova stella e spenta (scelta di design del prompt 109, "Nuova stella spenta", con il motivo "Il tocco non si salta").
+func tronco_da_prendere() -> Array:
+	return albero.pronti.duplicate()
+
+
+## Il tocco nel riepilogo (R-COS-1677): i nodi del tronco pronti si aprono, gratis. La run nuova non e ancora partita: si
+## prepara di nuovo, con lo strato aperto (i generatori che accende, la classe). Restituisce gli id presi.
+func prendi_il_tronco() -> Array:
+	var presi := AlberoDegliElementi.prendi_i_pronti(albero)
+	if not presi.is_empty() and not run_partita():
+		_nuova_run()
+	return presi
 
 
 ## Compra un livello di un nodo. La run nuova non e ancora partita: si prepara di nuovo, cosi parte

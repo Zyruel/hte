@@ -906,7 +906,8 @@ func mostra_novita(versioni: Array) -> void:
 	finestre.apri(righe, true)
 
 
-## La finestra dell'ingranaggio (R-GEN-335): il bottone Novita e la scala del gioco (R-GEN-348).
+## La finestra dell'ingranaggio (R-GEN-335): il bottone Novita, la scala del gioco (R-GEN-348), le opzioni di
+## risparmio energetico (R-GEN-458) e il codice della partita.
 func _apri_impostazioni() -> void:
 	var novita := Stile.bottone("Novità")
 	novita.pressed.connect(func():
@@ -924,6 +925,7 @@ func _apri_impostazioni() -> void:
 	# Si chiude con la X in alto, senza un bottone in fondo (R-GEN-339).
 	finestre.apri([Stile.testo("Impostazioni", "Titolo"), novita,
 		Stile.sezione("Grandezza del gioco"), _gradini_della_scala(),
+		Stile.sezione("Risparmio energetico")] + _opzioni_di_risparmio() + [
 		Stile.sezione("Salvataggio"), copia, importa], true)
 
 
@@ -1036,6 +1038,23 @@ func _gradini_della_scala() -> HBoxContainer:
 			_apri_impostazioni.call_deferred())
 		riga.add_child(b)
 	return riga
+
+
+## Le opzioni di risparmio energetico (R-GEN-458), una per riga, con i nomi di R-GEN-459: ognuna si accende e si
+## spegne da sola, come i gradini della scala si accende il bottone. Un tocco salva la scelta e la mette in pratica
+## subito; la finestra resta aperta.
+func _opzioni_di_risparmio() -> Array:
+	var bottoni := []
+	for opzione in RisparmioEnergetico.OPZIONI:
+		var b := Stile.bottone(RisparmioEnergetico.NOMI[opzione])
+		b.theme_type_variation = "BottoneScelta"
+		b.toggle_mode = true
+		b.button_pressed = RisparmioEnergetico.accesa(opzione)
+		b.toggled.connect(func(acceso: bool):
+			RisparmioEnergetico.cambia(opzione, acceso)
+			RisparmioASchermo.applica())
+		bottoni.append(b)
+	return bottoni
 
 
 ## Novita dall'ingranaggio: la versione di adesso, poi le novita di tutte le versioni (R-GEN-335).

@@ -156,7 +156,26 @@ const SPESSORE_DELLE_LINEE_DELL_ALBERO := 3.0
 const TRATTO_DELLE_LINEE_TRATTEGGIATE := 8.0
 ## Il colore delle linee dell'albero, e del nodo noto che la metallicita non paga: piu chiaro del bordo, perche si veda
 ## sul fondo.
-const C_LINEA_DELL_ALBERO := Color("#5b6c96")
+const C_LINEA_DELL_ALBERO := Color("#7f6fb4")
+## I colori dei nodi dell'albero che non sono quelli del resto del gioco (prompt 111): l'aperto, che di serie e il
+## secondo colore del gioco, e il da scoprire. Cosi la mappa si ricolora senza cambiare le altre schermate.
+const C_NODO_APERTO_DELL_ALBERO := Color("#6fe39a")
+const C_NODO_DA_SCOPRIRE_DELL_ALBERO := Color("#9a8fbf")
+## Lo sfondo della galassia dell'albero (R-COS-1668, R-COS-1669; sfondo_dell_albero.gd), nel modo "Nebulose" scelto sul
+## foglio di prova del prompt 101 (scelta di design, con il motivo "Piu galassia"): i colori del nucleo caldo sulla barra,
+## dei bracci, del loro alone, della polvere scura e delle nebulose; e quanto si vede dove e spenta, da 0 a 1 (scelta di
+## design: il 10%, quasi nero, perche la galassia si scopra accendendola).
+## Il fondo della mappa e quasi nero, piu scuro del fondo delle schermate: la galassia ci si stacca meglio (scelta di
+## design, 2026-12-03: "Lo sfondo può essere anche più buio"). I colori sono quelli della variante "Viola e oro" scelta
+## sul foglio di prova del prompt 111 (scelta di design, con il motivo "Non piu azzurro"): bracci lilla e alone viola
+## al posto dell'azzurro di prima, il nucleo oro piu caldo.
+const C_FONDO_DELLA_GALASSIA := Color("#04050a")
+const C_NUCLEO_DELLA_GALASSIA := Color("#ffb85c")
+const C_BRACCIO_DELLA_GALASSIA := Color("#d2b2ff")
+const C_ALONE_DELLA_GALASSIA := Color("#52337f")
+const C_POLVERE_DELLA_GALASSIA := Color("#07050d")
+const C_NEBULOSA_DELLA_GALASSIA := Color("#ff6fa3")
+const BUIO_DELLA_GALASSIA := 0.1
 ## La lastra della temperatura dell'innesco (R-COS-1298): staccata dai lati della scena quanto i bottoni negli
 ## angoli in alto, con la barra alta come un pallino della riserva di gas.
 const MARGINE_DELLA_SCENA := 16.0
@@ -804,13 +823,10 @@ static func decimale(x: float) -> String:
 	return ("%.1f" % x).replace(".", ",")
 
 
-## Un fattore di un potenziamento, nella scheda del generatore (R-COS-1378): "×1,5", "×3,38", "×0,19". Tre cifre
-## significative come gli altri numeri (R-GEN-329), senza gli zeri in fondo, che in un fattore non dicono niente.
+## Un fattore di un potenziamento, nella scheda del generatore (R-COS-1378): "×1,5", "×3,38". Lo scrive la logica
+## (NumeroGrande.fattore), che lo usa anche negli effetti dei nodi.
 static func fattore(x: float) -> String:
-	var s := NumeroGrande.da(x).testo()
-	if "," in s and not "e" in s:
-		s = s.rstrip("0").trim_suffix(",")
-	return "×" + s
+	return NumeroGrande.fattore(x)
 
 
 ## Toglie tutti i figli di un nodo: serve a ricostruire una lista quando cambia.

@@ -34,14 +34,14 @@ const TAVOLOZZE := {
 	"carbonio_e_ossigeno_freddo": [Color("#331f08"), Color("#472b0c"), Color("#5a3a13"), Color("#6b4c20"),
 		Color("#6b5432"), Color("#6b5d46")],
 	# Le nane dei capitoli 1-3 (sessione voci-destini-1-3). La nana rossa: una stella di circa 3000 K come Proxima
-	# Centauri, #FFA349 nella tabella 5 di Harre e Heller 2021, arancione chiaro (fatti delle immagini dei capitoli 1-3,
-	# in docs/cosmo/02-fatti-capitolo-2.md).
-	"nana_rossa": [Color("#613e1c"), Color("#8a5827"), Color("#b87535"), Color("#ffa349"), Color("#ffb56d"),
-		Color("#ffca95")],
+	# Centauri, #FFA349 nella tabella 5 di Harre e Heller 2021, in RGB lineare, che in sRGB e #FFC482, arancione
+	# chiaro (F-COS-1830, in docs/cosmo/02-fatti-capitolo-2.md).
+	"nana_rossa": [Color("#644b2f"), Color("#8c6a44"), Color("#b98d5c"), Color("#ffc482"), Color("#ffcc99"),
+		Color("#ffd8b4")],
 	# La nana bruna giovane, che brucia il deuterio a 2000-3000 K: l'arancione della nube troppo piccola a schermo
-	# (R-COS-887, stella.gd, COLORI_DEL_BAGLIORE; F-COS-904, F-COS-905).
-	"nana_bruna": [Color("#5a2a10"), Color("#86401a"), Color("#b85a26"), Color("#e07432"), Color("#ff913f"),
-		Color("#ffb877")],
+	# (R-COS-887, stella.gd, COLORI_DEL_BAGLIORE; F-COS-904, F-COS-905, F-COS-1830).
+	"nana_bruna": [Color("#563b23"), Color("#7e5937"), Color("#ae7b4f"), Color("#d79a63"), Color("#ffb777"),
+		Color("#ffc9a0")],
 	# La nana bruna fredda, dopo miliardi di anni: il magenta scuro dei modelli, per il sodio e il potassio che
 	# assorbono il verde (Ipotesi). Resta per confrontare nella galleria, con "pelle" "nana_bruna_fredda".
 	"nana_bruna_fredda": [Color("#34162c"), Color("#4b1f3f"), Color("#632a54"), Color("#8a3a74"), Color("#a16190"),
@@ -57,8 +57,9 @@ const TAVOLOZZE := {
 ## Il viola delle linee del campo della magnetar, lo stesso della scena della Supernova magnetorotazionale
 ## (esplosione_del_banco.gd, C_CAMPO): un colore del gioco, perche il campo non si vede (R-COS-954).
 const C_CAMPO := Color("#c39bff")
-## La luce del brillamento, come l'evento a schermo (eventi_a_schermo.gd, C_BRILLAMENTO): a 9000-14.000 K.
-const C_BRILLAMENTO := Color("#849fff")
+## La luce del brillamento, come l'evento a schermo (eventi_a_schermo.gd, C_BRILLAMENTO): a 9000-14.000 K,
+## #849FFF in Harre e Heller 2021, in RGB lineare, che in sRGB e #B5CDFF (F-COS-908, F-COS-1830).
+const C_BRILLAMENTO := Color("#b5cdff")
 ## I fasci della pulsar. Licenza di R-COS-1303: si vedono soprattutto nelle onde radio (F-COS-1360); il gioco li
 ## disegna come luce.
 const FASCIO := Color("#b9cff0")

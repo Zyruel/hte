@@ -26,6 +26,47 @@ const APERTI_DALLE_PRIME_STELLE := [["ossigeno"], ["neon", "magnesio"], ["silici
 const AVVISO_DELLE_PRIME_STELLE := ["carbonio", "ossigeno", "magnesio", "silicio"]
 const SOGLIE_DELLE_PRIME_STELLE := [210.0, 1400.0, 1.0, 1.0]
 
+## L'ordine dei figli (R-COS-1676, R-COS-1679, la tabella "L'ordine dei figli", da R-COS-1682 a R-COS-1710): per ogni
+## genitore con piu figli da comprare, i loro id nell'ordine in cui si vedono, uno alla volta. I nodi del tronco e quelli
+## aperti dall'inizio stanno fuori dall'ordine. Copia di ORDINE del simulatore (albero_degli_elementi.py): le prove la
+## confrontano con il caso progressione_dell_albero/ordine.
+const ORDINE_DEI_FIGLI := {
+	"idrogeno": ["innesco", "tocco_gas", "grumo_di_gas_in_caduta"],
+	"grumo_di_gas_in_caduta": ["grumo_frequenza", "grumo_ricompensa", "grumo_raccolta"],
+	"elio": ["tocco_calore", "berillio_8"],
+	"berillio_8": ["berillio_frequenza", "berillio_raccolta"],
+	"raffreddamento_del_gas": ["stella_di_massa_intermedia", "brillamento_di_nana_rossa", "nube_troppo_piccola"],
+	"supernova_da_collasso": ["stella_molto_massiccia", "stella_di_neutroni", "nichel", "titanio", "vanadio", "scandio",
+		"potassio", "raggio_cosmico", "arricchimento", "reset_auto"],
+	"raggio_cosmico": ["berillio", "boro", "raggio_frequenza", "raggio_raccolta"],
+	"ferro": ["venti", "tocco_pulsazione"],
+	"neon": ["sodio", "alluminio", "fosforo", "cloro", "riga_del_neon"],
+	"riga_del_neon": ["rame", "rubidio"],
+	"silicio": ["zolfo", "polvere"],
+	"stella_di_massa_intermedia": ["cattura_lenta_di_neutroni", "fluoro", "nana_bianca_di_carbonio_e_ossigeno"],
+	"brillamento_di_nana_rossa": ["brillamento_frequenza", "brillamento_raccolta"],
+	"zirconio": ["niobio", "bario"],
+	"bario": ["lantanio", "itterbio", "mercurio", "piombo"],
+	"nichel": ["cobalto", "zinco"],
+	"capitolo_3_coppie_ed_esplosioni": ["posto_compagno", "banco_delle_ricette", "supernova_magnetorotazionale"],
+	"posto_compagno": ["trasferimento_di_massa", "nova", "binaria_a_raggi_x"],
+	"banco_delle_ricette": ["inviluppo_comune", "kilonova", "supernova_di_tipo_ia"],
+	"kilonova": ["lampo_gamma_e_onda_gravitazionale", "cattura_rapida_di_neutroni", "capitolo_4_generazioni_e_galassia"],
+	"cattura_rapida_di_neutroni": ["selenio", "rodio", "argento", "indio", "antimonio", "samario", "lutezio", "renio"],
+	"capitolo_4_generazioni_e_galassia": ["censimento_galattico", "galassia_nana_in_arrivo",
+		"buco_nero_supermassiccio_centrale"],
+	"galassia_nana_in_arrivo": ["fusione_con_una_galassia_nana", "galassia_nana_frequenza", "galassia_nana_raccolta"],
+	"disco_protoplanetario": ["linea_della_neve", "accrescimento_di_ciottoli", "ambiente_tranquillo", "compagna_larga",
+		"collisione_nel_disco_di_detriti", "run_del_sole"],
+	"collisione_nel_disco_di_detriti": ["collisione_frequenza", "collisione_raccolta"],
+	"run_del_sole": ["nebulosa_massiccia", "giove_che_migra", "radio", "protoattinio", "promezio", "sciame_di_meteore",
+		"capitolo_7_oltre_la_galassia"],
+	"sciame_di_meteore": ["sciame_frequenza", "sciame_raccolta"],
+	"capitolo_7_oltre_la_galassia": ["pozzi_di_materia_oscura", "flusso_guidato", "galassie_che_cadono",
+		"galassia_ellittica", "scontro_tra_ammassi", "finale_espansione_continua"],
+	"scontro_tra_ammassi": ["scontro_frequenza", "scontro_raccolta"],
+}
+
 ## Il coefficiente dei metalli (R-COS-1636): la metallicita del reset e la radice quarta di coefficiente per somma dei
 ## metalli per fattore di resa (R-COS-1448, R-COS-1631), tarato perche la prima supernova dia 10.
 const COEFFICIENTE_DEI_METALLI := 0.0862
@@ -143,7 +184,7 @@ static func generatori_accesi(a: Albero) -> int:
 # ---------- le run delle prime stelle (R-COS-1445) ----------
 
 ## La run delle prime stelle che viene, da 1 a 4, o 0 se il ferro e aperto: allora la stella e quella di oggi. Conta gli
-## strati gia aperti dalle supernove deboli.
+## strati gia aperti dalle supernove deboli: uno strato pronto e non ancora preso (R-COS-1677) non e aperto.
 static func stadio_delle_prime_stelle(a: Albero) -> int:
 	for i in APERTI_DALLE_PRIME_STELLE.size():
 		for id in APERTI_DALLE_PRIME_STELLE[i]:
@@ -152,12 +193,29 @@ static func stadio_delle_prime_stelle(a: Albero) -> int:
 	return 0
 
 
-## La supernova debole della run delle prime stelle numero "stadio" apre il suo strato (R-COS-1445). Restituisce gli id.
-static func apri_lo_strato(a: Albero, stadio: int) -> Array:
-	var aperti: Array = APERTI_DALLE_PRIME_STELLE[stadio - 1]
-	for id in aperti:
+## La supernova debole della run delle prime stelle numero "stadio" rende pronto il suo strato (R-COS-1677): i suoi nodi
+## del tronco aspettano il tocco del giocatore nel riepilogo del reset. Restituisce gli id.
+static func rendi_pronto_lo_strato(a: Albero, stadio: int) -> Array:
+	var pronti: Array = APERTI_DALLE_PRIME_STELLE[stadio - 1]
+	for id in pronti:
+		if not aperto(a, id) and not id in a.pronti:
+			a.pronti.append(id)
+	return pronti.duplicate()
+
+
+## Il tocco del giocatore (R-COS-1677): i nodi del tronco pronti diventano aperti, gratis, e si vede il loro primo figlio.
+## Restituisce gli id presi.
+static func prendi_i_pronti(a: Albero) -> Array:
+	var presi := a.pronti.duplicate()
+	for id in presi:
 		a.livelli[id] = maxi(1, a.livello(id))
-	return aperti.duplicate()
+	a.pronti.clear()
+	return presi
+
+
+## Vero se il nodo del tronco e pronto e aspetta il tocco (R-COS-1677).
+static func pronto(a: Albero, id: String) -> bool:
+	return id in a.pronti
 
 
 ## L'elemento dell'avviso di una run delle prime stelle (R-COS-1630): l'ultimo strato aperto all'inizio della run.
@@ -213,14 +271,42 @@ static func capitolo_del_nodo(id: String) -> int:
 	return maxi(int(Albero.nodo_dell_albero(id).get("dal_capitolo", 1)), int(Albero.dati_del_nodo(id).get("dal_capitolo", 1)))
 
 
-## Vero se il nodo si vede nell'albero (R-COS-1442): quando il suo genitore e aperto, e non prima del suo capitolo. La
-## radice, l'Idrogeno, si vede sempre. Il capitolo 2 c'e dalla sua soglia di metallicita totale, come per comprare
-## (A-COS-210); i capitoli dopo quando sono aperti.
+## I fratelli che vengono prima del nodo nell'ordine dei figli (R-COS-1676). Vuoto per un nodo fuori dall'ordine: un
+## figlio unico, un nodo del tronco o uno aperto dall'inizio (R-COS-1679).
+static func fratelli_prima(id: String) -> Array:
+	var figli: Array = ORDINE_DEI_FIGLI.get(String(Albero.nodo_dell_albero(id).get("genitore", "")), [])
+	var i := figli.find(id)
+	return figli.slice(0, i) if i > 0 else []
+
+
+## I fratelli prima del nodo ancora chiusi: lo fermano, un figlio alla volta (R-COS-1676, R-COS-1679). Un fratello che
+## si vede ma non si puo ancora comprare ferma anche lui i fratelli dopo.
+static func fratelli_prima_chiusi(a: Albero, id: String) -> Array:
+	return fratelli_prima(id).filter(func(x): return not aperto(a, x))
+
+
+## Vero se il nodo e del tronco: aperto dall'inizio o che si apre giocando. Non si compra.
+static func del_tronco(id: String) -> bool:
+	var n := Albero.nodo_dell_albero(id)
+	return n.get("aperto_dall_inizio", false) or n.get("si_apre_giocando", false)
+
+
+## Vero se il nodo si vede nell'albero (R-COS-1676): di un nodo aperto si vede un figlio solo, il primo dei suoi figli
+## nell'ordine dei figli non ancora aperto; un figlio unico si vede con il genitore aperto. Mai prima del suo capitolo.
+## La radice, l'Idrogeno, si vede sempre. Un nodo del tronco si vede da quando e pronto (R-COS-1677): prima non e un punto
+## di domanda, come nella vista del simulatore, che non lo conta (Proposta di Claude, prompt 109). Il capitolo 2 c'e
+## dalla sua soglia di metallicita totale, come per comprare (A-COS-210); i capitoli dopo quando sono aperti.
 static func visibile(p: Partita, id: String) -> bool:
 	var n := Albero.nodo_dell_albero(id)
+	if aperto(p.albero, id) and n.get("aperto_dall_inizio", false):
+		return true
+	if n.get("si_apre_giocando", false):
+		return aperto(p.albero, id) or pronto(p.albero, id)
 	if not _capitolo_c_e(p, capitolo_del_nodo(id)):
 		return false
-	return n.get("genitore", "") == "" or aperto(p.albero, n["genitore"])
+	if n.get("genitore", "") != "" and not aperto(p.albero, n["genitore"]):
+		return false
+	return aperto(p.albero, id) or fratelli_prima_chiusi(p.albero, id).is_empty()
 
 
 ## Vero se il capitolo c'e per i nodi: il 2 dalla sua soglia di metallicita totale (R-COS-248), come il simulatore, gli
@@ -319,6 +405,9 @@ static func comprabile(p: Partita, id: String) -> bool:
 	if n.is_empty():
 		return true
 	if n.get("aperto_dall_inizio", false) or n.get("si_apre_giocando", false):
+		return false
+	# Un figlio alla volta (R-COS-1676): si compra solo il primo figlio non ancora aperto, come nel simulatore.
+	if not fratelli_prima_chiusi(p.albero, id).is_empty():
 		return false
 	for r in requisiti(p, id):
 		if not r[1]:

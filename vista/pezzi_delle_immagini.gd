@@ -7,6 +7,11 @@ extends RefCounted
 ## Da dove arriva la luce finta: la stessa della stella, dall'alto, da sinistra e un po' da davanti.
 const LUCE := Vector3(-0.5, 0.8, 0.45)
 
+## Il carattere Morbido (R-COS-1675, prompt 104): le sfere lisce, con i vertici tutti alla stessa distanza dal centro,
+## come la sfera dell'elemento nell'albero, invece che scabre. Lo accende ImmagineDellaVoce.modello solo mentre
+## costruisce una voce di una famiglia Morbido, e lo rispegne subito: le altre famiglie restano come sono.
+static var morbido := false
+
 
 ## Una mesh fatta da "st", messa dentro "padre".
 static func aggiungi(padre: Node3D, st: SurfaceTool) -> MeshInstance3D:
@@ -94,8 +99,12 @@ static func colore_della_faccia(normale: Vector3, colori: Array, luce_da: Vector
 ## ellissoide (la barra, le bolle, i grumi della nube).
 static func sfera(st: SurfaceTool, centro: Vector3, raggio: float, colori: Array, volte: int, seme: int,
 		scarto: float, spicchio: bool = false, giro: float = 0.0, assi: Vector3 = Vector3.ONE) -> void:
+	# Nel Morbido si toglie anche la faccia con il mezzo proprio sul piano del taglio (la soglia appena sotto lo zero):
+	# nella sfera liscia ce ne sono, a cavallo del taglio, e lo coprirebbero. Fuori dal Morbido la soglia resta zero, e
+	# le immagini di prima non cambiano.
+	var soglia := -0.0001 if morbido else 0.0
 	for f in facce_della_sfera(raggio, volte, seme, scarto, giro, assi):
-		if spicchio and f[3].x > 0.0 and f[3].z > 0.0:
+		if spicchio and f[3].x > soglia and f[3].z > soglia:
 			continue
 		st.set_color(colore_della_faccia(f[4], colori))
 		for v in [f[0], f[1], f[2]]:
@@ -125,6 +134,8 @@ static func facce_della_sfera(raggio: float, volte: int, seme: int, scarto: floa
 				m.append(meta[chiave])
 			nuove += [[f[0], m[0], m[2]], [f[1], m[1], m[0]], [f[2], m[2], m[1]], [m[0], m[1], m[2]]]
 		facce = nuove
+	if morbido:
+		scarto = 0.0
 	var caso := RandomNumberGenerator.new()
 	caso.seed = seme
 	for i in punti.size():

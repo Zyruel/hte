@@ -585,7 +585,7 @@ const TESTI := {
 		"indizio": "Cresce dove la materia arriva da molti filamenti, e i gruppi si uniscono."},
 	"Galassia a disco spogliata del gas": {
 		"riga": "Una galassia a disco caduta in un ammasso: il gas caldo dell'ammasso le strappa il suo, e lei smette di fare stelle.",
-		"testo": "Corre a circa mille chilometri al secondo, e il gas dell'ammasso le soffia via il suo, che le resta dietro come la coda di una cometa. Senza gas nuovo, in qualche miliardo di anni smette di accendere stelle.",
+		"testo": "Corre a circa mille chilometri al secondo, e il gas dell'ammasso le soffia via il suo, che le resta dietro come la coda di una cometa. Senza gas nuovo, in circa un miliardo di anni smette di accendere stelle.",
 		"indizio": "Si spegne dove il gas tra le galassie è caldo e denso."},
 	"Gas diffuso tra le galassie": {
 		"riga": "Gas rado e caldo tra le galassie: lì sta più di tre quarti della materia ordinaria dell'universo, quasi invisibile.",
@@ -599,7 +599,7 @@ const TESTI := {
 		"indizio": "Sta dove convergono i filamenti del nostro bacino."},
 	"Laniakea": {
 		"riga": "Il bacino di galassie a cui apparteniamo: dentro i suoi confini, tolta l'espansione, tutti i moti puntano verso l'interno.",
-		"testo": "Ha la massa di cento milioni di miliardi di Soli, in circa centomila grandi galassie, ed è largo circa 500 milioni di anni luce. La Galassia sta vicino al suo bordo, accanto al bacino vicino.",
+		"testo": "Ha la massa di cento milioni di miliardi di Soli, ed è largo circa 500 milioni di anni luce. La Galassia sta vicino al suo bordo, accanto al bacino vicino.",
 		"indizio": "Lo disegnano i moti di tutte le galassie attorno a noi."},
 	"Ammasso in collisione": {
 		"riga": "Due ammassi di galassie che si sono attraversati: le galassie sono andate avanti, il loro gas caldo è rimasto indietro.",

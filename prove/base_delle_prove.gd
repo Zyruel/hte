@@ -162,7 +162,16 @@ func _apri_l_albero(p: Partita, totale: float = INF) -> void:
 		if Albero.di_oggi(id) or _troppo_presto(id, totale):
 			continue
 		p.albero.livelli[id] = maxi(1, p.albero.livello(id))
+	# Gli effetti degli elementi sulla stella dopo (R-COS-1678): accesi solo nei file i cui casi il simulatore gioca con gli
+	# elementi aperti (_con_gli_effetti). Gli altri casi hanno nodi senza elementi, e li' gli effetti non ci sono.
+	p.albero.effetti_accesi = _con_gli_effetti()
 	p._nuova_run()
+
+
+## Vero se i casi del file sono giocati dal simulatore con gli elementi aperti, e quindi con i loro effetti sulla stella
+## dopo (R-COS-1678): il file lo dice ridefinendo questa funzione. Di base no.
+func _con_gli_effetti() -> bool:
+	return false
 
 
 ## Vero se il nodo, o uno dei suoi antenati, chiede piu metallicita totale di "totale", o il capitolo 2 sotto la sua
@@ -175,6 +184,20 @@ func _troppo_presto(id: String, totale: float) -> bool:
 			return true
 		n = Albero.nodo_dell_albero(n.get("genitore", ""))
 	return false
+
+
+## Apre i fratelli che vengono prima del nodo nell'ordine dei figli (R-COS-1676), come un giocatore che li ha gia
+## comprati: le prove di una regola che non e l'ordine dei figli comprano poi il nodo da solo.
+func _apri_i_fratelli_prima(p: Partita, id: String) -> void:
+	for x in AlberoDegliElementi.fratelli_prima(id):
+		p.albero.livelli[x] = maxi(1, p.albero.livello(x))
+
+
+## Apre lo strato della supernova debole numero "stadio" come fa il giocatore: lo rende pronto e lo prende con il tocco
+## (R-COS-1677).
+func _apri_lo_strato(a: Albero, stadio: int) -> void:
+	AlberoDegliElementi.rendi_pronto_lo_strato(a, stadio)
+	AlberoDegliElementi.prendi_i_pronti(a)
 
 
 ## Una partita nuova con l'albero tutto aperto (_apri_l_albero).
@@ -197,7 +220,7 @@ func _partita_con(nodi: Dictionary) -> Partita:
 ## Gioca una run come il giocatore simulato fino all'avviso; "da_solo" usa l'acquisto automatico della
 ## partita invece di quello delle prove. Restituisce il secondo dell'avviso.
 func _gioca_fino_all_avviso(p: Partita, da_solo: bool = false) -> float:
-	var t0 := R.SOGLIA_DI_INNESCO / (R.TAP_AL_SECONDO * p.albero.idrogeno_per_tap(R.IDROGENO_PER_TAP))
+	var t0 := p.soglia_di_innesco() / (R.TAP_AL_SECONDO * p.albero.idrogeno_per_tap(R.IDROGENO_PER_TAP))
 	p.avanza(t0)
 	p.tieni_premuto(t0)
 	for passo in 100000:
@@ -215,7 +238,7 @@ func _gioca_fino_all_avviso(p: Partita, da_solo: bool = false) -> float:
 ## dal prompt 96 anche in quelle dell'albero degli elementi.
 func _gioca_fino_a(p: Partita, fino: float) -> void:
 	if p.fase == Partita.Fase.INNESCO:
-		var t0 := R.SOGLIA_DI_INNESCO / (R.TAP_AL_SECONDO * p.albero.idrogeno_per_tap(R.IDROGENO_PER_TAP))
+		var t0 := p.soglia_di_innesco() / (R.TAP_AL_SECONDO * p.albero.idrogeno_per_tap(R.IDROGENO_PER_TAP))
 		p.avanza(t0)
 		p.tieni_premuto(t0)
 	for passo in 100000:
