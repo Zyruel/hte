@@ -529,6 +529,7 @@ static func indizio_di(voce: Dictionary) -> String:
 
 static func dati_dello_strato_2(voce: Dictionary) -> Array:
 	var D := preload("res://logica/dati_degli_album.gd")
+	# Le voci con un numero da scrivere in grande le dice DatiDelloStrato2.NUMERI (numero_del_dato).
 	var risultato := []
 	var valori: Dictionary = S2.DATI_DELLO_STRATO_2.get(voce["nome"], {})
 	for campo in campi_dello_strato_2(voce):
@@ -539,6 +540,18 @@ static func dati_dello_strato_2(voce: Dictionary) -> Array:
 		elif valori.has(campo):
 			risultato.append([campo, valori[campo]])
 	return risultato
+
+
+## Il numero che un dato di una voce scrive in grande (R-GEN-493), l'inizio del suo valore; "" se il dato e una frase.
+static func numero_del_dato(voce: String, campo: String) -> String:
+	return S2.NUMERI.get(voce, {}).get(campo, "")
+
+
+## Un valore diviso nel numero in grande e nel resto della frase, senza il segno che li univa. Senza numero: [].
+static func spezza_il_numero(valore: String, numero: String) -> Array:
+	if numero == "" or not valore.begins_with(numero):
+		return []
+	return [numero, valore.substr(numero.length()).lstrip(" ,;:")]
 
 
 # ---------- il salvataggio ----------

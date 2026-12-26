@@ -1,308 +1,274 @@
 class_name SchermataTavola
 extends Schermata
-## La Tavola fino alla Vita: una griglia di caselle, quattro per riga, in ordine di numero di protoni,
-## con il livello in ogni casella (R-COS-764) e una barra verso la prossima tappa (R-COS-845); toccando
-## una casella si apre la sua scheda in sei blocchi (R-GEN-355, R-COS-846), come negli altri album.
-## I conti li fa logica/tavola.gd: qui si disegna.
+## La Tavola fino alla Vita: una strada di pietre in ordine di protoni, che scorre sotto l'elemento scelto, fermo in alto
+## (R-COS-2062, R-COS-2063, R-COS-2065). La strada la disegna strada_della_tavola.gd. Toccare una pietra cambia solo la
+## parte in alto; "Apri la scheda" o un secondo tocco apre la scheda, in una vista a parte con il suo scorrimento, cosi
+## tornando la strada e dove era. La scheda e la stessa degli album (scheda_di_una_voce.gd, R-GEN-491, R-COS-2064). I
+## conti li fa logica/tavola.gd: qui si disegna.
 
-## Mandato dal blocco F della scheda: principale.gd apre la voce nell'album Isotopi.
+## Mandato dal fondo della scheda: principale.gd apre la voce nell'album Isotopi.
 signal apri_voce(album: String, voce: String)
 
-## L'elemento della scheda aperta; "" vuol dire che si vede la griglia.
+## L'elemento scelto sulla strada, e quello della scheda aperta ("" vuol dire che si vede la strada).
 var scelto := ""
-var _griglia := GridContainer.new()
-var _altre := PanelContainer.new()
-var _caselle: Array = []          # per ogni casella: {"bottone", "numero", "sotto", "barra", "lucchetto"}
-var _scheda := VBoxContainer.new()
-## Le parti della scheda che cambiano durante la run, senza ricostruirla: la barra e la riga della run.
-var _barra_della_scheda: Control
-var _nella_run := Label.new()
-## Cio che la scheda mostrava l'ultima volta: si ricostruisce solo se cambia.
-var _firma := ""
-## L'immagine dell'elemento aperto, il suo nucleo (ImmagineDellaVoce.nella_scheda), e di quale elemento e: si
-## tiene quando la scheda si ridisegna, cosa che durante la run succede piu volte al secondo.
-var _immagine: Control
-var _immagine_di := ""
+var in_scheda := ""
+var _strada := StradaDellaTavola.new()
+## La parte in alto e i suoi pezzi.
+var _in_alto := MarginContainer.new()
+var _numero := TestoConTasselli.nuovo("", "NumeroScelto", TestoConTasselli.Modo.INTERO)
+var _nome := TestoConTasselli.nuovo("", "TitoloDelloStrato")
+var _riga := TestoConTasselli.nuovo("", "SottoIlNome")
+var _sotto_il_nome := VBoxContainer.new()
+var _barra := Control.new()
+var _apri := Button.new()
+## Il nucleo a destra: l'immagine dell'elemento, o una pietra al suo posto; e di quale elemento e di che stato e.
+var _nucleo := Control.new()
+var _di_chi_e_il_nucleo := ""
+## La pietra al posto del nucleo (se non c'e l'immagine), e la quota della barra in alto (meno di 0: senza barra).
+var _pietra_in_alto: ArrayMesh
+var _quota_in_alto := -1.0
+## L'elemento a cui portare la strada appena e impaginata ("" nessuno).
+var _porta_a := ""
+## La scheda dell'elemento aperto, con il suo scorrimento.
+var _scorri_scheda: SchedaDellaVoce
 
 
 func costruisci() -> void:
-	titolo.text = "Tavola"
-	accanto_al_titolo.text = "in ordine di protoni"
-	_griglia.columns = 4
-	_griglia.add_theme_constant_override("h_separation", 8)
-	_griglia.add_theme_constant_override("v_separation", 8)
-	for c in Tavola.D.FILA:
-		_griglia.add_child(_nuova_casella(c["elemento"]))
-	corpo.add_child(_griglia)
-	# Dopo il plutonio, il 94, gli elementi li fa la Tecnica: una riga sola li dice (R-COS-843, R-COS-960).
-	_altre = Stile.riquadro_delle_righe_chiuse([Stile.riga_chiusa("Dal 95 in poi", "mondi dopo")])
-	corpo.add_child(_altre)
-	_scheda.add_theme_constant_override("separation", 14)
-	corpo.add_child(_scheda)
-	_nella_run.theme_type_variation = "TestoPiccolo"
-	_nella_run.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	# La Tavola non ha il titolo delle altre schermate: in alto sta l'elemento scelto, e la strada va da un bordo all'altro.
+	titolo.get_parent().visible = false
+	add_theme_stylebox_override("panel", Stile.cielo(Stile.C_SOPRA_LA_STRADA))
+	var colonna: VBoxContainer = _scorri.get_parent()
+	colonna.add_theme_constant_override("separation", 0)
+	_costruisci_in_alto()
+	colonna.add_child(_in_alto)
+	colonna.move_child(_in_alto, _scorri.get_index())
+	corpo.add_theme_constant_override("separation", 0)
+	corpo.add_child(_strada)
+	_strada.toccata.connect(_tocca_la_pietra)
+	_scorri_scheda = SchedaDellaVoce.new(partita)
+	_scorri_scheda.visible = false
+	_scorri_scheda.indietro_premuto.connect(chiudi_la_scheda)
+	_scorri_scheda.apri_voce.connect(func(album: String, voce: String): apri_voce.emit(album, voce))
+	colonna.add_child(_scorri_scheda)
 
 
-## Una casella: il numero nel tassello, sotto il livello o le copie, in fondo la barra. La casella chiusa
-## ha il bordo tratteggiato e il lucchetto (R-COS-845).
-func _nuova_casella(elemento: String) -> Button:
-	var b := Button.new()
-	b.custom_minimum_size = Vector2(0, 124)
-	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	b.focus_mode = Control.FOCUS_NONE
-	b.add_theme_stylebox_override("disabled", Stile.lastra_chiusa(6))
-	b.pressed.connect(func(): apri_la_scheda(elemento))
-	var colonna := VBoxContainer.new()
-	colonna.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	colonna.offset_top = 10
-	colonna.offset_bottom = -22
-	colonna.alignment = BoxContainer.ALIGNMENT_CENTER
-	colonna.add_theme_constant_override("separation", 4)
-	colonna.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var numero := TestoConTasselli.nuovo("", "", TestoConTasselli.Modo.INTERO)
-	numero.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var sotto := TestoConTasselli.nuovo("", "TestoPiccolo", TestoConTasselli.Modo.INTERO)
-	sotto.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	for t in [numero, sotto]:
-		t.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		colonna.add_child(t)
-	b.add_child(colonna)
-	var barra := Stile.barra_sottile(0.0, 6.0)
-	barra.anchor_left = 0.0
-	barra.anchor_right = 1.0
-	barra.anchor_top = 1.0
-	barra.anchor_bottom = 1.0
-	barra.offset_left = 10
-	barra.offset_right = -10
-	barra.offset_top = -16
-	barra.offset_bottom = -10
-	b.add_child(barra)
-	var lucchetto := Control.new()
-	lucchetto.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	lucchetto.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	lucchetto.draw.connect(func(): Stile.disegna_lucchetto(lucchetto, Vector2(lucchetto.size.x / 2.0, 34.0)))
-	b.add_child(lucchetto)
-	_caselle.append({"bottone": b, "numero": numero, "sotto": sotto, "barra": barra, "lucchetto": lucchetto})
-	return b
+## In alto, ferma: a sinistra il numero, il soprannome, il livello o le copie, la barra e "Apri la scheda"; a destra il
+## nucleo (R-COS-2065). L'altezza non cambia da un elemento all'altro, perche la strada sotto non salti.
+func _costruisci_in_alto() -> void:
+	_in_alto.custom_minimum_size.y = Stile.ALTEZZA_IN_ALTO_NELLA_TAVOLA
+	_in_alto.add_theme_constant_override("margin_left", int(Stile.MARGINE_DELLA_RUN))
+	_in_alto.add_theme_constant_override("margin_right", int(Stile.MARGINE_DELLA_RUN))
+	_in_alto.add_theme_constant_override("margin_top", Stile.MARGINE_SOPRA_L_ELEMENTO_SCELTO)
+	_in_alto.add_theme_constant_override("margin_bottom", Stile.MARGINE_SOTTO_L_ELEMENTO_SCELTO)
+	var riga := HBoxContainer.new()
+	var testi := VBoxContainer.new()
+	testi.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	testi.add_theme_constant_override("separation", Stile.SPAZIO_IN_ALTO_NELLA_TAVOLA)
+	_numero.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	testi.add_child(_numero)
+	testi.add_child(_nome)
+	_sotto_il_nome.add_theme_constant_override("separation", Stile.SPAZIO_IN_ALTO_NELLA_TAVOLA)
+	_sotto_il_nome.add_child(_riga)
+	_barra.custom_minimum_size = Vector2(0, Stile.BARRA_IN_ALTO.y)
+	_barra.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_barra.draw.connect(_disegna_la_barra_in_alto)
+	_sotto_il_nome.add_child(_barra)
+	testi.add_child(_sotto_il_nome)
+	_apri.text = "Apri la scheda"
+	_apri.focus_mode = Control.FOCUS_NONE
+	_apri.custom_minimum_size = Vector2(0, Stile.MISURA_DEL_TOCCO)
+	_apri.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_apri.add_theme_font_override("font", Stile.carattere_dei_titoli())
+	_apri.add_theme_font_size_override("font_size", Stile.CARATTERE_DELLA_RUN)
+	for stato in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
+		_apri.add_theme_stylebox_override(stato, StyleBoxEmpty.new())
+	for colore in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+		_apri.add_theme_color_override(colore, Stile.C_PRONTO)
+	_apri.pressed.connect(func(): apri_la_scheda(scelto))
+	testi.add_child(_apri)
+	riga.add_child(testi)
+	_nucleo.custom_minimum_size = Vector2.ONE * Stile.LATO_DEL_NUCLEO_IN_ALTO
+	_nucleo.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_nucleo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_nucleo.draw.connect(func():
+		if _pietra_in_alto != null:
+			_nucleo.draw_mesh(_pietra_in_alto, null))
+	riga.add_child(_nucleo)
+	_in_alto.add_child(riga)
 
 
-## Apre la scheda di un elemento, in una vista a parte.
-func apri_la_scheda(elemento: String) -> void:
+func _disegna_la_barra_in_alto() -> void:
+	if _quota_in_alto < 0.0:
+		return
+	var misura := Vector2(minf(_barra.size.x, Stile.BARRA_IN_ALTO.x), Stile.BARRA_IN_ALTO.y)
+	_barra.draw_colored_polygon(PackedVector2Array(StradaDellaTavola.esagono(Vector2.ZERO, misura)), Stile.C_PANNELLO)
+	var pieno := misura.y + (misura.x - misura.y) * clampf(_quota_in_alto, 0.0, 1.0)
+	_barra.draw_colored_polygon(PackedVector2Array(StradaDellaTavola.esagono(Vector2.ZERO, Vector2(pieno, misura.y))),
+		Stile.C_FILO_DELLA_STRADA)
+
+
+## Il tocco di una pietra cambia solo la parte in alto; un secondo tocco sulla pietra scelta apre la scheda (R-COS-2065).
+func _tocca_la_pietra(elemento: String) -> void:
+	if elemento == scelto and Tavola.in_alto(partita, elemento)["ha_la_scheda"]:
+		apri_la_scheda(elemento)
+		return
 	scelto = elemento
-	_firma = ""
-	aggiorna()
-	torna_in_cima()
-
-
-## Torna alla griglia: dalla freccia della scheda, e ogni volta che la Tavola si riapre dalla barra.
-func torna_alla_griglia() -> void:
-	scelto = ""
-	_firma = ""
 	aggiorna()
 
 
-## Il gesto indietro (R-GEN-354): dalla scheda alla griglia. Falso se si vede gia la griglia.
+## Apre la scheda di un elemento, in una vista a parte. Un elemento di un capitolo non ancora aperto non la ha
+## (R-GEN-158): la Tavola lo sceglie e basta.
+func apri_la_scheda(elemento: String) -> void:
+	# Arrivando da un'altra schermata la strada va poi portata sull'elemento.
+	if elemento != scelto:
+		scelto = elemento
+		_porta_a = elemento
+	if not Tavola.in_alto(partita, elemento)["ha_la_scheda"]:
+		# Una scheda di prima ancora aperta si chiude: si mostra l'elemento chiesto, sulla strada.
+		in_scheda = ""
+		aggiorna()
+		return
+	in_scheda = elemento
+	_scorri_scheda.dimentica()
+	aggiorna()
+	_scorri_scheda.scroll_vertical = 0
+
+
+## Dalla scheda alla strada: la freccia della scheda e il gesto indietro la lasciano nel punto dove si era. La chiama
+## anche la barra, che poi riapre la Tavola sull'ultimo elemento cambiato (torna_in_cima).
+func chiudi_la_scheda() -> void:
+	in_scheda = ""
+	_scorri_scheda.dimentica()
+	aggiorna()
+
+
+## Il gesto indietro (R-GEN-354): dalla scheda alla strada. Falso se si vede gia la strada.
 func indietro() -> bool:
-	if scelto == "":
+	if in_scheda == "":
 		return false
-	torna_alla_griglia()
-	torna_in_cima()
+	chiudi_la_scheda()
 	return true
 
 
-func aggiorna() -> void:
-	var nella_scheda := scelto != ""
-	_griglia.visible = not nella_scheda
-	_altre.visible = not nella_scheda
-	_scheda.visible = nella_scheda
-	titolo.text = "Tavola" if not nella_scheda else ""
-	accanto_al_titolo.text = "in ordine di protoni" if not nella_scheda else ""
-	if nella_scheda:
-		_disegna_la_scheda()
+## principale.gd la chiama quando la schermata si apre: e scelto l'ultimo elemento cambiato, e la strada e li
+## (R-COS-2065).
+func torna_in_cima() -> void:
+	if in_scheda != "":
+		_scorri_scheda.scroll_vertical = 0
 		return
-	var caselle := Tavola.caselle(partita)
-	for i in caselle.size():
-		var c: Dictionary = caselle[i]
-		var pezzi: Dictionary = _caselle[i]
-		var b: Button = pezzi["bottone"]
-		var chiusa: bool = c["stato"] == Tavola.Stato.CHIUSA
-		b.disabled = chiusa
-		pezzi["lucchetto"].visible = chiusa
-		pezzi["barra"].visible = c["stato"] == Tavola.Stato.APERTA
-		match c["stato"]:
-			Tavola.Stato.APERTA:
-				pezzi["numero"].text = Nomi.in_tassello(str(c["protoni"]))
-				# Litio, berillio e boro contano le copie (R-COS-165): le copie al posto del livello.
-				if c["in_copie"]:
-					pezzi["sotto"].text = "×%d" % c["copie"]
-				elif Tavola.soglia(c["elemento"]) > 0.0:
-					pezzi["sotto"].text = "liv. %d" % c["livello"]
-				else:
-					pezzi["sotto"].text = ""
-				Stile.cambia_barra(pezzi["barra"], c["quota"])
-			Tavola.Stato.SAGOMA:
-				pezzi["numero"].text = Nomi.in_tassello(str(c["protoni"]))
-				pezzi["sotto"].text = "?"
-			Tavola.Stato.CHIUSA:
-				# Una casella chiusa ha il numero senza tassello, spento, sotto il lucchetto (R-COS-828).
-				pezzi["numero"].text = ""
-				pezzi["sotto"].text = "%d" % c["protoni"]
+	Tavola.segna_i_cambiamenti(partita)
+	porta_su(partita.tavola_ultimo)
 
 
-func _disegna_la_scheda() -> void:
-	var s := Tavola.scheda(partita, scelto)
-	var nella_run: NumeroGrande = s["nella_run"]
-	# Quanto ne ha prodotto la run, che entra nel totale al reset (R-COS-761).
-	_nella_run.text = "Questa run: +%s, entra nel totale al reset." % nella_run.testo() if not nella_run.e_zero() else ""
-	_nella_run.visible = _nella_run.text != ""
-	var firma := "%s|%s|%d|%s|%s|%s" % [scelto, s["aperta"], s["livello"], s["totale"].testo(), s["righe"],
-		partita.album.copie]
-	if firma == _firma:
-		if _barra_della_scheda != null:
-			Stile.cambia_barra(_barra_della_scheda, s["quota"], s["con_la_run"])
-		return
-	_firma = firma
-	# La riga "Questa run" si tiene: si stacca prima di svuotare la scheda, che altrimenti la cancella.
-	if _nella_run.get_parent() != null:
-		_nella_run.get_parent().remove_child(_nella_run)
-	if is_instance_valid(_immagine) and _immagine.get_parent() != null:
-		_immagine.get_parent().remove_child(_immagine)
-	Stile.svuota(_scheda)
-	_barra_della_scheda = null
-	# A, la testa: indietro e dove si e.
-	var testa := HBoxContainer.new()
-	testa.add_theme_constant_override("separation", 12)
-	var indietro_ := Stile.bottone_indietro()
-	indietro_.pressed.connect(func():
-		torna_alla_griglia()
-		torna_in_cima())
-	testa.add_child(indietro_)
-	var dove := Stile.testo("Tavola", "TestoPiccolo")
-	dove.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	dove.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	testa.add_child(dove)
-	_scheda.add_child(testa)
-	if not s["aperta"]:
-		_scheda.add_child(Stile.testo("Sagoma: questo elemento non è ancora arrivato.", "TestoPiccolo"))
-		# L'indizio scientifico della sagoma (R-GEN-096, R-GEN-159), scritto apposta: dice da dove viene
-		# l'elemento senza la via (R-GEN-384). Un elemento che non lo ha ancora non ne mostra il riquadro.
-		var indizio: String = s["testi"].get("indizio", "")
-		if indizio != "":
-			var p := Stile.riquadro("Indizio", "", false)
-			Stile.riga(p, Nomi.nel_testo(indizio))
-			_scheda.add_child(p)
-		return
-	# B, chi e: in cima il nucleo dell'elemento, in grande (R-GEN-408, R-COS-1301), poi il numero nel tassello, il
-	# soprannome, gli strati aperti.
-	var forma := FormeDelleVoci.dell_elemento(scelto)
-	if not forma.is_empty():
-		if not is_instance_valid(_immagine) or _immagine_di != scelto:
-			if is_instance_valid(_immagine):
-				_immagine.queue_free()
-			_immagine = ImmagineDellaVoce.nella_scheda(forma)
-			_immagine_di = scelto
-		_scheda.add_child(_immagine)
-	var strati := 1 + int(s["strato_2"])
-	var chi := HBoxContainer.new()
-	chi.add_theme_constant_override("separation", 18)
-	var grande := Stile.testo(Nomi.numero(scelto), "Titolo")
-	grande.modo = TestoConTasselli.Modo.INTERO
-	chi.add_child(grande)
-	var tipo := VBoxContainer.new()
-	tipo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	tipo.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var soprannome := Stile.testo(Nomi.soprannome(scelto))
-	soprannome.add_theme_color_override("font_color", Stile.C_ACCENTO)
-	tipo.add_child(soprannome)
-	tipo.add_child(Stile.testo("Strato %d di 3 aperto" % strati, "TestoPiccolo"))
-	chi.add_child(tipo)
-	_scheda.add_child(chi)
-	# C, l'avanzamento: il livello (le copie per 3, 4, 5), la barra fino alla tappa con la parte della run
-	# piu chiara (R-COS-846, R-COS-761, R-COS-805).
-	var in_copie := s.has("copie")
-	if s["soglia"] > 0.0 or in_copie:
-		var c := Stile.riquadro_semplice()
-		var riga := HBoxContainer.new()
-		var nome := Stile.testo("Copie" if in_copie else "Livello", "TestoPiccolo")
-		nome.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		riga.add_child(nome)
-		var valore := Stile.testo(str(s["copie"]) if in_copie else str(s["livello"]))
-		valore.modo = TestoConTasselli.Modo.INTERO
-		riga.add_child(valore)
-		c[1].add_child(riga)
-		_barra_della_scheda = Stile.barra_sottile(s["quota"], 14.0, s["con_la_run"])
-		c[1].add_child(_barra_della_scheda)
-		var obiettivo: String = s["obiettivo"]
-		if not in_copie:
-			obiettivo += " Totale prodotto: %s." % s["totale"].testo()
-		c[1].add_child(Stile.testo(obiettivo, "TestoPiccolo"))
-		c[1].add_child(_nella_run)
-		_scheda.add_child(c[0])
-	# D, i tre strati come passi collegati.
-	_scheda.add_child(Stile.sezione("Strati"))
-	# I testi dell'elemento (passo 7b della scaletta), come nelle schede degli album (R-GEN-387): in cima la riga
-	# dello strato 1, poi come si ottiene, in fondo la riga di contorno, piccola e nel colore spento.
-	var testi: Dictionary = s["testi"]
-	var p1 := Stile.passo(1, "Incontro", true, false)
-	if testi.has("riga"):
-		Stile.nel_passo(p1[1], Stile.testo(Nomi.nel_testo(testi["riga"])))
-	Stile.nel_passo(p1[1], Stile.testo(s["come"], "TestoPiccolo"))
-	if testi.get("contorno", "") != "":
-		var contorno := Stile.testo(Nomi.nel_testo(testi["contorno"]), "TestoPiccolo")
-		contorno.add_theme_color_override("font_color", Stile.C_SPENTO)
-		Stile.nel_passo(p1[1], Stile.spazio(Stile.SPAZIO_PRIMA_DEL_TESTO))
-		Stile.nel_passo(p1[1], contorno)
-	_scheda.add_child(p1[0])
-	var p2 := Stile.passo(2, "Familiarità", s["strato_2"], false)
-	# Lo strato 2 aperto: i suoi dati, con i loro fatti; un dato senza fatto non ha la sua riga (R-GEN-356).
-	if s["strato_2"]:
-		for d in s["dati_2"]:
-			Stile.nel_passo(p2[1], Stile.dato(d[0], Nomi.nel_testo(d[1])))
-		# Sotto i dati, il testo dello strato 2 (R-GEN-383, R-GEN-387).
-		if testi.has("testo"):
-			Stile.nel_passo(p2[1], Stile.spazio(Stile.SPAZIO_PRIMA_DEL_TESTO))
-			Stile.nel_passo(p2[1], Stile.testo(Nomi.nel_testo(testi["testo"])))
+## Sceglie un elemento e porta la strada li.
+func porta_su(elemento: String) -> void:
+	scelto = elemento
+	_porta_a = elemento
+	aggiorna()
+
+
+## Per le prove a mano (--scorri-schermata): scorre cio che si vede.
+func scorri_a(pixel: int) -> void:
+	_porta_a = ""
+	if in_scheda != "":
+		_scorri_scheda.scroll_vertical = pixel
 	else:
-		var come_si_apre := ""
-		if in_copie:
-			come_si_apre = "Si apre alla terza copia: %d su %d." % [s["copie"], DatiDegliAlbum.COPIE_PER_LO_STRATO_2]
-		elif s["soglia"] > 0.0:
-			come_si_apre = "Si apre al livello 1, a un totale di %s." % Tavola.totale_del_livello(s["soglia"], 1).testo()
-		else:
-			come_si_apre = "Nel Cosmo nessuna run produce questo elemento."
-		Stile.nel_passo(p2[1], Stile.testo(come_si_apre, "TestoPiccolo"))
-	_scheda.add_child(p2[0])
-	var p3 := Stile.passo(3, "Collegamento", false, true)
-	Stile.nel_passo(p3[1], Stile.testo("Si apre da un altro mondo: il nome umano, la classificazione, la storia.", "TestoPiccolo"))
-	_scheda.add_child(p3[0])
-	# E, che cosa da: la sua riga di effetto nel Cosmo, dopo i tre strati (R-COS-846).
-	_scheda.add_child(Stile.sezione("Che cosa dà"))
-	var e := Stile.riquadro_semplice()
-	e[1].add_child(Stile.testo("Nel Cosmo"))
-	if s["righe"].is_empty():
-		e[1].add_child(Stile.testo("Non aiuta nessuno: conta altrove.", "TestoPiccolo"))
-	for r in s["righe"]:
-		e[1].add_child(Stile.testo(Nomi.nel_testo(r["aiuta"])))
-		e[1].add_child(Stile.testo(r["quando"], "TestoPiccolo"))
-	_scheda.add_child(e[0])
-	# F, le voci collegate: i suoi isotopi nell'album Isotopi (R-GEN-060).
-	var isotopi := []
-	for v in partita.album.voci_dell_album("Isotopi"):
-		if v.get("elemento_della_tavola", "") == scelto:
-			isotopi.append(v["nome"])
-	if not isotopi.is_empty():
-		_scheda.add_child(Stile.sezione("Collegate"))
-		var riga_f := HFlowContainer.new()
-		riga_f.add_theme_constant_override("h_separation", 8)
-		riga_f.add_theme_constant_override("v_separation", 8)
-		for nome_voce in isotopi:
-			var vai := Stile.bottone("")
-			vai.custom_minimum_size.x = 150
-			var t := Stile.testo_nel_bottone(vai, TestoConTasselli.Modo.INTERO)
-			var vista := partita.album.visibile(nome_voce)
-			t.text = Nomi.voce(nome_voce) if vista else "?"
-			vai.disabled = not vista
-			var da_aprire: String = nome_voce
-			vai.pressed.connect(func(): apri_voce.emit("Isotopi", da_aprire))
-			riga_f.add_child(vai)
-		_scheda.add_child(riga_f)
+		_scorri.scroll_vertical = pixel
+
+
+func aggiorna() -> void:
+	var nella_scheda := in_scheda != ""
+	_in_alto.visible = not nella_scheda
+	_scorri.visible = not nella_scheda
+	_scorri_scheda.visible = nella_scheda
+	if nella_scheda:
+		_scorri_scheda.mostra_elemento(in_scheda)
+		return
+	# Anche a Tavola aperta: una casella puo uscire dalla coda dell'album senza che nessuno lo segni (R-COS-559).
+	Tavola.segna_i_cambiamenti(partita)
+	if scelto == "":
+		scelto = partita.tavola_ultimo
+	_strada.mostra(Tavola.caselle(partita), Tavola.senza_mancanze(partita))
+	_strada.scegli(scelto)
+	_mostra_in_alto()
+
+
+func _mostra_in_alto() -> void:
+	var d := Tavola.in_alto(partita, scelto)
+	var arrivato: bool = d["stato"] == Tavola.Stato.APERTA
+	_numero.text = Nomi.in_tassello(str(d["protoni"]))
+	_nome.text = d["titolo"]
+	_nome.modulate = Color.WHITE if arrivato else Stile.C_SPENTO
+	_riga.text = d["riga"]
+	if _quota_in_alto != float(d["quota"]):
+		_quota_in_alto = d["quota"]
+		_barra.queue_redraw()
+	# Senza barra il suo posto lo prende la riga, che per un elemento che manca e lunga e a 130 per cento sta su tre
+	# righe. Il posto di una riga e della barra resta occupato comunque, perche "Apri la scheda" non salti tra le pietre
+	# con la scritta corta; dopo un soprannome o una scritta che va a capo scende con il testo.
+	_barra.visible = _quota_in_alto >= 0.0
+	_sotto_il_nome.custom_minimum_size.y = _riga.get_theme_font("font").get_height(
+		_riga.get_theme_font_size("font_size")) + Stile.SPAZIO_IN_ALTO_NELLA_TAVOLA + Stile.BARRA_IN_ALTO.y
+	# "Apri la scheda" tiene il suo posto anche quando non c'e, perche l'altezza non cambi.
+	_apri.disabled = not d["ha_la_scheda"]
+	_apri.modulate.a = 1.0 if d["ha_la_scheda"] else 0.0
+	_mostra_il_nucleo(int(d["protoni"]), arrivato)
+
+
+## Il nucleo dell'elemento scelto (R-COS-1301); al suo posto una pietra scura se l'elemento manca, o d'avorio se e
+## arrivato e non ha l'immagine. Si fa solo a schermata visibile: la sua finestra 3D si disegna una volta sola.
+func _mostra_il_nucleo(protoni: int, arrivato: bool) -> void:
+	var chi := "%s %s" % [scelto, arrivato]
+	if chi == _di_chi_e_il_nucleo or not is_visible_in_tree():
+		return
+	_di_chi_e_il_nucleo = chi
+	Stile.svuota(_nucleo)
+	_pietra_in_alto = null
+	var forma := FormeDelleVoci.dell_elemento(scelto) if arrivato else {}
+	if forma.is_empty():
+		var t := PezziDelFondale.Tavolozza.new()
+		t.scala = 1.0
+		var raggio := minf(Stile.RAGGIO_DELLA_PIETRA_IN_ALTO + protoni * Stile.CRESCITA_DELLA_PIETRA_IN_ALTO,
+			Stile.LATO_DEL_NUCLEO_IN_ALTO / 2.0 - Stile.MARGINE_DELLA_PIETRA_IN_ALTO)
+		StradaDellaTavola.pietra(t, Vector2.ONE * Stile.LATO_DEL_NUCLEO_IN_ALTO / 2.0, raggio,
+			Stile.C_PIETRA_ARRIVATA if arrivato else Stile.C_PANNELLO, protoni, 9, 3)
+		_pietra_in_alto = t.forma()
+	else:
+		# Senza lastra sotto, a differenza del riquadro della scheda; toccata, fa il suo giro (R-GEN-461).
+		var tocco := Button.new()
+		tocco.focus_mode = Control.FOCUS_NONE
+		for stato in ["normal", "hover", "pressed", "hover_pressed", "focus"]:
+			tocco.add_theme_stylebox_override(stato, StyleBoxEmpty.new())
+		tocco.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		var immagine := ImmagineDellaVoce.new(forma)
+		immagine.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		tocco.add_child(immagine)
+		tocco.pressed.connect(immagine.fai_un_giro)
+		_nucleo.add_child(tocco)
+	_nucleo.queue_redraw()
+
+
+## I lampi in attesa (Partita.elementi_accesi_di_recente), di un elemento arrivato o del suo nodo comprato: un lampo di
+## luce sulla pietra. Aspettano che la strada si veda, impaginata e gia sul suo punto: prima il lampo andrebbe perso.
+## Li fa partire solo _process, un fotogramma dopo: chi apre la scheda subito dopo aver mostrato la Tavola (principale.gd,
+## dai rimandi dell'albero e degli album) li coprirebbe.
+func _lampeggia_le_nuove() -> void:
+	if partita.elementi_accesi_di_recente.is_empty() or not is_visible_in_tree() or in_scheda != "" \
+			or _porta_a != "" or _strada.size.x <= 0.0:
+		return
+	for elemento in partita.elementi_accesi_di_recente:
+		_strada.lampo(elemento)
+	partita.elementi_accesi_di_recente.clear()
+
+
+## Porta la strada sull'elemento scelto appena Godot l'ha impaginata (prima non si sa quanto e alta), poi fa i lampi.
+func _process(_delta: float) -> void:
+	if not is_visible_in_tree() or not _scorri.visible:
+		return
+	if _porta_a != "":
+		if _scorri.size.y <= 0.0 or _strada.size.x <= 0.0 or _scorri.get_v_scroll_bar().max_value < _strada.size.y - 1.0:
+			return
+		var y := StradaDellaTavola.posizione(Nomi.protoni(_porta_a) - 1, _strada.size.x).y
+		_scorri.scroll_vertical = roundi(maxf(0.0, y - _scorri.size.y * Stile.POSTO_DELLA_PIETRA_SCELTA))
+		_porta_a = ""
+	_lampeggia_le_nuove()

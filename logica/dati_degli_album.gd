@@ -21,17 +21,6 @@ const ALBUM := [
 ## Lo strato 2 delle voci (i nomi dei campi di ogni album e i valori di ogni voce) sta in dati_dello_strato_2.gd
 ## (DatiDelloStrato2), diviso da qui prima del Sistema Solare (A-COS-195).
 
-## Il bonus di ogni album, in una riga per la scheda (R-GEN-313).
-const BONUS := {
-	"Isotopi": "Bonus dell'album: ogni strato aperto alza il guadagno offline.",
-	"Destini stellari": "Bonus dell'album: ogni strato aperto fa crescere più in fretta l'accrescimento, dalla run dopo.",
-	"Galassia": "Bonus dell'album: ogni strato aperto trattiene più metalli, e il reset dà più metallicità, dal reset dopo.",
-	"Pianeti": "Bonus dell'album: ogni strato aperto pesa di più il ferro, l'ossigeno, il silicio e il magnesio prodotti, anche quelli di prima, e nella Tavola possono salire di livello.",
-	# Il bonus dell'album Sistema Solare porta verso la Vita, e il suo valore si definisce con quel mondo (R-COS-329).
-	"Sistema Solare": "Bonus dell'album: porta verso la Vita, il mondo dopo il Cosmo, che nel gioco arriva più avanti.",
-	"Ragnatela cosmica": "Bonus dell'album: ogni strato aperto fa pesare di più ogni stella nel censimento galattico, e sulla mappa scorre più materia, dalla run dopo.",
-}
-
 ## Le voci dei due album che il capitolo 1 apre, con la loro via. Il tipo di via dice come il
 ## prototipo da le copie:
 ##   "prologo":  una copia alla fine del prologo, cioe alla partenza (R-COS-002);
@@ -104,7 +93,7 @@ const VOCI := [
 	{"nome": "Pulsar", "album": "Destini stellari", "capitolo": 1, "via": "rara", "partenza": 0.24, "codice": "R-COS-030"},
 	{"nome": "Magnetar", "album": "Destini stellari", "capitolo": 1, "via": "rara", "partenza": 0.40, "codice": "R-COS-031"},
 	{"nome": "Grumo di gas in caduta", "album": "Destini stellari", "capitolo": 1, "via": "evento", "evento": "Grumo di gas in caduta", "codice": "R-COS-643"},
-	# Il capitolo 2 (prompt 75): ogni voce ha la sua via dalla 2.2.2.
+	# Il capitolo 2: ogni voce ha la sua via.
 	{"nome": "Tecnezio-99", "album": "Isotopi", "capitolo": 2, "via": "condizione", "classe": "intermedia", "codice": "R-COS-011", "elemento_della_tavola": "tecnezio",
 		"istruzione": "Arriva quando la stella di massa intermedia perde gli strati esterni, se la cattura lenta di neutroni è partita.",
 		"arrivo": "Ottenuta con la nebulosa planetaria di una stella di massa intermedia la cui cattura lenta era partita."},
@@ -133,8 +122,7 @@ const VOCI := [
 	{"nome": "Nana bianca di carbonio e ossigeno", "album": "Destini stellari", "capitolo": 2, "via": "condizione", "classe": "intermedia", "codice": "R-COS-034",
 		"istruzione": "Arriva quando la stella di massa intermedia perde gli strati esterni.",
 		"arrivo": "Ottenuta con la nebulosa planetaria di una stella di massa intermedia."},
-	# Rara per condizione (R-COS-253): la sagoma dice da che cosa dipende, non la soglia (scelta di design del
-	# 2026-11-23, prompt 75).
+	# Rara per condizione (R-COS-253): la sagoma dice da che cosa dipende, non la soglia (scelta di design).
 	{"nome": "Nana bianca di ossigeno, neon e magnesio", "album": "Destini stellari", "capitolo": 2, "via": "condizione", "classe": "intermedia", "codice": "R-COS-035",
 		"istruzione": "Arriva quando la stella di massa intermedia perde gli strati esterni dopo che il nucleo è cresciuto molto: aspetta, prima del reset.",
 		"arrivo": "Ottenuta con la nebulosa planetaria di una stella di massa intermedia il cui nucleo era cresciuto molto."},
@@ -146,7 +134,7 @@ const VOCI := [
 	{"nome": "Nana nera", "album": "Destini stellari", "capitolo": 2, "via": "non_esiste", "codice": "R-COS-039"},
 	# La voce dell'evento (R-GEN-191), rara per caso come Berillio-8: un lampo breve che si allunga (R-COS-644).
 	{"nome": "Brillamento di nana rossa", "album": "Destini stellari", "capitolo": 2, "via": "evento", "evento": "Brillamento di nana rossa", "codice": "R-COS-644"},
-	# Il capitolo 3 (prompt 78, sessione A): le voci della nova, una copia a ogni nova (R-COS-042, R-COS-564), con il
+	# Il capitolo 3: le voci della nova, una copia a ogni nova (R-COS-042, R-COS-564), con il
 	# berillio-7 della nana bianca di carbonio e ossigeno e il sodio-22 di quella di ossigeno, neon e magnesio
 	# (R-COS-012, R-COS-014, R-COS-270, R-COS-273). Le altre voci del capitolo arrivano con le sessioni B, C e D.
 	{"nome": "Berillio-7", "album": "Isotopi", "capitolo": 3, "via": "nova", "codice": "R-COS-012", "elemento_della_tavola": "berillio",
@@ -158,7 +146,7 @@ const VOCI := [
 	{"nome": "Nova", "album": "Destini stellari", "capitolo": 3, "via": "nova", "codice": "R-COS-042",
 		"istruzione": "Metti una nana bianca al posto del compagno, in Scegli la stella: prende idrogeno dalla stella e si riaccende.",
 		"arrivo": "Ottenuta con le novae di una nana bianca al posto del compagno, una copia a nova."},
-	# Il banco delle ricette (prompt 78, sessione B): una copia a ogni ricetta (R-COS-043, R-COS-044); il plutonio-244
+	# Il banco delle ricette: una copia a ogni ricetta (R-COS-043, R-COS-044); il plutonio-244
 	# a ogni kilonova dalla quinta, quella che da oro, torio e uranio (R-COS-013, R-COS-270).
 	{"nome": "Supernova di tipo Ia", "album": "Destini stellari", "capitolo": 3, "via": "banco", "codice": "R-COS-043",
 		"istruzione": "Al banco, con due nane bianche, dalla metallicità totale 80: il bottone Banco sta in alto a sinistra della stella.",
@@ -169,7 +157,7 @@ const VOCI := [
 	{"nome": "Plutonio-244", "album": "Isotopi", "capitolo": 3, "via": "banco", "codice": "R-COS-013", "elemento_della_tavola": "plutonio",
 		"istruzione": "Arriva con la quinta kilonova al banco, quella che dà oro, torio e uranio; poi con ogni kilonova.",
 		"arrivo": "Ottenuta con le kilonove al banco, dalla quinta, una copia a kilonova."},
-	# Le coppie e le esplosioni fuori dal banco (prompt 78, sessione C; esplosioni_del_capitolo_3.gd). La binaria a raggi
+	# Le coppie e le esplosioni fuori dal banco (esplosioni_del_capitolo_3.gd). La binaria a raggi
 	# X e rara per condizione: una copia al reset di ogni run di stella molto massiccia con la stella di neutroni al
 	# posto "compagno" (R-COS-045, R-COS-262), come nel simulatore. La Supernova magnetorotazionale e rara per caso, al
 	# reset della stella massiccia, solo dal capitolo 3 e con il nodo Rotazione comprato ("serve", R-COS-046,
@@ -180,9 +168,9 @@ const VOCI := [
 		"arrivo": "Ottenuta con una stella di neutroni al posto del compagno in una run di stella molto massiccia, una copia a run."},
 	{"nome": "Supernova magnetorotazionale", "album": "Destini stellari", "capitolo": 3, "via": "rara", "partenza": 0.005, "serve": "capitolo_3_e_rotazione", "codice": "R-COS-046"},
 	{"nome": "Lampo gamma e onda gravitazionale", "album": "Destini stellari", "capitolo": 3, "via": "evento", "evento": "Lampo gamma e onda gravitazionale", "codice": "R-COS-645"},
-	# Il capitolo 4 (sessione 9b-2): le voci delle soglie di metallicita totale (R-COS-277, R-COS-904, R-COS-1307)
+	# Il capitolo 4: le voci delle soglie di metallicita totale (R-COS-277, R-COS-904, R-COS-1307)
 	# e quelle del censimento galattico (R-COS-581), con la parte che le da (censimento.gd). Le voci del banco e
-	# dell'evento del capitolo 4 sono in fondo (sessione 9b-3).
+	# dell'evento del capitolo 4 sono in fondo.
 	{"nome": "Nube molecolare", "album": "Galassia", "capitolo": 4, "codice": "R-COS-048", "via": "soglia",
 		"istruzione": "Arriva con l'apertura del capitolo 4.",
 		"arrivo": "Ottenuta con l'apertura del capitolo 4; poi una copia a ogni multiplo di 570 di metallicità totale."},
@@ -222,7 +210,7 @@ const VOCI := [
 	{"nome": "Bolle di Fermi", "album": "Galassia", "capitolo": 4, "codice": "R-COS-058", "via": "censimento",
 		"istruzione": "Arriva dal censimento galattico, quando il Centro del censimento arriva a 80 masse solari: la stella molto massiccia nutre questa parte con ogni stella che muore.",
 		"arrivo": "Ottenuta dal censimento galattico, a 80 masse solari; la copia n arriva a n volte questa soglia."},
-	# Le voci del banco e dell'evento del capitolo 4 (sessione 9b-3): il buco nero centrale al banco con i buchi neri
+	# Le voci del banco e dell'evento del capitolo 4: il buco nero centrale al banco con i buchi neri
 	# stellari (R-COS-057, R-COS-583); la Galassia nana in arrivo, voce dell'evento, rara per caso come Berillio-8
 	# (R-COS-646), e la Galassia nana satellite, una copia a ogni tocco (R-COS-059, R-COS-913); la Fusione con una
 	# galassia nana e l'Alone stellare al banco, con due galassie nane satellite (R-COS-060, R-COS-055, R-COS-916).
@@ -239,10 +227,10 @@ const VOCI := [
 	{"nome": "Fusione con una galassia nana", "album": "Galassia", "capitolo": 4, "codice": "R-COS-060", "via": "banco",
 		"istruzione": "Al banco, con due galassie nane satellite: si prendono toccando la Galassia nana in arrivo.",
 		"arrivo": "Ottenuta al banco con due galassie nane satellite, una copia a ricetta."},
-	# Il capitolo 5 (sessione 9b-5): il disco protoplanetario all'apertura, poi a n volte la soglia Polvere (R-COS-062,
+	# Il capitolo 5: il disco protoplanetario all'apertura, poi a n volte la soglia Polvere (R-COS-062,
 	# A-COS-101); i pianeti del disco al reset, uno per zona, con il gradino piu alto raggiunto dal nucleo (R-COS-596,
 	# capitolo_5.gd e disco.gd); quelli attorno a due stelle e a una pulsar con un resto al posto compagno (R-COS-283);
-	# il pianeta di lava e il pianeta errante, rari per caso con la garanzia (R-COS-600, R-COS-601). Dalla sessione 9b-6
+	# il pianeta di lava e il pianeta errante, rari per caso con la garanzia (R-COS-600, R-COS-601). Poi
 	# il disco di detriti, una copia a ogni tocco della Collisione nel disco di detriti (R-COS-063, R-COS-896), e la
 	# Collisione, voce dell'evento, rara per caso come Berillio-8 (R-COS-647).
 	{"nome": "Disco protoplanetario", "album": "Pianeti", "capitolo": 5, "codice": "R-COS-062", "via": "soglia",
@@ -284,8 +272,8 @@ const VOCI := [
 	{"nome": "Collisione nel disco di detriti", "album": "Pianeti", "capitolo": 5, "codice": "R-COS-647", "via": "evento",
 		"evento": "Collisione nel disco di detriti"},
 	# Le voci dell'album Sistema Solare della run del Sole (docs/cosmo/01-design-album-altri.md, Sistema Solare;
-	# capitolo_6.gd, run_del_sole.gd): 30 delle 33 nel prototipo dalla 2.12.0, sessione 9b-8; le Comete, lo Sciame di
-	# meteore e la nube di Oort dalla 2.14.0, sessione 9b-10, dopo Eris come nella tabella dei documenti. Una copia sola:
+	# capitolo_6.gd, run_del_sole.gd): 30 delle 33 sono nel prototipo; le Comete, lo Sciame di
+	# meteore e la nube di Oort vengono dopo Eris, come nella tabella dei documenti. Una copia sola:
 	# sono oggetti unici (R-COS-430), tranne lo Sciame di meteore, la voce di un evento (R-COS-648).
 	{"nome": "Sole", "album": "Sistema Solare", "capitolo": 6, "codice": "R-COS-076", "via": "sole",
 		"istruzione": "Arriva con l'accensione della run del Sole, dopo l'apertura del capitolo 6.",
@@ -341,7 +329,7 @@ const VOCI := [
 	{"nome": "Eris", "album": "Sistema Solare", "capitolo": 6, "codice": "R-COS-082", "via": "sole",
 		"istruzione": "Nella run del Sole è il corpo 9 della zona fredda, dopo Haumea: arriva quando il nucleo della zona cresce di 0,0028 masse terrestri.",
 		"arrivo": "Ottenuta nella run del Sole, il corpo 9 della zona fredda."},
-	# Le tre voci dello Sciame di meteore (R-COS-914, sessione 9b-10): l'evento, rara per caso come Berillio-8, con le sue
+	# Le tre voci dello Sciame di meteore (R-COS-914): l'evento, rara per caso come Berillio-8, con le sue
 	# copie (R-COS-648); le Comete al primo tocco (R-COS-083, R-COS-295) e la nube di Oort con le Comete e i quattro giganti
 	# (R-COS-084, R-COS-296), una copia sola. Le prende ricompense_degli_eventi.gd.
 	{"nome": "Comete", "album": "Sistema Solare", "capitolo": 6, "codice": "R-COS-083", "via": "evento",
@@ -388,7 +376,7 @@ const VOCI := [
 	{"nome": "Anelli di Giove", "album": "Sistema Solare", "capitolo": 6, "codice": "R-COS-094", "via": "sole",
 		"istruzione": "Nella run del Sole è il corpo 15 della zona fredda, dopo Ganimede: arriva quando il nucleo della zona cresce di 0,0248 masse terrestri.",
 		"arrivo": "Ottenuta nella run del Sole, il corpo 15 della zona fredda."},
-	# Le quattro voci Isotopi della run del Sole (A-COS-166, sessione 9b-9; capitolo_6.gd): arrivano all'accensione, con il
+	# Le quattro voci Isotopi della run del Sole (A-COS-166; capitolo_6.gd): arrivano all'accensione, con il
 	# loro elemento nella Tavola (R-COS-018, R-COS-019, R-COS-653) o con la riga del potassio accesa (R-COS-020).
 	{"nome": "Uranio-238", "album": "Isotopi", "capitolo": 6, "via": "sole", "codice": "R-COS-018", "elemento_della_tavola": "uranio",
 		"istruzione": "Arriva all'accensione della run del Sole, con l'uranio nella Tavola: è il primo decadimento dell'uranio.",
@@ -402,10 +390,10 @@ const VOCI := [
 	{"nome": "Cloro-36", "album": "Isotopi", "capitolo": 6, "via": "sole", "codice": "R-COS-653", "elemento_della_tavola": "cloro",
 		"istruzione": "Arriva all'accensione della run del Sole, con i primi solidi del disco, se il cloro è nella Tavola.",
 		"arrivo": "Ottenuta all'accensione della run del Sole, con i primi solidi del disco; le copie dopo, quando il cloro della Tavola raddoppia e triplica."},
-	# Le 14 voci dell'album Ragnatela cosmica (docs/cosmo/01-design-album-altri.md, Ragnatela cosmica; sessione 9b-12).
+	# Le 14 voci dell'album Ragnatela cosmica (docs/cosmo/01-design-album-altri.md, Ragnatela cosmica).
 	# Le danno la mappa e il capitolo 7 (ragnatela.gd, capitolo_7.gd), la galassia ellittica il banco; l'Ammasso in
-	# collisione e lo Scontro tra ammassi l'evento del capitolo, che entra con la sessione 9b-13; la Galassia nata dalla
-	# fusione l'orologio del finale, con la 9b-15. Le soglie sono quelle del simulatore (ragnatela.gd).
+	# collisione e lo Scontro tra ammassi l'evento del capitolo; la Galassia nata dalla
+	# fusione l'orologio del finale. Le soglie sono quelle del simulatore (ragnatela.gd).
 	{"nome": "Fondo cosmico", "album": "Ragnatela cosmica", "capitolo": 7, "codice": "R-COS-097", "via": "ragnatela",
 		"istruzione": "Arriva quando si apre il capitolo 7: la run del Sole completata e il censimento galattico a 8.110 masse solari.",
 		"arrivo": "Ottenuta con l'apertura del capitolo 7; le copie dopo, quando il censimento raddoppia e triplica."},
@@ -449,7 +437,7 @@ const VOCI := [
 	{"nome": "Galassia nata dalla fusione", "album": "Ragnatela cosmica", "capitolo": 7, "codice": "R-COS-109", "via": "finale",
 		"istruzione": "Arriverà nel finale, quando l'orologio delle decadi parte: per caso alla decade 10, certa alla 11.",
 		"arrivo": "Ottenuta con l'orologio delle decadi cosmiche."},
-	# Le voci del finale (sessione 9b-15; finale.gd): gli isotopi degli orologi radioattivi e l'idrogeno-1 arrivano
+	# Le voci del finale (finale.gd): gli isotopi degli orologi radioattivi e l'idrogeno-1 arrivano
 	# quando l'orologio delle decadi cosmiche entra nel loro tratto (R-COS-513, R-COS-497); le due voci di Destini stellari
 	# con le loro tappe (R-COS-410, R-COS-413). Il capitolo 8 e il finale (R-COS-242).
 	{"nome": "Samario-147", "album": "Isotopi", "capitolo": 8, "via": "finale", "codice": "R-COS-489", "elemento_della_tavola": "samario",
@@ -520,14 +508,11 @@ const VOCI_DEL_RAGGIO := ["Elementi:berillio", "Elementi:boro", "Litio-6", "Beri
 const VOCI_DEI_CAPITOLI_CHIUSI := {
 	"Isotopi": [["Capitolo 2", 4], ["Capitolo 3", 3], ["Capitolo 6", 4], ["Finale", 11]],
 	"Destini stellari": [["Capitolo 2", 9], ["Capitolo 3", 6], ["Finale", 2]],
-	# Le 18 voci del capitolo 4 (docs/cosmo/01-design-album-altri.md, Galassia): 13 nel prototipo dalla 2.6.0, tutte
-	# dalla 2.7.0.
+	# Le 18 voci del capitolo 4 (docs/cosmo/01-design-album-altri.md, Galassia).
 	"Galassia": [["Capitolo 4", 18]],
-	# Le 14 voci del capitolo 5 (docs/cosmo/01-design-album-altri.md, Pianeti): 12 nel prototipo dalla 2.9.0, tutte dalla
-	# 2.10.0, con il disco di detriti e la Collisione nel disco di detriti.
+	# Le 14 voci del capitolo 5 (docs/cosmo/01-design-album-altri.md, Pianeti).
 	"Pianeti": [["Capitolo 5", 14]],
-	# Le 33 voci del capitolo 6 (docs/cosmo/01-design-album-altri.md, Sistema Solare): 30 nel prototipo dalla 2.12.0,
-	# tutte dalla 2.14.0, con lo Sciame di meteore.
+	# Le 33 voci del capitolo 6 (docs/cosmo/01-design-album-altri.md, Sistema Solare).
 	"Sistema Solare": [["Capitolo 6", 33]],
 }
 
@@ -540,8 +525,8 @@ const MAGNETAR := "Magnetar"
 
 ## La garanzia delle voci rare del reset (A-COS-054, passo 7c del simulatore): ogni voce con la via "rara" arriva per
 ## certo entro 20 tentativi. Il passo viene dalla partenza: partenza + passo x 19 = 1, cioe passo = (1 - partenza) / 19
-## (Album.passo_della_garanzia). Fino alla 2.4.0 il passo era 0,05 per tutte: la Pulsar era certa al tentativo 17, la
-## Supernova magnetorotazionale solo al 21. Numero del simulatore, PARAMETRI['ritaratura']['numeri']
+## (Album.passo_della_garanzia). Con un passo uguale per tutte, voci con partenze diverse sarebbero certe a
+## tentativi diversi. Numero del simulatore, PARAMETRI['ritaratura']['numeri']
 ## ['tentativi_della_certezza'].
 const TENTATIVI_DELLA_CERTEZZA := 20
 

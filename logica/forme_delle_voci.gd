@@ -34,10 +34,10 @@ const MASSA_DEL_NUCLEO := {
 
 ## Le voci di Destini stellari con la loro forma, nella prima prova (R-COS-1303, scelta di design).
 ## "pelle" e "dentro" sono i nomi delle tavolozze della vista; "dentro" e la materia che si vede nello spicchio
-## tolto, con i colori degli strati della stella in sezione (R-COS-783, R-COS-871).
+## tolto, con i colori degli strati della stella in sezione (R-COS-2092, R-COS-871).
 const FORME_DEI_DESTINI := {
 	# Una nana bianca giovane e calda; il nucleo di carbonio e ossigeno ha il colore che ha nella stella
-	# intermedia in sezione (R-COS-871), quello di ossigeno, neon e magnesio il rosa del neon (R-COS-783).
+	# intermedia in sezione (R-COS-871), quello di ossigeno, neon e magnesio il rosa del neon (R-COS-2092).
 	"Nana bianca di carbonio e ossigeno": {"famiglia": "corpo", "pelle": "nana_bianca", "dentro": "carbonio_e_ossigeno"},
 	"Nana bianca di ossigeno, neon e magnesio": {"famiglia": "corpo", "pelle": "nana_bianca",
 		"dentro": "ossigeno_neon_magnesio"},

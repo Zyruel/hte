@@ -375,3 +375,13 @@ func prova_del_salvataggio_del_banco_del_capitolo_4() -> void:
 		vecchio.erase(chiave)
 	var b := Banco.da_dizionario(vecchio)
 	controlla(b.spinta_in_attesa == 0 and not b.spinta_della_run, "un salvataggio di prima non ha spinta")
+
+
+## La riga della galassia nel riepilogo (R-COS-1312): quando la sua cattura lenta non da niente, perche i suoi elementi
+## sono tutti ancora chiusi, la riga non c'e, e non un elenco vuoto.
+func prova_della_riga_della_galassia_senza_elementi() -> void:
+	controlla(PaginaDellaFine.riga_della_galassia({}) == "",
+		"senza elementi la riga non c'e: \"%s\"" % PaginaDellaFine.riga_della_galassia({}))
+	var riga := Nomi.senza_segni(PaginaDellaFine.riga_della_galassia({"bario": NumeroGrande.da(2), "stronzio": NumeroGrande.da(1)}))
+	controlla(riga.ends_with("Nella Tavola: 38 +%s, 56 +%s." % [NumeroGrande.da(1).testo(), NumeroGrande.da(2).testo()]),
+		"con gli elementi la riga li dice in ordine di protoni: %s" % riga)

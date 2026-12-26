@@ -6,9 +6,9 @@ extends RefCounted
 ## voci uniche).
 ##
 ## Le regole: docs/cosmo/01-design-capitolo-7-e-finale.md, sezione Finale (R-COS-306, R-COS-486, R-COS-510 -
-## R-COS-513, R-COS-624 - R-COS-626, R-COS-638, R-COS-658, le tappe da R-COS-406 a R-COS-414 con R-COS-515 e
+## R-COS-513, R-COS-624 - R-COS-626, R-COS-638, R-COS-1837, le tappe da R-COS-406 a R-COS-414 con R-COS-515 e
 ## R-COS-516) e, per il prototipo, la sezione "Il finale nel prototipo". I numeri sono quelli del simulatore
-## (parametri_dei_capitoli.py, capitolo_7), letti il 2026-11-28 (sessione 9b-15): le prove li confrontano con il caso
+## (parametri_dei_capitoli.py, capitolo_7), letti il 2026-11-28: le prove li confrontano con il caso
 ## "finale/numeri".
 ##
 ## Come avanza (R-COS-624): ogni orologio radioattivo conta cio che il suo elemento ha prodotto da quando l'orologio e
@@ -17,7 +17,7 @@ extends RefCounted
 ## cambia il ritmo: qui non si moltiplica nessuna delle due. Al livello k l'orologio esce dalla decade di entrata piu k
 ## meno 1, fino alla fine del tratto; poi entra nel tratto dopo. Il Grande Freddo arriva quando l'orologio esce dalla
 ## decade 100 (R-COS-625): l'orologio si ferma all'era oscura, e il momento a schermo (lo spegnimento, la pagina
-## dell'era oscura e la pagina finale, R-COS-425, R-COS-488) lo fa la vista, una volta sola (sessione 9b-16).
+## dell'era oscura e la pagina finale, R-COS-425, R-COS-488) lo fa la vista, una volta sola.
 
 ## Gli orologi, in ordine (R-COS-510, R-COS-511): la voce dell'album Isotopi, l'elemento che leggono, la quota
 ## dell'isotopo nell'elemento naturale (la scheda la mostra), il tratto di decadi. Il protone legge il totale
@@ -51,7 +51,7 @@ const FUSIONE_CERTA_DALLA := 11
 const VOCE_DEL_PROTONE := "Idrogeno-1"
 ## L'orologio esce dalla decade 100: il Grande Freddo (R-COS-625).
 const GRANDE_FREDDO := 101
-## Dalla decade 11 la mappa e ferma (R-COS-658).
+## Dalla decade 11 i filamenti sono fermi (R-COS-1837).
 const MAPPA_FERMA_DALLA := 11
 ## Le pagine dell'orologio (R-COS-1264): la decade in cui si aprono. L'era oscura non e qui: si apre nel momento del
 ## Grande Freddo, sul nero dello spegnimento, e non dopo il riepilogo come le altre.
@@ -86,8 +86,8 @@ var decade_all_arrivo := {}
 var pagine_da_mostrare: Array = []
 
 
-## La decade dell'orologio all'inizio di un reset ferma la mappa? (R-COS-658: la run che porta l'orologio alla decade
-## 11 fa ancora scorrere la mappa, quelle dopo no.)
+## La decade dell'orologio all'inizio di un reset ferma i filamenti? (R-COS-1837: la run che porta l'orologio alla decade
+## 11 li fa ancora scorrere, quelle dopo no; i nodi accesi continuano a cadere.)
 func mappa_ferma() -> bool:
 	return aperto and decade >= MAPPA_FERMA_DALLA
 
@@ -279,9 +279,9 @@ func verso_la_decade_dopo(p: Partita) -> float:
 	return clampf(radice - livello, 0.0, 1.0)
 
 
-## Cio che l'orologio legge adesso, pesato con la quota dell'isotopo (R-COS-512): per la riga della fila.
-func letto_pesato(p: Partita) -> NumeroGrande:
-	var o: Dictionary = OROLOGI[indice]
+## Cio che un orologio legge, pesato con la quota dell'isotopo (R-COS-512), anche se e gia fatto: la fascia di Futuro
+## lo dice quando la si tocca (R-COS-2080).
+static func letto_dall_orologio(p: Partita, o: Dictionary) -> NumeroGrande:
 	if o.has("copie"):
 		return NumeroGrande.da(p.album.copie_di(String(o["copie"])))
 	return Tavola.totale(p, String(o["elemento"])).per(float(o["quota"]))

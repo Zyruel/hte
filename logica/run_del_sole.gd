@@ -17,7 +17,7 @@ extends RefCounted
 ##
 ## La polvere di ogni zona e sua (R-COS-608, come nel simulatore): quella arrivata prima dei giganti e della zona
 ## fredda, quella dopo della calda. Cosi la polvere che la zona fredda non ha speso resta a lei, e la zona calda parte
-## da zero quando i giganti sono fatti, come nel simulatore (proposta di Claude, sessione 9b-8).
+## da zero quando i giganti sono fatti, come nel simulatore (proposta di Claude).
 
 const FREDDA := Disco.FREDDA
 const CALDA := Disco.CALDA
@@ -60,6 +60,8 @@ var attiva := false
 var polvere_al_secondo := 0.0
 ## Giove che migra: dopo i quattro giganti la polvere della zona calda per questo (R-COS-983). 1 senza il nodo.
 var polvere_dopo_i_giganti := 1.0
+## Polvere della zona fredda (R-COS-1865): il fattore della polvere fino all'ultimo gigante.
+var polvere_fino_ai_giganti := 1.0
 ## Le righe del disco (R-COS-178, R-COS-179, R-COS-191, scelta di design del 2026-11-21: valgono anche qui): magnesio e
 ## silicio sulla zona calda, l'elio sulla fredda finche c'e il gas, cioe fino all'ultimo gigante.
 var crescita_calda := 1.0
@@ -91,10 +93,13 @@ var _nuove: Array = []
 ## sulla massa al secondo dei nuclei, "sole" sulla polvere, "giove" sulla polvere della zona calda dopo i giganti.
 func prepara(totale: float, righe: Dictionary, effetti: Dictionary = {}) -> void:
 	attiva = true
-	polvere_al_secondo = Disco.POLVERE_BASE * totale / Capitolo4.SOGLIA_POLVERE * FATTORE_DELLA_POLVERE
+	# Disco massiccio (R-COS-1864) alza il numero base anche qui.
+	polvere_al_secondo = Disco.POLVERE_BASE * float(effetti.get("disco", 1.0)) * totale / Capitolo4.SOGLIA_POLVERE * FATTORE_DELLA_POLVERE
 	polvere_al_secondo *= float(righe.get("polvere", 1.0))
 	polvere_al_secondo *= float(effetti.get("sole", 1.0))
 	polvere_dopo_i_giganti = float(effetti.get("giove", 1.0))
+	# Polvere della zona fredda (R-COS-1865): la polvere fino all'ultimo gigante, per 1,25 alla L; poi non conta.
+	polvere_fino_ai_giganti = float(effetti.get("zona_fredda", 1.0))
 	crescita_calda = float(righe.get("zona_calda", 1.0))
 	crescita_col_gas = float(righe.get("col_gas", 1.0))
 	massa_in_piu = {FREDDA: float(effetti.get("fredda", 1.0)), CALDA: float(effetti.get("calda", 1.0))}
@@ -132,7 +137,7 @@ func gas_finito() -> bool:
 
 ## La polvere al secondo che arriva adesso, alla zona attiva.
 func polvere_al_secondo_adesso() -> float:
-	return polvere_al_secondo * (polvere_dopo_i_giganti if giganti_fatti() else 1.0)
+	return polvere_al_secondo * (polvere_dopo_i_giganti if giganti_fatti() else polvere_fino_ai_giganti)
 
 
 func polvere_disponibile(zona: String = "") -> float:
@@ -141,22 +146,16 @@ func polvere_disponibile(zona: String = "") -> float:
 
 
 func costo(zona: String, quanti: int = 1) -> float:
-	var somma := 0.0
-	for i in quanti:
-		somma += Disco.COSTO_BASE * pow(Disco.CRESCITA_DEL_COSTO, livelli[zona] + i)
-	return somma
+	return Disco.costo_dal_livello(livelli[zona], quanti)
 
 
 ## Si compra solo la zona attiva (R-COS-608): la run e guidata.
 func puo_comprare(zona: String, quanti: int = 1) -> bool:
-	return attiva and zona == zona_attiva() and polvere_disponibile(zona) + TOLLERANZA * costo(zona, quanti) >= costo(zona, quanti)
+	return attiva and zona == zona_attiva() and Disco.polvere_basta(polvere_disponibile(zona), costo(zona, quanti))
 
 
 func quanti_al_massimo(zona: String) -> int:
-	var n := 0
-	while puo_comprare(zona, n + 1) and n < 1000:
-		n += 1
-	return n
+	return Disco.al_massimo(func(quanti): return puo_comprare(zona, quanti))
 
 
 func secondi_per_pagare(zona: String, quanti: int = 1) -> float:
@@ -328,6 +327,7 @@ func _dopo_i_corpi() -> void:
 
 func a_dizionario() -> Dictionary:
 	return {"attiva": attiva, "polvere_al_secondo": polvere_al_secondo, "polvere_dopo_i_giganti": polvere_dopo_i_giganti,
+		"polvere_fino_ai_giganti": polvere_fino_ai_giganti,
 		"crescita_calda": crescita_calda, "crescita_col_gas": crescita_col_gas, "massa_in_piu": massa_in_piu.duplicate(),
 		"secondi": secondi, "fine_dei_giganti": fine_dei_giganti, "polvere_prodotta": polvere_prodotta.duplicate(),
 		"polvere_spesa": polvere_spesa.duplicate(), "livelli": livelli.duplicate(), "massa": massa.duplicate(),
@@ -341,6 +341,7 @@ static func da_dizionario(d: Dictionary) -> RunDelSole:
 	r.attiva = bool(d.get("attiva", false))
 	r.polvere_al_secondo = float(d.get("polvere_al_secondo", 0.0))
 	r.polvere_dopo_i_giganti = float(d.get("polvere_dopo_i_giganti", 1.0))
+	r.polvere_fino_ai_giganti = float(d.get("polvere_fino_ai_giganti", 1.0))
 	r.crescita_calda = float(d.get("crescita_calda", 1.0))
 	r.crescita_col_gas = float(d.get("crescita_col_gas", 1.0))
 	r.secondi = float(d.get("secondi", 0.0))

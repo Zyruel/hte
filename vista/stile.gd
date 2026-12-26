@@ -1,8 +1,8 @@
 class_name Stile
 extends RefCounted
 ## I colori, il tema e i pezzi di interfaccia che usano tutte le schermate: la Run, la Tavola, gli
-## Album, l'Albero e le finestre. Prima stavano dentro interfaccia.gd; ora che le schermate sono
-## piu di una stanno qui, in un posto solo, cosi hanno tutte lo stesso aspetto (il Plastico, R-GEN-321).
+## Album, l'Albero e le finestre. Le schermate sono piu di una: quei pezzi
+## stanno qui, in un posto solo, cosi hanno tutte lo stesso aspetto (il Plastico, R-GEN-321).
 ##
 ## Tutte le funzioni sono "static": si chiamano sul nome della classe, Stile.bottone("Compra"),
 ## senza creare un oggetto Stile. Servono solo a costruire nodi.
@@ -16,57 +16,37 @@ const C_OMBRA := Color("#0b1120")
 const C_INCHIOSTRO := Color("#f3f1ea")
 const C_SPENTO := Color("#8d9bbd")
 const C_ACCENTO := Color("#ff9a3c")
-const C_ACCENTO_OMBRA := Color("#b25414")
 const C_SU_ACCENTO := Color("#1a1206")
 const C_SECONDO := Color("#5fd0c4")
-## Il pallino di una voce nuova della barra (R-GEN-333).
-const C_PALLINO := Color("#ff5a4e")
 ## Il tassello del numero di un elemento (R-COS-816): chiaro come una casella stampata della tavola,
 ## con il numero scuro. Nessun altro pezzo del gioco ha questo fondo, cosi il numero si stacca.
-const C_TASSELLO_DEL_NUMERO := Color("#f3f1ea")
+const C_TASSELLO_DEL_NUMERO := Color("#f1ecdf")
+const C_LUCE_DEL_TASSELLO := Color("#ffffff")
+const C_OMBRA_DEL_TASSELLO := Color("#cfc6b1")
 const C_NUMERO_NEL_TASSELLO := Color("#141c31")
+## Le scritte di prova sopra il gioco (i fotogrammi al secondo, contatore.gd e schermata_albero.gd): un verde che non e
+## di nessun altro pezzo.
+const C_CONTATORE_DI_PROVA := Color("#7dffb0")
 
 
-## Una lastra piena con lo spessore sotto: il pezzo base del Plastico.
-static func lastra(colore: Color, ombra: Color = C_OMBRA, angolo: int = 6) -> StyleBoxFlat:
+## Il fondo di una schermata intera: il cielo, un colore solo da un bordo all'altro. E il solo riquadro piatto del
+## gioco (R-GEN-548): tutto il resto e di pietra (stile_di_pietra.gd). Il nome "cielo" lo dice alla sua prova.
+static func cielo(colore: Color) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
 	s.bg_color = colore
-	s.set_corner_radius_all(angolo)
-	s.shadow_color = ombra
-	s.shadow_offset = Vector2(0, 5)
-	s.shadow_size = 0
-	s.set_content_margin_all(14)
-	return s
-
-
-## Una lastra scura con il bordo colorato: il bottone del reset (R-GEN-350).
-static func lastra_con_bordo(colore: Color, angolo: int = 6) -> StyleBoxFlat:
-	var s := lastra(C_PANNELLO, C_OMBRA, angolo)
-	s.set_border_width_all(3)
-	s.border_color = colore
-	return s
-
-
-## Una lastra vuota con il bordo tratteggiato non c'e in Godot: si usa un bordo sottile spento.
-## Serve agli strati chiusi di una scheda (R-GEN-313) e alle caselle chiuse.
-static func lastra_chiusa(angolo: int = 6) -> StyleBoxFlat:
-	var s := StyleBoxFlat.new()
-	s.bg_color = Color(C_PANNELLO, 0.4)
-	s.set_corner_radius_all(angolo)
-	s.set_border_width_all(2)
-	s.border_color = C_BORDO
-	s.set_content_margin_all(12)
+	s.set_meta("cielo", true)
 	return s
 
 
 ## Le tre grandezze dei caratteri (R-GEN-345), in punti dello schermo del gioco, largo 720: ogni
 ## scritta ne usa una, anche quelle disegnate a mano sulla scena. Sono il solo posto del gioco con un
 ## numero per la grandezza delle lettere: le schermate scrivono il nome (una prova lo controlla).
-## Sul Nothing Phone (3) un punto e circa 0,6 sp, l'unita delle lettere di Android: Titolo circa 27 sp,
-## Testo 16, Piccolo 13 (F-GEN-096).
-const CARATTERE_TITOLO := 44
-const CARATTERE_TESTO := 26
-const CARATTERE_PICCOLO := 22
+## Sul Nothing Phone (3) un punto e circa 0,6 sp, l'unita delle lettere di Android: Titolo circa 21 sp,
+## Testo 12, Piccolo 11 (F-GEN-096). Sono piccole per scelta (R-GEN-464, scelta di design "Piu spazio per
+## vedere"): Piccolo e anche il minimo.
+const CARATTERE_TITOLO := 34
+const CARATTERE_TESTO := 20
+const CARATTERE_PICCOLO := 18
 ## Nessuna lettera e piu piccola di cosi, neanche il numero e la massa nel tassello (R-GEN-346):
 ## circa 11 sp, la grandezza piu piccola della scala di Material 3.
 const CARATTERE_MINIMO := 18
@@ -127,60 +107,80 @@ static func lettere_del_tassello(dimensione: int, proporzione: float) -> int:
 ## Nothing Phone (3) un punto del gioco e circa 0,61 dp (F-GEN-096): 48 / 0,61 = 79, arrotondato a 80.
 const MISURA_DEL_TOCCO := 80
 ## Il bottone a destra di una riga: la stessa larghezza e la stessa altezza in tutte le liste del
-## gioco, i generatori e l'albero (R-GEN-352). Ci stanno, in due righe, "+1" e il costo piu lungo,
-## "9,99e99" con il tassello di due cifre, a Piccolo, con i margini della lastra.
-const LARGHEZZA_DEL_BOTTONE := 184
+## gioco, i generatori e l'albero (R-GEN-352). Ci sta il costo piu lungo, "9,99e99" con il tassello di due cifre,
+## anche a Testo (139 punti con i caratteri del 2026-12-19), con i margini della lastra (14 per lato): 167, arrotondato
+## a 168; prove_dello_schermo controlla che segua la grandezza delle lettere.
+const LARGHEZZA_DEL_BOTTONE := 168
+## I margini di un bottone, per lato: quelli della pietra del tema (stile_di_pietra.gd).
+const MARGINE_DELLA_LASTRA := 14
 const ALTEZZA_DEL_BOTTONE := MISURA_DEL_TOCCO
-## Il tassello di un resto nella scelta del compagno (R-COS-940): due per riga, alto per cinque righe, il nome lungo
-## della nana bianca rara e "non ancora nell'album", che vanno a capo (prompt 78, sessione C; prima era 130 e la
-## scritta usciva dal bottone).
-const ALTEZZA_DEL_TASSELLO_DEL_COMPAGNO := 180
-## L'albero degli elementi a spirale (prompt 92), in punti a zoom 1 (forma_dell_albero.gd): il raggio di un nodo, il passo
-## tra due elementi della barra, il passo lungo un braccio e la distanza tra le sue due corsie. Due nodi in fila su un
-## braccio, uno per corsia, stanno a circa 74 punti; un nodo e largo 40, con l'arco del livello circa 58. Il tocco prende
-## il nodo piu vicino entro RAGGIO_DEL_TOCCO_DELL_ALBERO, a ogni zoom: cosi un nodo si tocca come vuole il dito
-## (R-GEN-351) anche quando e piccolo.
-const RAGGIO_DEL_NODO_DELL_ALBERO := 20.0
-const PASSO_DELLA_BARRA := 80.0
-const PASSO_DEL_BRACCIO := 58.0
-const CORSIA_DEL_BRACCIO := 46.0
+## L'albero degli elementi, la discesa dentro la stella (R-COS-1925), in punti della discesa, che su uno schermo
+## largo 720 sono i punti del gioco (forma_dell_albero.gd). Il tocco prende il nodo piu vicino entro
+## RAGGIO_DEL_TOCCO_DELL_ALBERO (R-COS-1931): cosi un nodo si tocca come vuole il dito (R-GEN-351) anche quando e piccolo. I
+## solidi hanno il raggio MISURA_DEI_SOLIDI_DELL_ALBERO, dentro cavita di raggio da 40 a 56.
 const RAGGIO_DEL_TOCCO_DELL_ALBERO := 44.0
-## Lo zoom piu vicino; il piu lontano e quello che mette tutta la galassia nello schermo. I bottoni + e - lo cambiano di
-## tanto, la rotella del PC di meno.
-const ZOOM_MASSIMO_DELL_ALBERO := 2.0
-const PASSO_DELLO_ZOOM := 1.4
-const PASSO_DELLA_ROTELLA := 1.12
+## La scheda di un nodo (scheda_nell_albero.gd): la X sta questo tanto sotto l'orlo.
+const SPAZIO_SOTTO_L_ORLO_DELLA_X := 10.0
+const MISURA_DEI_SOLIDI_DELL_ALBERO := 35.0
+## Quanto si scorre oltre la cima dell'ultima zona che si vede, la prima chiusa: ci stanno il suo titolo e un poco del suo
+## buio (R-COS-1938).
+const SPAZIO_DOPO_LA_PRIMA_ZONA_CHIUSA := 300.0
+## A che altezza dello schermo, in parte della sua altezza, arriva il nodo a cui la discesa porta.
+const ALTEZZA_DEL_NODO_DI_ARRIVO := 0.4
+## Lo scorrimento: di quanto va un giro della rotella sul PC; l'inerzia dopo che il dito si alza, quanto della velocita resta
+## dopo un secondo, e sotto quale velocita si ferma, in punti al secondo.
+const PASSO_DELLA_ROTELLA := 120.0
+const INERZIA_DOPO_UN_SECONDO := 0.04
+const VELOCITA_MINIMA_DELL_INERZIA := 30.0
 ## Quanto deve muoversi il dito perche un tocco diventi un trascinamento, in punti dello schermo.
 const SOGLIA_DEL_TRASCINAMENTO := 12.0
-const SPESSORE_DELLE_LINEE_DELL_ALBERO := 3.0
 const TRATTO_DELLE_LINEE_TRATTEGGIATE := 8.0
-## Il colore delle linee dell'albero, e del nodo noto che la metallicita non paga: piu chiaro del bordo, perche si veda
-## sul fondo.
-const C_LINEA_DELL_ALBERO := Color("#7f6fb4")
-## I colori dei nodi dell'albero che non sono quelli del resto del gioco (prompt 111): l'aperto, che di serie e il
-## secondo colore del gioco, e il da scoprire. Cosi la mappa si ricolora senza cambiare le altre schermate.
-const C_NODO_APERTO_DELL_ALBERO := Color("#6fe39a")
-const C_NODO_DA_SCOPRIRE_DELL_ALBERO := Color("#9a8fbf")
-## Lo sfondo della galassia dell'albero (R-COS-1668, R-COS-1669; sfondo_dell_albero.gd), nel modo "Nebulose" scelto sul
-## foglio di prova del prompt 101 (scelta di design, con il motivo "Piu galassia"): i colori del nucleo caldo sulla barra,
-## dei bracci, del loro alone, della polvere scura e delle nebulose; e quanto si vede dove e spenta, da 0 a 1 (scelta di
-## design: il 10%, quasi nero, perche la galassia si scopra accendendola).
-## Il fondo della mappa e quasi nero, piu scuro del fondo delle schermate: la galassia ci si stacca meglio (scelta di
-## design, 2026-12-03: "Lo sfondo può essere anche più buio"). I colori sono quelli della variante "Viola e oro" scelta
-## sul foglio di prova del prompt 111 (scelta di design, con il motivo "Non piu azzurro"): bracci lilla e alone viola
-## al posto dell'azzurro di prima, il nucleo oro piu caldo.
-const C_FONDO_DELLA_GALASSIA := Color("#04050a")
-const C_NUCLEO_DELLA_GALASSIA := Color("#ffb85c")
-const C_BRACCIO_DELLA_GALASSIA := Color("#d2b2ff")
-const C_ALONE_DELLA_GALASSIA := Color("#52337f")
-const C_POLVERE_DELLA_GALASSIA := Color("#07050d")
-const C_NEBULOSA_DELLA_GALASSIA := Color("#ff6fa3")
-const BUIO_DELLA_GALASSIA := 0.1
-## La lastra della temperatura dell'innesco (R-COS-1298): staccata dai lati della scena quanto i bottoni negli
-## angoli in alto, con la barra alta come un pallino della riserva di gas.
+## La larghezza del nome di un nodo, su piu righe, sotto il nodo.
+const LARGHEZZA_DEL_NOME_NELL_ALBERO := 168.0
+## La striscia delle zone in testa alla discesa (R-COS-1932): l'altezza del controllo, quella di un segmento e di quello
+## della zona in cui si e, il raggio del punto dove c'e da comprare.
+const ALTEZZA_DELLA_STRISCIA := 80.0
+const SEGMENTO_DELLA_STRISCIA := 24.0
+const SEGNO_DELLA_ZONA_DI_ADESSO := 44.0
+## Il segno non e mai piu stretto di cosi, o su una zona corta la pietrina lo coprirebbe tutto.
+const LARGHEZZA_MINIMA_DEL_SEGNO := 56.0
+const SPESSORE_DEL_SEGNO_DELLA_ZONA := 4.0
+const RAGGIO_DELLA_PIETRINA_DELLA_STRISCIA := 9.0
+## I colori dei nodi della discesa (R-COS-1928): avorio aperto, l'arancio del gioco (C_ACCENTO) si compra, blu spento noto
+## ma che la metallicita non paga, grigio la gabbia di quello da scoprire. E il colore del numero atomico sulla faccia, per
+## stato.
+const C_NODO_APERTO_DELL_ALBERO := Color("#f3f1ea")
+const C_NODO_NOTO_DELL_ALBERO := Color("#6479b0")
+const C_NODO_DA_SCOPRIRE_DELL_ALBERO := Color("#8d9bbd")
+const C_NUMERO_SUL_NODO_APERTO := Color("#141c31")
+const C_NUMERO_SUL_NODO_DA_COMPRARE := Color("#1a1206")
+const C_NUMERO_SUL_NODO_NOTO := Color("#ffffff")
+const C_NOME_DEL_NODO_DA_COMPRARE := Color("#ffb469")
+## La cavita scavata nella roccia, l'anello verde che si allarga quando un nodo si apre, l'oro del tronco e della raggiera di
+## un processo completo, il verde acqua dell'arco del livello.
+const C_CAVITA_DELL_ALBERO := Color("#0b1120")
+## Un nodo sotto la pietra grande del foglio (R-COS-2066): spento, appena piu chiaro della sua cavita.
+const C_NODO_SOTTO_LA_PIETRA := Color("#1a2440")
+const C_SCOPERTA_DELL_ALBERO := Color("#6fe39a")
+const C_ORO_DELL_ALBERO := Color("#ffc65c")
+## Le gallerie: scure dentro la stella, piu chiare fuori; il filo chiaro verso un nodo aperto e i puntini verso uno chiuso.
+const C_GALLERIA_NELLA_STELLA := Color("#0b1120")
+const C_GALLERIA_FUORI := Color("#1c2742")
+const C_FILO_APERTO := Color("#f3f1ea")
+const C_FILO_CHIUSO := Color("#6f80ab")
+## Il colore delle linee tratteggiate delle seconde vie (R-COS-1444, R-COS-1628).
+const C_SECONDA_VIA := Color("#c8b8ff")
+## Il colore di ogni classe di stella nell'albero (R-COS-1899, R-COS-1900): il bordo della cavita dei nodi che chiedono un
+## elemento che quella classe fa, e le luci in Scegli la stella. Proposta di Claude: la molto massiccia ha l'azzurro della sua
+## stella (#9CBDFF, colori_degli_oggetti.gd); la massiccia e la intermedia non hanno un colore proprio nella Run, la stella e arancio per
+## tutte e due, e qui si distinguono: rosso corallo e oro, lontani dall'arancio di cio che si compra (C_ACCENTO).
+const C_CLASSE_NELL_ALBERO := {"intermedia": Color("#ffd75e"), "massiccia": Color("#ff6a6a"),
+	"molto_massiccia": Color("#9cbdff")}
+## Le scritte in fondo alla scena (la nube, la temperatura dell'innesco): staccate dai lati quanto i bottoni negli
+## angoli in alto.
 const MARGINE_DELLA_SCENA := 16.0
-## L'immagine della voce in cima al blocco B della scheda (R-GEN-408): larga quanto
-## la scheda e alta cosi; il modello riempie l'altezza, e il nucleo piu grande la riempie tutta.
+## L'immagine in cima alla scheda di una voce (R-GEN-491): larga quanto la scheda e alta cosi; il modello riempie
+## l'altezza, e il nucleo piu grande la riempie tutta. Chi e piu largo del riquadro si rimpicciolisce quanto basta.
 const ALTEZZA_DELL_IMMAGINE_DELLA_VOCE := 340
 const ALTEZZA_DELLA_BARRA_DELLA_TEMPERATURA := 14
 ## La linea a tacche di una parte del censimento galattico (R-COS-1314): l'altezza del controllo, lo spessore della
@@ -200,22 +200,70 @@ const C_CENTRO := Color("#ff8f6b")
 ## l'etichetta.
 const C_SPINTA := Color("#aacdff")
 const C_SU_SPINTA := Color("#141c31")
-const SPAZIO_SOTTO_IL_BANCO := 8.0
+## La Run a due viste (R-COS-1964 - R-COS-1975). La scorta grande di uno strato e il numero nel cuore; il margine ai
+## lati dello schermo; il bottone per comprare di uno strato, largo al massimo cosi e al massimo quella parte dello
+## schermo, con la parte gia coperta del costo che riempie la sua faccia; l'inchiostro scuro sugli strati chiari e sul
+## cuore; i simboli accanto alla scorta (meta del lato).
+const CARATTERE_DELLA_SCORTA := 44
+const CARATTERE_DELLE_SCORTE := 30
+const CARATTERE_DEL_CUORE := 60
+const CARATTERE_DEL_TITOLO_DEL_CUORE := 38
+const CARATTERE_DELLA_RUN := 26
+const CARATTERE_SOPRA_DEL_BOTTONE := 24
+const CARATTERE_DEL_COSTO := 26
+## La pagina della fine della run (R-COS-2026): il guadagno in grande al centro dell'esplosione, il suo nome sotto, il
+## nome della fine in alto e le righe.
+const CARATTERE_DEL_GUADAGNO := 128
+const CARATTERE_DEL_NOME_DEL_GUADAGNO := 28
+const CARATTERE_DEL_NOME_DELLA_FINE := 44
+## Il foglio di un nodo dell'albero (R-COS-2012): che cosa fa, e il numero di adesso e di dopo.
+const CARATTERE_DEL_TITOLO_DEL_NODO := 42
+const CARATTERE_DEL_NUMERO_DEL_NODO := 56
+const CARATTERE_DELLE_RIGHE_DELLA_FINE := 24
+const CARATTERE_FORTE_DELLA_FINE := 30
+const C_GUADAGNO := Color("#fff3dc")
+const C_NOME_DEL_GUADAGNO := Color("#ffd9a8")
+const C_SOTTO_LA_FINE := Color("#a3b0d0")
+const C_RIGA_DELLA_FINE := Color("#b4c0dc")
+## Le facce del bottone di uno strato, ottagonale come i tasselli, con la luce da sinistra in alto: l'ombra, la
+## faccia, il filo di luce in alto, lo smusso a sinistra e il centro. Oro se si puo comprare, blu scuro se no.
+const FACCE_DEL_BOTTONE_PRONTO := [Color("#8f420f"), Color("#e07d24"), Color("#ffd3a0"), Color("#ffb768"),
+	Color("#ff9a3c")]
+const FACCE_DEL_BOTTONE_AVORIO := [Color("#8d8571"), Color("#cfc6b1"), Color("#ffffff"), Color("#f7f3e8"),
+	Color("#f1ecdf")]
+const FACCE_DEL_BOTTONE_BLU := [Color("#080c17"), Color("#1a2542"), Color("#46578a"), Color("#33426c"),
+	Color("#26345a")]
+const FACCE_DEL_BOTTONE_SPENTO := [Color("#080c17"), Color("#161f36"), Color("#33405f"), Color("#28334f"),
+	Color("#1b2540")]
+const MARGINE_DELLA_RUN := 24.0
+const LARGHEZZA_DEL_BOTTONE_DELLO_STRATO := 224.0
+const PARTE_DEL_BOTTONE_DELLO_STRATO := 0.36
+const ALTEZZA_DEL_BOTTONE_DELLO_STRATO := 104.0
+const C_PARTE_COPERTA := Color("#8a4a18")
+const C_SU_STRATO_CHIARO := Color("#1a1206")
+const C_PRONTO := Color("#ffb768")
+const C_FRECCIA := Color("#c3cce2")
+## Il bordo della materia oscura: il suo blu (R-GEN-533) sul fondo scuro si legge poco, e a cambiare e il bordo, non il
+## colore. Lo hanno le sue palline nell'album, quanto grandi sono con il bordo, e le sue nubi nell'evento.
+const C_ORLO_DELLA_MATERIA_OSCURA := Color("#8494c4")
+const PALLINA_CON_IL_BORDO := 1.3
+## L'orlo scuro dei protoni e dei neutroni, nelle immagini delle voci e in Futuro: il rosso mattone del protone sulle
+## fasce rosse si legge con quello. E quanto la pallina dell'orlo di un'immagine e piu grande di quella che cerchia.
+const C_ORLO_DEI_NUCLEONI := C_OMBRA
+const PALLINA_DEL_NUCLEO_CON_L_ORLO := 1.15
+const SPESSORE_DEL_BORDO_DELLA_NUBE := 2.0
+const LATO_DEL_SIMBOLO_ACCANTO_ALLA_SCORTA := 18.0
 ## I simboli dei potenziamenti accanto al nome del generatore e nella sua scheda (R-COS-1380, R-COS-1381): meta del
-## lato, cosi il simbolo e largo 26 punti, quanto un tassello del Testo; lo spazio tra due simboli; il colore e
-## l'icona di ogni tipo, come nella tabella di R-COS-1381 (i colori sono proposta di Claude, presi da quelli del gioco).
+## lato, cosi il simbolo e largo 26 punti, quanto un tassello del Testo; lo spazio tra due simboli; il glifo di ogni
+## tipo, con la sua forma e i suoi colori (R-COS-1381, R-COS-1988).
 const LATO_DEL_SIMBOLO := 13.0
 const SPAZIO_TRA_I_SIMBOLI := 6.0
-const COLORE_DEL_POTENZIAMENTO := {
-	Potenziamenti.CLASSE: C_DISCO, Potenziamenti.DESTINI: C_AMMASSI_E_ALONE, Potenziamenti.CNO: C_SECONDO,
-	Potenziamenti.CALORE: C_ACCENTO, Potenziamenti.SPINTA: C_SPINTA, Potenziamenti.FASE_LUNGA: C_SPENTO,
-	Potenziamenti.RIGHE: C_INCHIOSTRO, Potenziamenti.COMPAGNO: C_CENTRO}
 const ICONA_DEL_POTENZIAMENTO := {
 	Potenziamenti.CLASSE: "Classe", Potenziamenti.DESTINI: "Destini", Potenziamenti.CNO: "CNO",
 	Potenziamenti.CALORE: "Calore", Potenziamenti.SPINTA: "Spinta", Potenziamenti.FASE_LUNGA: "FaseLunga",
-	Potenziamenti.RIGHE: "Tavola", Potenziamenti.COMPAGNO: "Compagno"}
+	Potenziamenti.RIGHE: "Righe", Potenziamenti.COMPAGNO: "Compagno"}
 ## Il disco del capitolo 5 (scheda Disco, R-COS-593): la roccia della zona calda, il ghiaccio della zona fredda e il
-## gas, colori del gioco presi dalla pagina di prova della sessione 9b-5; la linea a tacche del nucleo (scelta di
+## gas, colori del gioco presi da una pagina di prova; la linea a tacche del nucleo (scelta di
 ## design, "1: linea a tacche"): l'altezza del controllo con i nomi dei gradini sotto, lo spessore della linea, la
 ## scala in masse terrestri di ogni zona, logaritmica perche i gradini vanno da 1 a 95; la barra del gas.
 const C_ROCCIA := Color("#d9925a")
@@ -227,12 +275,289 @@ const SCALA_DEL_NUCLEO := {"calda": [0.2, 3.0], "fredda": [0.5, 120.0]}
 const ALTEZZA_DELLA_BARRA_DEL_GAS := 10
 ## Lo spazio tra le parti della scheda Disco.
 const SPAZIO_NEL_DISCO := 14
+## La Tavola, la strada che scende (strada_della_tavola.gd, R-COS-2062, R-COS-2063). Il buio sopra la strada; i terreni,
+## una fascia per riga dal rosso al giallo fino al 25, poi la fascia azzurra del ferro, poi la roccia blu dalla prima
+## all'ultima riga; la strada e il filo chiaro; le pietre arrivate, che mancano e chiuse, con il colore del numero.
+const C_SOPRA_LA_STRADA := Color("#05070d")
+const C_TERRENI_DELLA_TAVOLA := ColoriDegliOggetti.STRATI_DELLA_TAVOLA
+const C_TERRENO_DEL_FERRO := ColoriDegliOggetti.FERRO
+## La scritta sulla fascia del ferro, azzurra chiara (R-GEN-526): scura, perche quella bianca non si leggerebbe.
+const C_SCRITTA_SUL_FERRO := C_OMBRA
+const C_ROCCIA_DELLA_PRIMA_RIGA := Color("#2b3a66")
+const C_ROCCIA_DELL_ULTIMA_RIGA := Color("#0f1530")
+const C_LUCE_DEL_TERRENO := Color("#ffe9c9")
+const C_LUCE_DELLE_PIETRE := Color("#fff0d8")
+const C_STRADA := Color("#0b1120")
+const C_FILO_DELLA_STRADA := Color("#fff0b8")
+const C_PIETRA_ARRIVATA := Color("#efe8d6")
+const C_PIETRA_CHE_MANCA := Color("#1f2c50")
+const C_PIETRA_CHIUSA := Color("#0d1428")
+const C_NUMERO_SULLA_PIETRA_ARRIVATA := Color("#1a1206")
+const C_NUMERO_SULLA_PIETRA_CHE_MANCA := Color("#c3cce2")
+const C_NUMERO_SULLA_PIETRA_CHIUSA := Color("#9aa7c9")
+## La larghezza di una pietra arrivata, che manca e chiusa (R-COS-2063).
+const LARGHEZZA_DELLA_PIETRA_ARRIVATA := 92.0
+const LARGHEZZA_DELLA_PIETRA_CHE_MANCA := 76.0
+const LARGHEZZA_DELLA_PIETRA_CHIUSA := 56.0
+const CARATTERE_DELLA_PIETRA := CARATTERE_TITOLO
+const CARATTERE_DELLA_PIETRA_CHIUSA := CARATTERE_DELLA_RUN
+## La strada: cinque pietre per riga; l'altezza di una riga; dove sta la prima; lo spazio in piu dalla riga del ferro,
+## per la sua scritta; di quanto una pietra sale o scende nella riga; il margine ai lati, a schermo largo 720.
+const PIETRE_PER_RIGA := 5
+const PASSO_DELLA_STRADA := 156.0
+const INIZIO_DELLA_STRADA := 92.0
+const SPAZIO_DELLA_FASCIA_DEL_FERRO := 96.0
+const ONDA_DELLA_STRADA := 10.0
+const MARGINE_DELLA_STRADA := 80.0
+const SPESSORE_DELLA_STRADA := 34.0
+const SPESSORE_DEL_FILO := 8.0
+## L'altezza in fondo alla strada per la riga "Dal 95 in poi" e la parte sua in fondo alla coda; l'altezza della scritta
+## sulla fascia del ferro, che a 130 per cento va su tre righe, e il filo che la tiene lontana dalla strada che scende.
+const CODA_DELLA_STRADA := 96.0
+const ALTEZZA_DELLA_RIGA_IN_FONDO := 58.0
+const ALTEZZA_DELLA_SCRITTA_DEL_FERRO := 96.0
+const SPAZIO_TRA_SCRITTA_E_STRADA := 6.0
+## Le facce del terreno: quanto sono larghe e alte, di quanto si spezza il bordo di una fascia, e di quanto si sposta
+## un vertice in mezzo, di lato e in su.
+const FACCIA_DEL_TERRENO := Vector2(144.0, 124.0)
+const ONDA_DEL_TERRENO := 14.0
+## Di quanto il fondo di una fascia di roccia scende sotto la sua quota, oltre l'onda: copre il bordo di cio che segue.
+const CODA_DELLA_FASCIA := 4.0
+const MOSSA_DELLE_FACCE := Vector2(60.0, 44.0)
+## Il bersaglio di una pietra: largo al massimo cosi, meno se le colonne sono piu strette (R-GEN-351: almeno 80).
+const BERSAGLIO_DELLA_PIETRA := Vector2(112.0, 128.0)
+## La barra sotto una pietra arrivata: quanto e larga, quanto e alta, quanto sotto il centro, e la parte piena a zero.
+const BARRA_DELLA_PIETRA := Vector2(72.0, 14.0)
+const DISCESA_DELLA_BARRA := 48.0
+const PIENO_MINIMO_DELLA_BARRA := 16.0
+## L'anello dell'elemento scelto e il bordo della pietra di un nodo comprato e non ancora prodotto (R-COS-1892).
+const RAGGIO_DELL_ANELLO := 58.0
+const SPESSORE_DELL_ANELLO := 6.0
+const STACCO_DEL_BORDO_ACCESO := 5.0
+## In alto nella Tavola (R-COS-2065): la sua altezza, ferma perche la strada non salti, il lato del nucleo, il numero in
+## grande, la larghezza della barra e la sua altezza.
+const ALTEZZA_IN_ALTO_NELLA_TAVOLA := 360.0
+const MARGINE_SOPRA_L_ELEMENTO_SCELTO := 12
+const MARGINE_SOTTO_L_ELEMENTO_SCELTO := 4
+const LATO_DEL_NUCLEO_IN_ALTO := 220.0
+const CARATTERE_DEL_NUMERO_SCELTO := 80
+const BARRA_IN_ALTO := Vector2(328.0, 20.0)
+const SPAZIO_IN_ALTO_NELLA_TAVOLA := 6
+## La pietra al posto del nucleo: il raggio dell'idrogeno, di quanto cresce a ogni protone e il filo che lascia attorno.
+const RAGGIO_DELLA_PIETRA_IN_ALTO := 68.0
+const CRESCITA_DELLA_PIETRA_IN_ALTO := 0.8
+const MARGINE_DELLA_PIETRA_IN_ALTO := 8.0
+## A che altezza della parte visibile arriva la pietra scelta quando la strada si apre su di lei: 0 in cima, 1 in fondo.
+const POSTO_DELLA_PIETRA_SCELTA := 0.4
+
+## Gli album e la scheda di una voce (R-COS-2054 - R-COS-2061, R-GEN-491): le fasce di roccia da un bordo all'altro, con
+## il contenuto dentro i margini della Run. Il colore di un album e quello della sua fascia nell'elenco, dei suoi capitoli
+## e degli strati delle sue voci; gli elementi della Tavola hanno il rosso caldo.
+const C_DELL_ALBUM := {"Elementi": Color("#a83a26"), "Isotopi": Color("#a83a26"), "Destini stellari": Color("#33508f"),
+	"Galassia": Color("#4a3a80"), "Pianeti": Color("#2f6a55"), "Sistema Solare": Color("#8a5320"),
+	"Ragnatela cosmica": Color("#1f5a72")}
+## Le bande degli album chiusi, di un blu spento, a turno; la roccia scura di uno strato chiuso, a turno.
+const C_ALBUM_CHIUSO := [Color("#1a2440"), Color("#161f38"), Color("#0d1326")]
+const C_STRATO_CHIUSO := [Color("#141d38"), Color("#10172d")]
+## Di quanto si scurisce il colore di un album da un capitolo al dopo, e dallo strato 1 allo strato 2.
+const PASSO_DI_SCURO := 0.14
+## Le scritte sulla roccia: quelle piccole, chiare quanto basta su ogni colore; "che cosa da", caldo.
+const C_SOTTO_SULLA_ROCCIA := Color("#e0e4f2")
+const C_CHE_COSA_DA := Color("#ffd9a8")
+## La sagoma di una voce che manca: scura sulla roccia, e sul fondo nero della scheda un blu che si vede.
+const C_SAGOMA_SULLA_ROCCIA := Color(0.043, 0.067, 0.125, 0.82)
+const C_SAGOMA_SUL_BUIO := Color("#26345a")
+const MARGINE_SOPRA_NELLA_FASCIA := 28
+const MARGINE_SOTTO_NELLA_FASCIA := 30
+const SPAZIO_NELLA_FASCIA := 10
+const SPAZIO_NELLA_SCHEDA := 10
+## Le bande dell'elenco degli album: quanto sono alte almeno, aperte e chiuse, quanto e largo il disegno di destra,
+## quanto ne esce dallo schermo e quanto spazio gli lasciano le scritte.
+const ALTEZZA_DELLA_BANDA_DELL_ALBUM := 250.0
+const ALTEZZA_DELLA_BANDA_CHIUSA := 176.0
+const LATO_DEL_DISEGNO_DELL_ALBUM := 260.0
+const LATO_DEL_DISEGNO_CHIUSO := 190.0
+const DISEGNO_FUORI_DALLO_SCHERMO := 50.0
+const SPAZIO_PER_IL_DISEGNO := 170
+## Il disegno di un album chiuso e spento (R-COS-2073): la figura in un blu solo, e le orbite con il loro Sole. Sta
+## tutto dentro lo schermo: piu piccolo, se uscisse come quello di un album aperto si vedrebbe a meta.
+const C_FIGURA_SPENTA := Color("#46598f")
+const C_SOLE_SPENTO := Color("#5268a0")
+## Le caselle di un album: le voci ottenute tre per riga, con la figura grande, quelle che mancano quattro per riga.
+const COLONNE_OTTENUTE := 3
+const COLONNE_MANCANTI := 4
+const FIGURA_OTTENUTA := Vector2(190.0, 150.0)
+const FIGURA_CHE_MANCA := Vector2(130.0, 104.0)
+const SPAZIO_TRA_LE_CASELLE := 8
+## Le tre pietrine degli strati sotto una voce: il raggio e lo spazio tra una e l'altra.
+const RAGGIO_DELLA_PIETRINA := 8.0
+const SPAZIO_TRA_LE_PIETRINE := 6.0
+## Le figure piccole degli album (figure_delle_voci.gd): quante se ne disegnano per fotogramma, quanto oltre il bordo di
+## cio che si vede, e al massimo quante volte piu fitte dei punti.
+const FIGURE_PER_FOTOGRAMMA := 2
+const MARGINE_DELLE_FIGURE := 240.0
+const SCALA_DELLE_FIGURE := 2.0
+## I rimandi in fondo alla scheda, all'elemento nella Tavola e a un isotopo; la parte della run nella barra, piu chiara.
+## Le Impostazioni (R-GEN-497): il foglio di roccia, lo spazio sopra il titolo, la levetta e la punta di una riga.
+const C_FOGLIO_DELLE_IMPOSTAZIONI := Color("#1c2647")
+const MARGINE_SOPRA_NEL_FOGLIO := 40
+const LEVETTA := Vector2(96.0, 40.0)
+const C_LEVETTA_ACCESA := Color("#8d8571")
+const PUNTA_DELLA_RIGA := 14.0
+## Sotto "Importa un codice" il foglio lascia questo vuoto: il campo e i bottoni stanno sopra la tastiera del telefono.
+const ALTEZZA_LASCIATA_ALLA_TASTIERA := 640.0
+
+## Le voci collegate di una scheda, senza riquadro (R-GEN-501).
+const LARGHEZZA_DI_UNA_COLLEGATA := 200.0
+## Le pietre dei tentativi a vuoto di una voce che manca (R-GEN-498).
+const RAGGIO_DELLA_PIETRA_DEI_TENTATIVI := 24.0
+const SPAZIO_TRA_LE_PIETRE_DEI_TENTATIVI := 24.0
+const SPESSORE_DELLA_PIETRA_VUOTA := 4.0
+const C_DELLA_RUN_NELLA_BARRA := Color("#b9efe9")
+## "completo" di un album, e il chiaro di un disegno premuto; le orbite del disegno del Sistema Solare: quanto sono
+## schiacciate e il raggio del pianeta su ognuna, da Mercurio a Nettuno.
+const C_COMPLETO := Color("#8ff0b0")
+const C_PREMUTO := Color(1.0, 1.0, 1.0, 0.1)
+const SCHIACCIAMENTO_DELLE_ORBITE := 0.44
+const RAGGI_DEI_PIANETI_NEL_DISEGNO := [3.0, 5.0, 5.0, 4.0, 11.0, 10.0, 7.0, 7.0]
+## La riga di contorno di uno strato 1, nel colore spento (R-GEN-492); il disegno di una banda, alto rispetto al suo lato;
+## il distacco tra un nome e cio che gli sta sotto; il raggio della pietra di una voce senza immagine, sul suo posto.
+const C_CONTORNO_SULLA_ROCCIA := Color(0.878, 0.894, 0.949, 0.66)
+const ALTO_DEL_DISEGNO_DELL_ALBUM := 0.82
+const SPAZIO_DENTRO_UN_DATO := 2
+const RAGGIO_DELLA_PIETRA_CHE_MANCA := 0.34
+## La barra a punte della scheda di una voce, e quella di una banda dell'elenco.
+const BARRA_NELLA_SCHEDA := Vector2(360.0, 20.0)
+const BARRA_NELLA_BANDA := Vector2(240.0, 16.0)
+## Lo spazio tra due numeri grandi dello strato 2 (R-GEN-493), di lato e in su.
+const SPAZIO_TRA_I_DATI := 16
+const SPAZIO_SOTTO_I_DATI := 18
+const CARATTERE_DEL_NUMERO_DEL_DATO := 36
+const CARATTERE_DEL_NOME_NELLA_SCHEDA := 40
+const CARATTERE_DELLA_FRASE := 26
+const CARATTERE_DELLA_SECONDA_FRASE := 23
+
 ## La linea a tacche della fila dei corpi della run del Sole (linea_della_fila.gd): senza i nomi sotto, piu bassa di
 ## quella del nucleo.
 const ALTEZZA_DELLA_LINEA_DELLA_FILA := 36
-## La linea delle decadi cosmiche della schermata Futuro (R-COS-487): l'altezza e il margine ai due lati.
-const ALTEZZA_DELLA_LINEA_DELLE_DECADI := 64
-const MARGINE_DELLA_LINEA_DELLE_DECADI := 10.0
+## La linea delle decadi cosmiche della schermata Futuro (R-COS-487): l'altezza e il margine ai due lati; la sbarra
+## delle ere sta tra le due quote, il tratto chiaro fino ad adesso in mezzo.
+const ALTEZZA_DELLA_LINEA_DELLE_DECADI := 40
+const MARGINE_DELLA_LINEA_DELLE_DECADI := 14.0
+const SBARRA_DELLE_ERE := Vector2(8.0, 28.0)
+const ALTEZZA_DELLE_TACCHE_DELLE_DECADI := 10.0
+const SPESSORE_DEL_TEMPO_SULLA_LINEA := 8.0
+const RAGGIO_DEL_SEGNO_DI_ADESSO := Vector2(12.0, 20.0)
+
+## Futuro (R-COS-2079 - R-COS-2084): la testa con l'eta in grande, le fasce di roccia che si raffreddano,
+## la strada del tempo e il nucleo di ogni orologio. Le misure sono in punti del gioco, il doppio del disegno.
+const CARATTERE_DELL_ETA := 80
+const CARATTERE_DI_ANNI := 52
+const SPAZIO_PRIMA_DI_ANNI := 18
+const MARGINE_DELLA_TESTA_DEL_FUTURO := 32
+const MARGINE_SOPRA_LA_TESTA_DEL_FUTURO := 24
+const MARGINE_SOTTO_LA_TESTA_DEL_FUTURO := 14
+const SPAZIO_SOPRA_LA_LINEA_DELLE_DECADI := 14
+## I colori delle fasce, una per orologio e l'ultima per l'era oscura: dall'arancio al rosso scuro, al viola, al nero,
+## come un corpo che si raffredda (R-COS-2081).
+const C_FASCE_DEL_FUTURO := [Color("#f3a640"), Color("#b8431f"), Color("#8f3320"), Color("#6a2a2c"), Color("#592635"),
+	Color("#4f253c"), Color("#472440"), Color("#402344"), Color("#3a2248"), Color("#34214a"), Color("#2d1f4a"),
+	Color("#231b46"), Color("#171538"), Color("#0b0d1c")]
+## La fascia dove il tempo non e arrivato: la stessa, spenta.
+const C_FASCIA_SPENTA := Color("#0d1428")
+const QUOTA_DELLA_FASCIA_SPENTA := 0.72
+const C_INCHIOSTRO_SULLA_FASCIA_SPENTA := Color("#aab7d8")
+const C_TEMPO_FATTO := Color("#fff0b8")
+const LARGHEZZA_DELLA_STRADA_DEL_TEMPO := 30.0
+const LARGHEZZA_DEL_TEMPO_FATTO := 8.0
+const BARRA_DEL_FUTURO := Vector2(470.0, 24.0)
+const LARGHEZZA_DELLA_COLONNA_DEI_NUCLEI := 140.0
+const SPAZIO_NELLA_FILA_DEL_FUTURO := 24
+const CENTRO_DEL_NUCLEO := 52.0
+const CENTRO_DEL_NUCLEO_DI_ADESSO := 112.0
+const LATO_DEL_NUCLEO := 104.0
+const LATO_DEL_NUCLEO_DI_ADESSO := 164.0
+const STACCO_DEL_TASSELLO_DEL_NUCLEO := 0.0
+const ALTEZZA_DEL_TASSELLO_DEL_NUCLEO := 34.0
+## Il bordo attorno alle lettere di un nome che sta sopra una strada o sopra i fili di una mappa, del colore del fondo:
+## stacca la scritta senza un riquadro (R-GEN-474).
+const CONTORNO_DEL_NOME := 10
+const ALTEZZA_DELLA_COLONNA := 150.0
+const ALTEZZA_DELLA_COLONNA_DI_ADESSO := 236.0
+## Un tratto lungo almeno cosi ha la fascia piu alta.
+const DECADI_DI_UN_TRATTO_LUNGO := 11
+const ALTEZZA_DELLA_COLONNA_LUNGA := 290.0
+const C_NUCLEO_DA_VENIRE := Color("#3a4a7a")
+const C_TASSELLO_DA_VENIRE := Color(0.5, 0.56, 0.78)
+const C_PROTONE := ColoriDegliOggetti.PROTONE
+const C_PROTONE_SPENTO := ColoriDegliOggetti.PROTONE_SPENTO
+const C_NEUTRONE_NEL_TEMPO := ColoriDegliOggetti.NEUTRONE
+const RAGGIO_DEL_PROTONE := 34.0
+const RAGGIO_DEL_PROTONE_DI_ADESSO := 48.0
+const C_ORLO_DEL_BUCO_NERO := ColoriDegliOggetti.ORLO_DEL_BUCO_NERO
+const C_ORLO_DEL_BUCO_NERO_SPENTO := ColoriDegliOggetti.ORLO_DEL_BUCO_NERO_SPENTO
+const RAGGIO_DEL_BUCO_NERO_NEL_TEMPO := 46.0
+const SPESSORE_DELL_ORLO_DEL_BUCO_NERO := 10.0
+const LATI_DEI_CERCHI_NEL_TEMPO := 14
+## I pochi grani di un nucleo fatto, e i pezzi che lascia quello di adesso, attorno al suo centro.
+const GRANI_DI_UN_NUCLEO_FATTO := [Vector2(-16, 12), Vector2(12, 18), Vector2(0, -10), Vector2(30, -16),
+	Vector2(-34, -18), Vector2(-8, -36), Vector2(36, 22)]
+const RAGGIO_DI_UN_GRANO_DEL_TEMPO := 12.0
+const PEZZI_DEL_NUCLEO_DI_ADESSO := [Vector2(58, -64), Vector2(-56, -70), Vector2(64, 14), Vector2(14, -96)]
+const RAGGIO_DI_UN_PEZZO_DEL_NUCLEO := 9.0
+## Quanto l'orlo scuro (C_ORLO_DEI_NUCLEONI) esce dai grani di Futuro: il protone sulle fasce rosse e il neutrone su
+## quella arancio si leggono con quello.
+const ORLO_DEI_GRANI_DEL_TEMPO := 2.5
+## Quanto sopra la fascia di adesso si ferma la lista quando si apre.
+const SOPRA_ADESSO_NEL_FUTURO := 200
+## Un dito che si alza entro tanti punti da dove si e posato tocca, e non trascina.
+const SPOSTAMENTO_DEL_TOCCO := 20.0
+
+## La Ragnatela (R-COS-2085 - R-COS-2088): il fondo di materia, la mappa a facce e la fascia in basso.
+const C_MATERIA_IN_ALTO := Color("#10203a")
+const C_MATERIA_IN_BASSO := Color("#132c40")
+const FASCE_DEL_FONDO_DI_MATERIA := 5
+const C_FASCIA_DELLA_RAGNATELA := Color("#1f4a5c")
+const BARRA_DELLA_RAGNATELA := Vector2(660.0, 22.0)
+## La punta e l'altezza della freccia tra i due numeri del filamento.
+const FRECCIA_DEL_FLUSSO := Vector2(18.0, 26.0)
+const ALTEZZA_MINIMA_DELLA_MAPPA := 560
+## I vuoti: il raggio in parti di quello del tondo dentro i tre filamenti, chiuso e tutto aperto, e l'orlo.
+const VUOTO_CHIUSO := 0.45
+const VUOTO_APERTO := 0.85
+const ORLO_DEL_VUOTO := 6.0
+const LATI_DEL_VUOTO := 13
+const C_VUOTO_DI_FUORI := Color("#0a1424")
+const C_ORLO_DEL_VUOTO := Color("#2f7f88")
+## I filamenti, fiumi di grani: quanti, quanto larghi (la base e la parte del flusso), la curva e la misura dei grani.
+const GRANI_DEL_FILAMENTO := 400
+const GRANI_DI_UN_FILAMENTO_VUOTO := 80.0
+const GRANI_PER_IL_FLUSSO := 170.0
+const LARGHEZZA_DEL_FILAMENTO := Vector2(16.0, 24.0)
+const CURVA_DEL_FILAMENTO := 18.0
+const GRANO_DEL_FILAMENTO := Vector2(2.6, 3.4)
+const GRANO_IN_PIU_DELLO_SCELTO := 1.4
+const C_FILAMENTO_SCELTO := [Color("#ffaa5a"), Color("#ff8f3a"), Color("#ffd3a0")]
+const C_FILAMENTO_ACCESO := [Color("#7fd6cf"), ColoriDegliOggetti.GALASSIE_DEI_FILI, Color("#4fa8a6")]
+const C_FILAMENTO_SPENTO := [Color("#5a6e96"), Color("#46578a"), Color("#6d80aa")]
+const GRANI_VERSO_FUORI := 9
+const PASSO_VERSO_FUORI := 14.0
+const MOSSA_VERSO_FUORI := 14.0
+const GRANO_VERSO_FUORI := 3.0
+## I nodi: il raggio delle galassie, quante sono (spento, gruppo, ammasso), la loro misura e i colori.
+const RAGGIO_DEL_NODO_SPENTO := 40.0
+const RAGGIO_DEL_NODO_ACCESO := 56.0
+const RAGGIO_DEL_NODO_AMMASSO := 88.0
+const GALASSIE_DI_UN_NODO := [3, 7, 26]
+const GALASSIA_SPENTA := 12.0
+const GALASSIA_ACCESA := Vector2(16.0, 14.0)
+const C_GALASSIA_SPENTA := ColoriDegliOggetti.GALASSIA_SPENTA
+const C_GALASSIE := ColoriDegliOggetti.GALASSIE_DELLA_MAPPA
+const C_NUCLEO_DELLA_GALASSIA := ColoriDegliOggetti.NUCLEO_DELLA_GALASSIA
+const ALONE_DELL_AMMASSO := [84.0, 62.0, 38.0]
+const STACCO_DEL_NOME_DEL_NODO := 16.0
+const STACCO_DELL_ANELLO_DEL_NODO := 10.0
+const SPESSORE_DELL_ANELLO_DEL_NODO_SCELTO := 4.0
 
 
 static func colore_della_parte(parte: String) -> Color:
@@ -251,11 +576,236 @@ const VELO_PIENO_DEL_PROLOGO := 0.58
 const MARGINE_DEL_TESTO_DEL_PROLOGO := 44.0
 ## Quanto e scuro il velo dove e pieno: lascia appena vedere la scena sotto le parole.
 const SCURO_DEL_VELO_DEL_PROLOGO := 0.88
-## Le icone a Lastre (R-GEN-406): il lato delle icone della barra, quello dei bottoni
-## piccoli (l'ingranaggio, il ritorno indietro) e quello del lucchetto nelle righe chiuse, in punti del gioco.
+## I glifi (R-GEN-487): il lato di quelli della barra e di quelli dei bottoni piccoli (l'ingranaggio, il ritorno
+## indietro), in punti del gioco.
 const LATO_DELL_ICONA_DELLA_BARRA := 40.0
 const LATO_DELL_ICONA_DEL_BOTTONE := 50.0
-const LATO_DEL_LUCCHETTO := 28.0
+
+## La fine della run (fine_della_run.gd). Le misure in punti della pagina la schermata le moltiplica per la sua scala.
+const MARGINE_DELLA_FINE := 32.0
+const MARGINE_SOPRA_LA_TESTA_DELLA_FINE := 40.0
+const MARGINE_SOTTO_LA_FINE := 28
+const SPAZIO_NELLA_TESTA_DELLA_FINE := 4
+const DAL_CENTRO_AL_RESTO := 100.0
+const DAL_GUADAGNO_AL_CENTRO := 260.0
+const ALTEZZA_DEL_GUADAGNO := 60.0
+const ALTEZZA_DEL_RESTO_NELLA_FINE := 56.0
+const LATO_DELL_IMMAGINE_NELLA_FINE := 440.0
+const SPAZIO_IN_FONDO_ALLA_FINE := 20
+const SPAZIO_SOPRA_IL_FONDO_DELLA_FINE := 16.0
+const ALTEZZA_MINIMA_DEL_MEZZO_DELLA_FINE := 120.0
+const SPAZIO_TRA_I_PEZZI_DELLA_FINE := 24
+const SPAZIO_TRA_LE_RIGHE_DELLA_FINE := 12
+const SPAZIO_TRA_I_BOTTONI_DELLA_FINE := 12
+const ALTEZZA_DEL_BOTTONE_DELLA_FINE := 104
+const LARGHEZZA_DEL_BOTTONE_DEL_BANCO_NELLA_FINE := 200.0
+const SPAZIO_NELLA_FILA_DELLA_FINE := 8
+const SPAZIO_SOTTO_L_IMMAGINE_DELLA_FINE := 6
+const MISURA_DELLA_COSA_NELLA_FINE := Vector2(128.0, 116.0)
+const SPAZIO_NELL_ACHIEVEMENT_DELLA_FINE := 16
+const SPAZIO_NEL_TESTO_DELL_ACHIEVEMENT := 2
+const LATO_DELLA_STELLA_DELL_ACHIEVEMENT := 56.0
+const SPAZIO_NELLA_STRADA_DELLA_FINE := 8
+const SPAZIO_NELLA_BARRA_DELLA_STRADA := 14
+const MISURA_DELLA_BARRA_DELLA_STRADA := Vector2(240.0, 20.0)
+const LATO_DEL_POSTO_DELLA_STRADA := 32.0
+## La pagina del capitolo nuovo, sopra la fine della run.
+const MARGINE_DELLA_PAGINA_DEL_CAPITOLO := 40
+const MARGINE_SOPRA_IL_CAPITOLO := 160.0
+const SPAZIO_TRA_LE_RIGHE_DEL_CAPITOLO := 16
+const SPAZIO_TRA_LE_MASSE := 8
+const SPAZIO_NELLA_MASSA := 4
+const MISURA_DELLA_FRECCIA_DELLE_MASSE := Vector2(80.0, 40.0)
+const ALTEZZA_DEL_DISEGNO_DELLE_MASSE := 120.0
+## Il foglio "Tutta la run": dove comincia, in parte dell'altezza, e i suoi spazi.
+const CIMA_DEL_FOGLIO_DELLA_RUN := 0.42
+const MARGINE_DEL_FOGLIO_DELLA_RUN := 32
+const MARGINE_SOPRA_IL_FOGLIO_DELLA_RUN := 48
+const MARGINE_SOTTO_IL_FOGLIO_DELLA_RUN := 16
+const SPAZIO_NEL_FOGLIO_DELLA_RUN := 16
+const SPAZIO_TRA_I_BLOCCHI_DEL_FOGLIO := 12
+
+## La barra in basso: il centro del glifo e la riga del nome, e la pietrina di avviso di un bottone.
+const CENTRO_DEL_GLIFO_NELLA_BARRA := 30.0
+const BASE_DEL_NOME_NELLA_BARRA := 70.0
+const LATO_DELLA_PIETRINA_DI_AVVISO := 20.0
+const MARGINE_DELLA_PIETRINA_DI_AVVISO := 4.0
+const SPORGENZA_DELLA_PIETRINA_SUL_GLIFO := 9.0
+
+## La finestra (finestre.gd): quanta parte dell'altezza dello schermo prende al massimo, testa compresa.
+const FINESTRA_ALTA_AL_MASSIMO := 0.72
+## La scena della Run: la scritta della nube in fondo, il numero sul cuore della stella, scorte, spinta e il ritorno.
+const ALTEZZA_DEL_TESTO_DELL_INNESCO := 100.0
+const LARGHEZZA_MASSIMA_DEL_CUORE := 320.0
+## Quanto il nome della fine sta dentro il bordo del cuore, che e a facce.
+const MARGINE_DEL_NOME_NEL_CUORE := 3.0
+## Tra il fondo delle cifre del numero e la cima delle lettere del nome, sul cuore.
+const STACCO_TRA_NUMERO_E_NOME := 6.0
+## Il bordo del colore del cuore attorno a numero e nome: li fa leggere dove sporgono sugli strati scuri.
+const CONTORNO_SUL_CUORE := 4
+const SPAZIO_SOTTO_LA_SPINTA := 6.0
+const SPAZIO_SOTTO_LE_SCORTE := 4.0
+## Attorno alla freccia degli strati: quanto e piu larga della sua scritta, quanto restano dal bordo il Banco e il Disco
+## quando lo schermo e stretto, e quanto la scritta resta staccata da loro (vista_stella.gd).
+const SPAZIO_AI_LATI_DELL_INVITO := 32.0
+const MARGINE_MINIMO_DEI_BOTTONI_DELLA_RUN := 4.0
+const STACCO_DELL_INVITO_DAI_BOTTONI := 8.0
+const LARGHEZZA_DEL_BOTTONE_INDIETRO := 112.0
+const POSTO_DEL_CONTATORE := Vector2(12.0, 12.0)
+
+## Scegli la stella, a tutto schermo (pagina_della_scelta.gd, R-COS-2118 - R-COS-2121): le misure sono quelle del
+## disegno scelto, in punti della scala del gioco, contati dal bordo di sopra (sotto il ritaglio della fotocamera) per
+## una colonna larga 720, al centro degli schermi piu larghi. La colonna, il titolo, la X e l'attesa del bottone valgono
+## per tutte le pagine a tutto schermo (anche il Banco).
+const LARGHEZZA_DELLA_PAGINA := 720.0
+const POSTO_DEL_TITOLO_DELLA_PAGINA := Vector2(32.0, 80.0)
+const POSTO_DELLA_X_DELLA_PAGINA := Rect2(612.0, 60.0, 96.0, 96.0)
+const CARATTERE_DELLA_X := 56
+## L'asse: la linea, e per ogni fascia il centro del corpo, il suo raggio sull'asse e quello della stella in grande.
+## Le grandezze non sono in scala tra loro (R-COS-2117).
+const ASSE_DELLA_SCELTA_X := 96.0
+const CIMA_DELL_ASSE_DELLA_SCELTA := 180.0
+const FONDO_DELL_ASSE_DELLA_SCELTA := 1080.0
+const SPESSORE_DELL_ASSE := 6.0
+const CORPI_DELLA_SCELTA := {
+	Classi.MOLTO_MASSICCIA: {"y": 272.0, "raggio": 80.0, "grande": 204.0},
+	Classi.MASSICCIA: {"y": 504.0, "raggio": 66.0, "grande": 180.0},
+	Classi.INTERMEDIA: {"y": 704.0, "raggio": 42.0, "grande": 130.0},
+	Classi.NANA_ROSSA: {"y": 880.0, "raggio": 24.0, "grande": 86.0},
+	Classi.NUBE_TROPPO_PICCOLA: {"y": 1040.0, "raggio": 18.0, "grande": 68.0},
+}
+## L'anello bianco attorno al corpo scelto, e la massa sotto il corpo.
+const DAL_CORPO_ALL_ANELLO := 12.0
+const SPESSORE_DELL_ANELLO_DELLA_SCELTA := 6.0
+const DAL_CORPO_ALLA_MASSA := 14.0
+const CARATTERE_DELLA_MASSA_SULL_ASSE := 24
+## La stella scelta in grande, e il compagno accanto a lei.
+const CENTRO_DELLA_STELLA_SCELTA := Vector2(488.0, 324.0)
+const POSTO_DEL_COMPAGNO_ACCANTO := Rect2(184.0, 404.0, 128.0, 128.0)
+## Il dettaglio, a destra dell'asse: dove comincia, quanto e largo, quanto resta dalla fascia in basso.
+const POSTO_DEL_TESTO_DELLA_SCELTA := Vector2(216.0, 540.0)
+const LARGHEZZA_DEL_TESTO_DELLA_SCELTA := 476.0
+const DAL_TESTO_ALLA_FASCIA_DELLA_SCELTA := 8.0
+const SPAZIO_NEL_DETTAGLIO_DELLA_SCELTA := 8
+const SPAZIO_NELLE_RIGHE_DELLA_SCELTA := 2
+const SPAZIO_NELLA_RIGA_DELLA_SCELTA := 16
+const FIGURA_DEL_RESTO_NELLA_SCELTA := Vector2(108.0, 108.0)
+## La fascia in basso, con il compagno (compagno_nella_scelta.gd) e il bottone.
+const LARGHEZZA_NELLA_FASCIA_DELLA_SCELTA := 672.0
+const SPAZIO_NEL_COMPAGNO := 6
+const MARGINE_SOPRA_NELLA_FASCIA_DELLA_SCELTA := 22
+const MARGINE_SOTTO_NELLA_FASCIA_DELLA_SCELTA := 26
+const ALTEZZA_DEL_BOTTONE_DELLA_SCELTA := 104.0
+## Lo spazio che la frase del compagno tiene sempre, perche la fascia non salti da un compagno all'altro.
+const ALTEZZA_DELLA_FRASE_DEL_COMPAGNO := 78.0
+## Nessuno e i cinque resti stanno tutti nella fascia (6 x 112 = LARGHEZZA_NELLA_FASCIA_DELLA_SCELTA): nessuno e tagliato.
+const CASELLA_DEL_COMPAGNO := Vector2(112.0, 152.0)
+## Appena Scegli la stella si apre, il bottone in fondo non ascolta per questo tempo: sta dove erano "Nuova stella" e
+## "Scegli la stella", e il secondo tocco di chi ha toccato due volte accenderebbe la stella senza scegliere.
+const SECONDI_PRIMA_DEL_BOTTONE_DI_PAGINA := 0.5
+const FIGURA_DEL_COMPAGNO := 84.0
+const ANELLO_DEL_COMPAGNO := 46.0
+const TRATTINO_DI_NESSUNO := Vector2(40.0, 8.0)
+## Le stelle a facce (sfera_a_facce.gd): la cornice attorno al raggio, le facce, il tono di ognuna e il giro.
+const CORNICE_DELLA_SFERA := 1.06
+const RAGGIO_DELLA_SFERA_FINE := 60.0
+const VOLTE_DELLA_SFERA_GRANDE := 2
+const VOLTE_DELLA_SFERA_PICCOLA := 1
+const SEME_DELLA_SFERA := 41
+const SCARTO_DELLA_SFERA := 0.035
+const TONO_DELLE_FACCE := 0.15
+const GRADI_AL_SECONDO_DELLA_SFERA := 7.0
+const PASSO_DEL_GIRO_DELLA_SFERA := 1.0 / 15.0
+const SECONDI_PER_CAMBIARE_STELLA := 1.2
+
+## Il Banco a tutto schermo (pagina_del_banco.gd, R-COS-2124 - R-COS-2130), nella stessa colonna.
+const POSTO_DEL_SOTTOTITOLO_DEL_BANCO := Vector2(32.0, 140.0)
+const LARGHEZZA_NEL_BANCO := 656.0
+## L'orbita dei due corpi: il centro, i semiassi, la linea. Premendo si stringe fino a DISTANZA_AL_TOCCO, dove i corpi
+## si toccano, e i corpi fanno GIRO_DELLA_SPIRALE radianti sempre piu in fretta; lasciando, tornano indietro piu veloci.
+const CENTRO_DELL_ORBITA := Vector2(360.0, 400.0)
+const ORBITA_DEL_BANCO := Vector2(184.0, 101.0)
+const SPESSORE_DELL_ORBITA := 6.0
+const C_ORBITA := Color("#33426c")
+const CORPO_DEL_BANCO := 176.0
+const ANGOLO_DEI_CORPI := -0.35
+const DISTANZA_AL_TOCCO := 60.0
+const GIRO_DELLA_SPIRALE := 9.0
+const VOLTE_IL_RITORNO := 1.7
+## Il testo sotto i corpi comincia qui; il bottone sta sopra la fascia, staccato, e in mezzo il testo scorre.
+const CIMA_DEL_TESTO_DEL_BANCO := 620.0
+const SPAZIO_NEL_TESTO_DEL_BANCO := 10
+const STACCO_NEL_BANCO := 20.0
+const ALTEZZA_DEL_BOTTONE_DEL_BANCO := 128.0
+const MARGINE_NEL_BOTTONE_DEL_BANCO := 14.0
+const BARRA_DEL_BANCO := Vector2(656.0, 20.0)
+## La fila delle ricette: ogni casella si stringe perche tutte stiano in vista.
+const CASELLA_DEL_BANCO := Vector2(164.0, 164.0)
+const FIGURA_DEL_BANCO := 96.0
+const ANELLO_DEL_BANCO := 62.0
+const C_PRONTA_NEL_BANCO := Color("#ffb768")
+const SEME_DELLA_FASCIA_DEL_BANCO := 23
+## La fascia in fondo alla scheda di una voce, con le voci collegate.
+const SEME_DELLA_FASCIA_DELLE_COLLEGATE := 27
+## La roccia della barra in basso e dei fogli che salgono: nella Run, di un nodo dell'albero, di "Tutta la run".
+const SEME_DELLA_BARRA := 61
+const SEME_DEL_FOGLIO_DELLA_RUN := 63
+const SEME_DEL_FOGLIO_DEL_NODO := 67
+const SEME_DI_TUTTA_LA_RUN := 71
+const SEME_DELLE_FINESTRELLE := 53
+## La sagoma di una collegata che manca: su quella roccia il colore della sagoma sul buio non si vede, e ne serve uno
+## piu chiaro, che si legga anche sulle facce in luce.
+const C_SAGOMA_SULLE_COLLEGATE := Color("#54679c")
+
+## Le schermate, le finestre e le schede: gli spazi tra un pezzo e l'altro e i margini.
+const SPAZIO_NELLA_SCHERMATA := 14
+const SPAZIO_NEL_CORPO_DELLA_SCHERMATA := 12
+const SPAZIO_NELLA_FINESTRA := 14
+const SPAZIO_NELLA_TESTA_DELLA_FINESTRA := 6
+const MARGINE_AI_LATI_DEL_BOTTONE_A_FACCE := 20.0
+const SPAZIO_NEL_PROLOGO := 14
+const SPAZIO_TRA_LA_BARRA_E_L_AIUTO_DEL_PROLOGO := 14.0
+const SPAZIO_NELL_INTESTAZIONE := 2
+## Quanto il segno della fascia dell'intestazione sporge sopra e sotto di lei (intestazione_della_run.gd).
+const SPORGENZA_DEL_SEGNO_SULLA_FASCIA := 4.0
+const SPAZIO_NEI_TESTI_DELLA_TEMPERATURA := 4
+const SPAZIO_TRA_LE_SCORTE := 28
+const SPAZIO_TRA_LE_FILE_DELLE_SCORTE := 6
+const MARGINE_DELLA_SPINTA := 6
+const SPAZIO_NEL_CUORE_DEGLI_STRATI := 2
+const SPAZIO_NELLA_RIGA_DEGLI_STRATI := 10
+const SPAZIO_NELLA_SCHEDA_DEL_FOGLIO := 8
+const SPAZIO_NEL_CONTENUTO_DEL_FOGLIO := 10
+## Lo spazio tra il bordo spezzato di un foglio di roccia e la prima riga.
+const STACCO_SOTTO_IL_BORDO_DELLA_ROCCIA := 8.0
+## La barretta a punte con cui un foglio si tira giu.
+const ALTEZZA_DELLA_BARRETTA_DELLA_MANIGLIA := 8.0
+## Meta della larghezza di una barra di scorrimento: 8 punti in tutto, come quella di Godot.
+const MEZZA_BARRA_DI_SCORRIMENTO := 4
+const SPAZIO_NELLA_SCHEDA_DEL_GENERATORE := 10
+const DISCESA_DEL_SIMBOLO_NELLA_SCHEDA := 2.0
+const SPAZIO_NELLA_ZONA := 4
+const SPAZIO_NEI_TESTI_DELLA_ZONA := 2
+const SPAZIO_TRA_LE_COLONNE_DELL_ELENCO := 10
+## La scena di una ricetta, al centro dell'orbita: sta tra la riga sotto il titolo e il testo.
+const ALTEZZA_DELL_ESPLOSIONE := 440
+## L'albero: la testa, il fondo e la scheda di un nodo.
+const SPAZIO_NELLA_TESTA_DELL_ALBERO := 6
+const SPAZIO_NELLA_RIGA_DELL_ALBERO := 12
+const MARGINE_SOPRA_NELLA_TESTA_DELL_ALBERO := 8
+const MARGINE_DEL_FONDO_DELL_ALBERO := 10
+const SPAZIO_NEL_CONTENUTO_DELLA_SCHEDA_DEL_NODO := 12
+const SPAZIO_NELLA_SCHEDA_DEL_NODO := 10
+const SPAZIO_TRA_I_NUMERI_DEL_NODO := 14
+const MARGINE_DELLE_TACCHE_DEL_NODO := 4.0
+const ALTEZZA_DEI_NODI_AL_BUIO := 34.0
+const SPAZIO_NEL_REQUISITO := 10
+const LATO_DEL_SEGNO_DEL_REQUISITO := 32.0
+## Le pagine dell'orologio delle decadi.
+const MARGINE_DELLA_PAGINA_DELL_OROLOGIO := 56
+const SPAZIO_NELLA_PAGINA_DELL_OROLOGIO := 22
+const SPAZIO_TRA_I_NUMERI_DELL_OROLOGIO := 24
+const SPAZIO_TRA_LE_RIGHE_DELL_OROLOGIO := 6
 ## Il tassello del numero di un elemento (R-COS-816), in proporzione alla grandezza delle lettere del
 ## testo attorno, cosi va bene nella striscia, nelle tabelle e nelle frasi: le lettere del numero,
 ## l'altezza del tassello, il margine ai lati del numero, l'angolo arrotondato; lo stacco e lo spazio
@@ -263,30 +813,51 @@ const LATO_DEL_LUCCHETTO := 28.0
 const TASSELLO_LETTERE := 0.8
 const TASSELLO_ALTEZZA := 1.1
 const TASSELLO_MARGINE := 0.22
-const TASSELLO_ANGOLO := 5
+## Il taglio agli angoli del tassello, in parte della sua altezza, e dove finiscono la faccia in luce e comincia
+## quella in ombra, da sinistra in alto a destra in basso (R-COS-1987).
+const SMUSSO_DEL_TASSELLO := 0.2
+const PARTE_IN_LUCE := 0.3
+const PARTE_IN_OMBRA := 0.72
 const TASSELLO_STACCO := 3.0
+## Nelle scorte il tassello sta a questa distanza dal suo numero (R-COS-2046).
+const STACCO_TRA_TASSELLO_E_SCORTA := 8.0
 ## Le lettere della massa nel tassello di un isotopo, piccole come in "12C".
 const TASSELLO_LETTERE_DELLA_MASSA := 0.6
 
 
-## Il fondo del tassello del numero: una lastra chiara con lo spessore sotto, come le altre del Plastico.
-## "trasparenza" serve alle scritte che salgono, che svaniscono.
-static func lastra_del_tassello(trasparenza: float = 1.0) -> StyleBoxFlat:
-	var s := StyleBoxFlat.new()
-	s.bg_color = Color(C_TASSELLO_DEL_NUMERO, trasparenza)
-	s.set_corner_radius_all(TASSELLO_ANGOLO)
-	s.shadow_color = Color(C_SPENTO, trasparenza)
-	s.shadow_offset = Vector2(0, 2)
-	return s
+## Il fondo del tassello del numero: una pietra d'avorio con gli angoli tagliati e tre facce, con la luce da sinistra in
+## alto (R-COS-1987). "trasparenza" serve alle scritte che salgono, che svaniscono.
+static func disegna_tassello(dove: CanvasItem, spazio: Rect2, trasparenza: float = 1.0) -> void:
+	var s := minf(SMUSSO_DEL_TASSELLO * spazio.size.y, spazio.size.x / 2.0)
+	var a := spazio.position
+	var b := spazio.end
+	var pietra := PackedVector2Array([
+		Vector2(a.x + s, a.y), Vector2(b.x - s, a.y), Vector2(b.x, a.y + s), Vector2(b.x, b.y - s),
+		Vector2(b.x - s, b.y), Vector2(a.x + s, b.y), Vector2(a.x, b.y - s), Vector2(a.x, a.y + s)])
+	dove.draw_colored_polygon(pietra, Color(C_TASSELLO_DEL_NUMERO, trasparenza))
+	# Le due facce ai lati della luce: i tagli sono inclinati, come nel disegno dell'interfaccia (150 gradi).
+	var verso := Vector2(0.5, 0.866)
+	var lungo := verso.dot(spazio.size)
+	for faccia in [[PARTE_IN_LUCE, -1.0, C_LUCE_DEL_TASSELLO], [PARTE_IN_OMBRA, 1.0, C_OMBRA_DEL_TASSELLO]]:
+		var limite: float = verso.dot(spazio.get_center()) + (float(faccia[0]) - 0.5) * lungo
+		var pezzo := _taglia(pietra, verso * float(faccia[1]), limite * float(faccia[1]))
+		if pezzo.size() >= 3:
+			dove.draw_colored_polygon(pezzo, Color(faccia[2], trasparenza))
 
 
-## Il bottone a destra di una riga di una lista: largo uguale in tutta la lista, il testo al centro.
-static func bottone_di_riga(scritta: String, accento: bool = false, larghezza: float = LARGHEZZA_DEL_BOTTONE) -> Button:
-	var b := bottone(scritta, accento)
-	b.custom_minimum_size = Vector2(larghezza, ALTEZZA_DEL_BOTTONE)
-	b.size_flags_horizontal = Control.SIZE_SHRINK_END
-	b.clip_text = true
-	return b
+## La parte di un poligono convesso oltre la riga verso.dot(punto) = limite, dalla parte di "verso".
+static func _taglia(poligono: PackedVector2Array, verso: Vector2, limite: float) -> PackedVector2Array:
+	var fuori := PackedVector2Array()
+	for i in poligono.size():
+		var p := poligono[i]
+		var q := poligono[(i + 1) % poligono.size()]
+		var dp := verso.dot(p) - limite
+		var dq := verso.dot(q) - limite
+		if dp >= 0.0:
+			fuori.append(p)
+		if (dp > 0.0 and dq < 0.0) or (dp < 0.0 and dq > 0.0):
+			fuori.append(p.lerp(q, dp / (dp - dq)))
+	return fuori
 
 
 ## Una cella di una tabella (R-GEN-344). Un nome prende la sua parte di larghezza ("parte", in
@@ -359,22 +930,19 @@ static func margine_alto(finestra: Viewport) -> float:
 	return pixel * finestra.get_visible_rect().size.y / schermo.y
 
 
-## Disegna l'ingranaggio al centro di un bottone: l'icona a Lastre (icone.gd, R-GEN-406). Il carattere ⚙
-## non c'e nel font di Godot, quindi si disegna con i poligoni, come il resto del Plastico.
+## Disegna l'ingranaggio al centro di un bottone: il glifo a facce (icone.gd, R-GEN-487). Il carattere ⚙
+## non c'e nel font di Godot, quindi si disegna con i poligoni, come il resto del gioco.
 static func disegna_ingranaggio(bottone: Button) -> void:
-	Icone.disegna(bottone, "Ingranaggio", bottone.size / 2.0, LATO_DELL_ICONA_DEL_BOTTONE / 2.0, C_INCHIOSTRO)
+	Icone.disegna(bottone, "Ingranaggio", bottone.size / 2.0, LATO_DELL_ICONA_DEL_BOTTONE / 2.0)
 
 
 static func tema() -> Theme:
 	var t := Theme.new()
 	t.default_font = carattere_del_testo()
 	t.default_font_size = CARATTERE_TESTO
-	t.set_stylebox("panel", "PanelContainer", lastra(C_PANNELLO, C_OMBRA, 12))
+	# Ogni riquadro, di ogni controllo, e di pietra (R-GEN-548): qui sotto restano i colori e le lettere.
+	StileDiPietra.nel_tema(t)
 	t.set_color("font_color", "Label", C_INCHIOSTRO)
-	for stato in ["normal", "hover", "focus"]:
-		t.set_stylebox(stato, "Button", lastra(C_TASSELLO))
-	t.set_stylebox("pressed", "Button", lastra(C_BORDO))
-	t.set_stylebox("disabled", "Button", lastra(C_PANNELLO.lightened(0.04)))
 	t.set_color("font_color", "Button", C_INCHIOSTRO)
 	t.set_color("font_hover_color", "Button", C_INCHIOSTRO)
 	t.set_color("font_pressed_color", "Button", C_INCHIOSTRO)
@@ -383,25 +951,16 @@ static func tema() -> Theme:
 	t.set_color("font_disabled_color", "Button", C_SPENTO)
 	# Il bottone d'accento: arancio pieno, per comprare e per il reset.
 	t.set_type_variation("BottoneAccento", "Button")
-	for stato in ["normal", "hover", "focus"]:
-		t.set_stylebox(stato, "BottoneAccento", lastra(C_ACCENTO, C_ACCENTO_OMBRA))
-	t.set_stylebox("pressed", "BottoneAccento", lastra(C_ACCENTO.darkened(0.15), C_ACCENTO_OMBRA))
 	for colore in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
 		t.set_color(colore, "BottoneAccento", C_SU_ACCENTO)
-	# Il bottone del reset: bordo e scritta arancio su fondo scuro, perche l'arancio pieno resti di
+	# Il bottone del reset: bordo e scritta arancio sulla pietra blu, perche l'arancio pieno resti di
 	# "compra" (R-GEN-350).
 	t.set_type_variation("BottoneReset", "Button")
-	for stato in ["normal", "hover", "focus"]:
-		t.set_stylebox(stato, "BottoneReset", lastra_con_bordo(C_ACCENTO))
-	t.set_stylebox("pressed", "BottoneReset", lastra_con_bordo(C_ACCENTO.darkened(0.2)))
-	t.set_stylebox("disabled", "BottoneReset", lastra_con_bordo(C_BORDO))
 	for colore in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
 		t.set_color(colore, "BottoneReset", C_ACCENTO)
 	# Una scelta di un selettore (x1, x10, Max; la scala): accesa ha il fondo chiaro e la scritta scura,
 	# cosi si vede a colpo d'occhio (R-GEN-349).
 	t.set_type_variation("BottoneScelta", "Button")
-	t.set_stylebox("pressed", "BottoneScelta", lastra(C_INCHIOSTRO, C_SPENTO))
-	t.set_stylebox("hover_pressed", "BottoneScelta", lastra(C_INCHIOSTRO, C_SPENTO))
 	for colore in ["font_pressed_color", "font_hover_pressed_color"]:
 		t.set_color(colore, "BottoneScelta", C_FONDO)
 	# Il testo normale di un TestoConTasselli: un Control, non una Label, quindi il colore della Label
@@ -415,6 +974,43 @@ static func tema() -> Theme:
 	t.set_font_size("font_size", "Titolo", CARATTERE_TITOLO)
 	t.set_font("font", "Titolo", carattere_dei_titoli())
 	t.set_color("font_color", "Titolo", C_ACCENTO)
+	# La Run a due viste, con le misure del suo disegno (R-COS-1964 - R-COS-1975): ogni scritta ha il suo nome, la sua
+	# grandezza, il carattere e il colore.
+	for variante in [
+			["Scorta", CARATTERE_DELLA_SCORTA, carattere_dei_numeri(), C_INCHIOSTRO],
+			["ScorteSottoLaStella", CARATTERE_DELLE_SCORTE, carattere_dei_numeri(), C_INCHIOSTRO],
+			["NumeroDelCuore", CARATTERE_DEL_CUORE, carattere_dei_numeri(), C_FONDO],
+			["TitoloDelloStrato", CARATTERE_TITOLO, carattere_dei_titoli(), C_INCHIOSTRO],
+			["TitoloDelCuore", CARATTERE_DEL_TITOLO_DEL_CUORE, carattere_dei_titoli(), C_FONDO],
+			["RunDettaglio", CARATTERE_DELLA_RUN, carattere_del_testo(), C_INCHIOSTRO],
+			["SopraDelloStrato", CARATTERE_SOPRA_DEL_BOTTONE, carattere_dei_titoli(), C_INCHIOSTRO],
+			["CostoDelloStrato", CARATTERE_DEL_COSTO, carattere_dei_numeri(), C_INCHIOSTRO],
+			# La pagina della fine della run.
+			["Guadagno", CARATTERE_DEL_GUADAGNO, carattere_dei_numeri(), C_GUADAGNO],
+			["NomeDelGuadagno", CARATTERE_DEL_NOME_DEL_GUADAGNO, carattere_dei_titoli(), C_NOME_DEL_GUADAGNO],
+			["NomeDellaFine", CARATTERE_DEL_NOME_DELLA_FINE, carattere_dei_titoli(), C_INCHIOSTRO],
+			["SottoLaFine", CARATTERE_DELLE_RIGHE_DELLA_FINE, carattere_del_testo(), C_SOTTO_LA_FINE],
+			["RigaDellaFine", CARATTERE_DELLE_RIGHE_DELLA_FINE, carattere_del_testo(), C_RIGA_DELLA_FINE],
+			["ForteDellaFine", CARATTERE_FORTE_DELLA_FINE, carattere_dei_titoli(), C_INCHIOSTRO],
+			# Il foglio di un nodo dell'albero: che cosa fa, in grande, e il numero di adesso e di dopo.
+			["TitoloDelNodo", CARATTERE_DEL_TITOLO_DEL_NODO, carattere_dei_titoli(), C_INCHIOSTRO],
+			["NumeroDelNodo", CARATTERE_DEL_NUMERO_DEL_NODO, carattere_dei_numeri(), C_INCHIOSTRO],
+			# In alto nella Tavola: il numero dell'elemento scelto, grande, nel suo tassello, e la riga sotto il nome.
+			["NumeroScelto", CARATTERE_DEL_NUMERO_SCELTO, carattere_dei_numeri(), C_INCHIOSTRO],
+			["SottoIlNome", CARATTERE_DELLA_RUN, carattere_del_testo(), C_RIGA_DELLA_FINE],
+			# Gli album e la scheda di una voce (R-GEN-491): sulla roccia e sul fondo buio.
+			["NomeNellaScheda", CARATTERE_DEL_NOME_NELLA_SCHEDA, carattere_dei_titoli(), C_INCHIOSTRO],
+			["CheCosaDa", CARATTERE_DELLE_RIGHE_DELLA_FINE, carattere_dei_titoli(), C_CHE_COSA_DA],
+			["SopraNellaFascia", CARATTERE_PICCOLO, carattere_dei_titoli(), C_SOTTO_SULLA_ROCCIA],
+			["FraseDellaFascia", CARATTERE_DELLA_FRASE, carattere_dei_titoli(), C_INCHIOSTRO],
+			["FraseDelSecondo", CARATTERE_DELLA_SECONDA_FRASE, carattere_del_testo(), C_INCHIOSTRO],
+			["SullaRoccia", CARATTERE_TESTO, carattere_del_testo(), C_INCHIOSTRO],
+			["PiccoloSullaRoccia", CARATTERE_PICCOLO, carattere_del_testo(), C_SOTTO_SULLA_ROCCIA],
+			["NumeroDelDato", CARATTERE_DEL_NUMERO_DEL_DATO, carattere_dei_numeri(), C_INCHIOSTRO]]:
+		t.set_type_variation(variante[0], "Label")
+		t.set_font_size("font_size", variante[0], variante[1])
+		t.set_font("font", variante[0], variante[2])
+		t.set_color("font_color", variante[0], variante[3])
 	t.set_type_variation("Sezione", "Label")
 	t.set_font_size("font_size", "Sezione", CARATTERE_PICCOLO)
 	t.set_color("font_color", "Sezione", C_SECONDO)
@@ -424,17 +1020,22 @@ static func tema() -> Theme:
 	spaziato.base_font = carattere_dei_titoli()
 	spaziato.spacing_glyph = 2
 	t.set_font("font", "Sezione", spaziato)
-	# La barra che si riempie fino alla prossima tappa (R-COS-750).
-	t.set_stylebox("background", "ProgressBar", lastra(C_TASSELLO, C_OMBRA, 4))
-	t.set_stylebox("fill", "ProgressBar", lastra(C_SECONDO, C_OMBRA, 4))
-	# Il campo del codice della partita (A-GEN-095): un incavo scuro, piu basso del pannello, con il testo
-	# piccolo, perche il codice e lungo e non si legge, si copia.
-	for stato in ["normal", "focus", "read_only"]:
-		t.set_stylebox(stato, "TextEdit", lastra_con_bordo(C_FONDO))
+	# Il campo del codice della partita (A-GEN-095): un incavo nella roccia, con il testo piccolo, perche il codice
+	# e lungo e non si legge, si copia.
 	t.set_font_size("font_size", "TextEdit", CARATTERE_PICCOLO)
 	t.set_color("font_color", "TextEdit", C_INCHIOSTRO)
 	t.set_color("font_readonly_color", "TextEdit", C_INCHIOSTRO)
 	t.set_color("font_placeholder_color", "TextEdit", C_SPENTO)
+	return t
+
+
+## Cio che cambia sul foglio di roccia delle finestre: il titolo e chiaro, e le righe piccole e i titoli delle sezioni
+## hanno il colore che si legge sulla roccia. Si mette sul foglio, sopra il tema di sempre, che da tutto il resto.
+static func tema_del_foglio() -> Theme:
+	var t := Theme.new()
+	t.set_color("font_color", "Titolo", C_INCHIOSTRO)
+	for variante in ["TestoPiccolo", "Sezione"]:
+		t.set_color("font_color", variante, C_SOTTO_SULLA_ROCCIA)
 	return t
 
 
@@ -457,22 +1058,11 @@ static func testo(scritta: String, variante: String = "") -> TestoConTasselli:
 	return TestoConTasselli.nuovo(scritta, variante, TestoConTasselli.Modo.A_CAPO)
 
 
-## Mette in un bottone un testo con i tasselli: il bottone non ha piu il suo testo, che non
-## disegnerebbe i tasselli, ma un TestoConTasselli figlio, grande quanto lui meno i margini della
-## lastra e centrato. Si cambia poi il testo del figlio, non quello del bottone.
-static func testo_nel_bottone(b: Button, modo: TestoConTasselli.Modo = TestoConTasselli.Modo.A_CAPO) -> TestoConTasselli:
-	b.text = ""
-	var t := TestoConTasselli.nuovo("", "", modo)
+## Lo stesso testo al centro, che non prende il tocco: in una lista il dito che parte da lui la scorre.
+static func testo_centrato(scritta: String, variante: String = "") -> TestoConTasselli:
+	var t := testo(scritta, variante)
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	t.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	# Le ancore: il figlio segue i bordi del bottone, staccato del margine della lastra.
-	t.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var margine := 10.0
-	t.offset_left = margine
-	t.offset_right = -margine
-	t.offset_top = margine
-	t.offset_bottom = -margine
-	b.add_child(t)
+	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return t
 
 
@@ -497,8 +1087,8 @@ static func sezione(scritta: String) -> TestoConTasselli:
 	return testo(scritta.to_upper(), "Sezione")
 
 
-## Il bottone a destra di una riga, con due righe (R-GEN-352): sopra in grande, sotto in piccolo, e in
-## fondo una barra sottile che si riempie (R-COS-834). I tre pezzi si cambiano con scrivi_nel_bottone.
+## Il bottone a destra di una riga, con due righe (R-GEN-352): sopra in grande, sotto in piccolo. Le due righe si
+## cambiano con scrivi_nel_bottone.
 static func bottone_a_due_righe(accento: bool = false) -> Button:
 	var b := Button.new()
 	if accento:
@@ -518,43 +1108,59 @@ static func bottone_a_due_righe(accento: bool = false) -> Button:
 		t.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		colonna.add_child(t)
 	b.add_child(colonna)
-	var barra := ColorRect.new()
-	barra.color = C_ACCENTO
-	barra.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	barra.anchor_top = 1.0
-	barra.anchor_bottom = 1.0
-	barra.offset_top = -6.0
-	barra.visible = false
-	b.add_child(barra)
 	b.set_meta("sopra", colonna.get_child(0))
 	b.set_meta("sotto", colonna.get_child(1))
-	b.set_meta("barra", barra)
 	return b
 
 
-## Scrive le due righe del bottone e la barra: "quota" da 0 a 1, o meno di 0 per nasconderla. Il colore
-## delle scritte segue lo stato del bottone: scuro sull'arancio pieno, grigio sullo spento.
+# ---------- cambiare solo cio che e cambiato ----------
+# Le schermate si riscrivono quattro volte al secondo (R-GEN-320). Un testo, un "visible" o un "modulate" rimessi
+# uguali Godot li ignora; un colore del tema e un queue_redraw no, e passano di qui.
+
+## Il colore di un controllo si rimette solo se e un altro: rimesso uguale, Godot rifa il tema del controllo, che si
+## ridisegna, e un testo con i tasselli si ricompone.
+static func colore(c: Control, nome: StringName, valore: Color) -> void:
+	if not c.has_theme_color_override(nome) or c.get_theme_color(nome) != valore:
+		c.add_theme_color_override(nome, valore)
+
+
+## Un disegno fatto a mano si rifa solo se cio che disegna e cambiato. "stato" sono i valori che il suo _draw legge:
+## tutti, o resta vecchio. La misura, il tema e il ritorno da nascosto li guarda gia Godot.
+static func ridisegna_se_cambia(c: CanvasItem, stato: Array) -> void:
+	if c.has_meta("disegnato") and c.get_meta("disegnato") == stato:
+		return
+	c.set_meta("disegnato", stato)
+	c.queue_redraw()
+
+
+## Scrive le due righe del bottone. "quota", da 0 a 1, riempie il mezzo di un bottone a facce (R-COS-1970). Il colore
+## delle scritte segue lo stato del bottone: scuro sull'arancio pieno, grigio sullo spento. "scritte", se c'e, e il
+## colore di tutte e due le righe al posto di quello: si dice qui, e non dopo, per non cambiarlo due volte a ogni giro.
 static func scrivi_nel_bottone(b: Button, sopra: String, sotto: String, quota: float = -1.0,
-		colore_sotto: Color = Color(0, 0, 0, 0)) -> void:
+		colore_sotto: Color = Color(0, 0, 0, 0), scritte: Color = Color(0, 0, 0, 0)) -> void:
 	var t_sopra: TestoConTasselli = b.get_meta("sopra")
 	var t_sotto: TestoConTasselli = b.get_meta("sotto")
 	t_sopra.text = sopra
 	t_sotto.text = sotto
 	t_sotto.visible = sotto != ""
-	var colore := C_INCHIOSTRO
-	if b.disabled:
-		colore = C_SPENTO
+	var a_facce := b.has_meta("veste")
+	var delle_scritte := C_INCHIOSTRO
+	if a_facce:
+		# Spento, il bottone a facce e scuro e la scritta resta chiara; la quota riempie il suo mezzo (R-COS-1970).
+		if not b.disabled:
+			delle_scritte = BottoneAFacce.colore_della_scritta(b.get_meta("veste"))
+		var coperta := clampf(quota, 0.0, 1.0)
+		b.set_meta("coperta", coperta)
+		ridisegna_se_cambia(b, [coperta, b.disabled, b.get_meta("veste")])
+	elif b.disabled:
+		delle_scritte = C_SPENTO
 	elif b.theme_type_variation == "BottoneAccento":
-		colore = C_SU_ACCENTO
-	t_sopra.add_theme_color_override("font_color", colore)
-	t_sotto.add_theme_color_override("font_color", colore if colore_sotto.a == 0.0 else colore_sotto)
-	var barra: ColorRect = b.get_meta("barra")
-	barra.visible = quota >= 0.0
-	if quota >= 0.0:
-		barra.anchor_left = 0.0
-		barra.anchor_right = clampf(quota, 0.0, 1.0)
-		barra.offset_left = 0.0
-		barra.offset_right = 0.0
+		delle_scritte = C_SU_ACCENTO
+	if scritte.a != 0.0:
+		delle_scritte = scritte
+		colore_sotto = Color(0, 0, 0, 0)
+	colore(t_sopra, "font_color", delle_scritte)
+	colore(t_sotto, "font_color", delle_scritte if colore_sotto.a == 0.0 else colore_sotto)
 
 
 ## Un riquadro al posto del bottone, della stessa misura, che non si tocca: la spunta "Completo" di un
@@ -575,34 +1181,6 @@ static func riquadro_del_bottone(spunta: bool = false) -> Button:
 	return b
 
 
-## I pallini di un livello o degli strati (R-COS-840, R-COS-844): pieni e verdi quelli raggiunti, vuoti
-## gli altri. Un Control che si disegna da se; "raggio" in punti. Si cambia con cambia_pallini.
-static func pallini(pieni: int, totale: int, raggio: float = 7.0) -> Control:
-	var c := Control.new()
-	c.set_meta("pieni", pieni)
-	c.set_meta("totale", totale)
-	c.custom_minimum_size = Vector2(totale * raggio * 2.8, raggio * 2.6)
-	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	c.draw.connect(func():
-		var quanti_pieni: int = c.get_meta("pieni")
-		for i in int(c.get_meta("totale")):
-			var centro := Vector2(raggio * 1.3 + i * raggio * 2.8, c.size.y / 2.0)
-			if i < quanti_pieni:
-				c.draw_circle(centro, raggio, C_SECONDO)
-			else:
-				c.draw_arc(centro, raggio - 1.0, 0.0, TAU, 20, C_SPENTO, 2.0))
-	return c
-
-
-static func cambia_pallini(c: Control, pieni: int, totale: int) -> void:
-	if c.get_meta("pieni") == pieni and c.get_meta("totale") == totale:
-		return
-	c.set_meta("pieni", pieni)
-	c.set_meta("totale", totale)
-	c.custom_minimum_size.x = totale * c.custom_minimum_size.y / 2.6 * 2.8
-	c.queue_redraw()
-
-
 ## La spunta: due tratti spessi, verdi.
 static func disegna_spunta(dove: CanvasItem, centro: Vector2, lato: float) -> void:
 	var punti := PackedVector2Array([centro + Vector2(-lato, 0.0), centro + Vector2(-lato * 0.35, lato * 0.65),
@@ -610,110 +1188,36 @@ static func disegna_spunta(dove: CanvasItem, centro: Vector2, lato: float) -> vo
 	dove.draw_polyline(punti, C_SECONDO, 5.0)
 
 
-## Il lucchetto di cio che non si puo ancora aprire (R-COS-843, R-COS-845): l'icona a Lastre "Chiusa"
-## (icone.gd, R-GEN-406), larga LATO_DEL_LUCCHETTO.
-static func disegna_lucchetto(dove: CanvasItem, centro: Vector2, colore: Color = C_SPENTO) -> void:
-	Icone.disegna(dove, "Chiusa", centro, LATO_DEL_LUCCHETTO / 2.0, colore)
-
-
-## Una riga bassa con il lucchetto, per cio che non si puo ancora aprire (R-COS-843): il nome a sinistra,
-## a destra che cosa lo apre o quanto manca.
-static func riga_chiusa(nome: String, accanto: String) -> Control:
-	var riga := HBoxContainer.new()
-	riga.custom_minimum_size.y = 64
-	var lucchetto := Control.new()
-	lucchetto.custom_minimum_size = Vector2(40, 0)
-	lucchetto.draw.connect(func(): disegna_lucchetto(lucchetto, Vector2(18.0, lucchetto.size.y / 2.0)))
-	riga.add_child(lucchetto)
-	var n := TestoConTasselli.nuovo(nome, "", TestoConTasselli.Modo.TAGLIA)
-	n.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	n.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	n.add_theme_color_override("font_color", C_SPENTO)
-	riga.add_child(n)
-	var a := TestoConTasselli.nuovo(accanto, "TestoPiccolo", TestoConTasselli.Modo.INTERO)
-	a.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	riga.add_child(a)
-	return riga
-
-
-## Il riquadro tratteggiato che tiene le righe chiuse (R-COS-843).
-static func riquadro_delle_righe_chiuse(righe: Array) -> PanelContainer:
-	var p := PanelContainer.new()
-	var s := lastra_chiusa(8)
-	s.set_content_margin_all(8)
-	p.add_theme_stylebox_override("panel", s)
-	var colonna := VBoxContainer.new()
-	colonna.add_theme_constant_override("separation", 0)
-	for r in righe:
-		colonna.add_child(r)
-	p.add_child(colonna)
-	return p
-
-
-## Una barra di avanzamento sottile, da 0 a 1 (R-COS-841, R-COS-845); con "con_la_run" maggiore di
-## "quota" una parte piu chiara dice cio che la run ha gia prodotto (R-COS-846).
-static func barra_sottile(quota: float, alta: float = 10.0, con_la_run: float = -1.0) -> Control:
+## Una barra a punte, da 0 a 1, come quelle della Tavola: nella scheda di una voce e nelle bande degli album. Sta al
+## centro dello spazio che ha, o a sinistra; con "con_la_run" maggiore di "quota" una parte piu chiara dice cio che la run
+## ha gia prodotto (R-COS-846).
+static func barra_a_punte(quota: float, misura: Vector2, piena: Color, fondo: Color, al_centro := true,
+		con_la_run: float = -1.0) -> Control:
 	var c := Control.new()
 	c.set_meta("quota", quota)
 	c.set_meta("con_la_run", con_la_run)
-	c.custom_minimum_size = Vector2(0, alta)
-	c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	c.custom_minimum_size = Vector2(0, misura.y)
 	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	c.draw.connect(func():
-		var q: float = c.get_meta("quota")
-		var r: float = c.get_meta("con_la_run")
-		c.draw_rect(Rect2(Vector2.ZERO, c.size), C_FONDO)
-		if r > q:
-			c.draw_rect(Rect2(Vector2.ZERO, Vector2(c.size.x * clampf(r, 0.0, 1.0), c.size.y)), Color("#b9efe9"))
-		c.draw_rect(Rect2(Vector2.ZERO, Vector2(c.size.x * clampf(q, 0.0, 1.0), c.size.y)), C_SECONDO))
+		var larga := Vector2(minf(c.size.x, misura.x), misura.y)
+		var posto := Rect2((c.size.x - larga.x) / 2.0 if al_centro else 0.0, 0.0, larga.x, larga.y)
+		# La parte della run in corso sta sotto quella gia nel totale.
+		disegna_una_barra(c, posto, c.get_meta("con_la_run"), C_DELLA_RUN_NELLA_BARRA, fondo)
+		disegna_una_barra(c, posto, c.get_meta("quota"), piena))
 	return c
 
 
-static func cambia_barra(c: Control, quota: float, con_la_run: float = -1.0) -> void:
-	if c.get_meta("quota") == quota and c.get_meta("con_la_run") == con_la_run:
+## Il disegno di una barra a punte in un posto: il fondo, se ne ha uno, e la parte piena, da 0 a 1. Lo usano tutte le
+## barre che dicono una quantita con il loro colore.
+static func disegna_una_barra(c: CanvasItem, posto: Rect2, quota: float, piena: Color,
+		fondo: Color = Color(0, 0, 0, 0)) -> void:
+	if fondo.a > 0.0:
+		c.draw_colored_polygon(PackedVector2Array(StradaDellaTavola.esagono(posto.position, posto.size)), fondo)
+	if quota <= 0.0:
 		return
-	c.set_meta("quota", quota)
-	c.set_meta("con_la_run", con_la_run)
-	c.queue_redraw()
-
-
-## Uno strato della scheda come passo collegato (R-GEN-355, blocco D): a sinistra un cerchio con il
-## numero, pieno se lo strato e aperto, e una linea verso il passo dopo; a destra il nome dello strato e
-## sotto il suo contenuto. Restituisce [la riga, la colonna dove aggiungere il contenuto].
-static func passo(numero: int, nome: String, aperto: bool, ultimo: bool) -> Array:
-	var riga := HBoxContainer.new()
-	riga.add_theme_constant_override("separation", 14)
-	var segno := Control.new()
-	segno.custom_minimum_size = Vector2(40, 40)
-	segno.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	segno.draw.connect(func():
-		var centro := Vector2(20.0, 20.0)
-		if not ultimo:
-			segno.draw_line(Vector2(20.0, 40.0), Vector2(20.0, segno.size.y), C_SECONDO if aperto else C_BORDO, 3.0)
-		if aperto:
-			segno.draw_circle(centro, 18.0, C_SECONDO)
-		else:
-			segno.draw_arc(centro, 16.0, 0.0, TAU, 28, C_SPENTO, 3.0)
-		var font := segno.get_theme_default_font()
-		var cifra := str(numero)
-		var misura := font.get_string_size(cifra, HORIZONTAL_ALIGNMENT_LEFT, -1, CARATTERE_PICCOLO)
-		segno.draw_string(font, centro + Vector2(-misura.x / 2.0, misura.y * 0.3), cifra, HORIZONTAL_ALIGNMENT_LEFT,
-			-1, CARATTERE_PICCOLO, C_FONDO if aperto else C_SPENTO))
-	riga.add_child(segno)
-	var colonna := VBoxContainer.new()
-	colonna.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	colonna.add_theme_constant_override("separation", 4)
-	var titolo := testo(nome)
-	titolo.modo = TestoConTasselli.Modo.INTERO
-	if not aperto:
-		titolo.add_theme_color_override("font_color", C_SPENTO)
-	colonna.add_child(titolo)
-	# Lo spazio sotto il contenuto, dove passa la linea verso il passo dopo.
-	var sotto := Control.new()
-	sotto.custom_minimum_size.y = 4 if ultimo else 14
-	colonna.add_child(sotto)
-	riga.add_child(colonna)
-	return [riga, colonna]
+	var lungo := posto.size.y + (posto.size.x - posto.size.y) * minf(quota, 1.0)
+	c.draw_colored_polygon(PackedVector2Array(StradaDellaTavola.esagono(posto.position, Vector2(lungo, posto.size.y))),
+		piena)
 
 
 ## Lo spazio che stacca un testo dal contenuto sopra di lui, in uno strato della scheda: il testo dello strato 2
@@ -730,97 +1234,46 @@ static func spazio(altezza: float) -> Control:
 	return c
 
 
-## Aggiunge una riga di contenuto a un passo, prima dello spazio in fondo.
-static func nel_passo(colonna: VBoxContainer, cosa: Control) -> void:
-	colonna.add_child(cosa)
-	colonna.move_child(cosa, colonna.get_child_count() - 2)
+## Lo stesso in una riga: uno spazio largo "larghezza".
+static func spazio_di_lato(larghezza: float) -> Control:
+	var c := spazio(0.0)
+	c.custom_minimum_size.x = larghezza
+	return c
 
 
-## Un dato dello strato 2 di una scheda: il nome del campo piccolo, e sotto il valore, che va a capo
-## (R-GEN-360). Il valore puo essere una frase lunga ("Dalla fusione completa del silicio: ..."), che
-## accanto al nome uscirebbe dallo schermo del telefono. Il valore arriva gia con i nomi del Cosmo.
-static func dato(nome: String, valore: String) -> VBoxContainer:
-	var colonna := VBoxContainer.new()
-	colonna.add_theme_constant_override("separation", 2)
-	colonna.add_child(testo(nome, "TestoPiccolo"))
-	colonna.add_child(testo(valore))
-	return colonna
+## La punta a destra di una riga che si tocca: verso destra, o in giu se cio che apre e aperto.
+static func disegna_la_punta(riga: Control, in_giu: bool = false) -> void:
+	var lato := PUNTA_DELLA_RIGA
+	var q := Vector2(riga.size.x - lato, riga.size.y / 2.0)
+	var punti := [Vector2(-lato / 2.0, -lato), Vector2(lato / 2.0, 0), Vector2(-lato / 2.0, lato)]
+	if in_giu:
+		punti = [Vector2(-lato, -lato / 2.0), Vector2(0, lato / 2.0), Vector2(lato, -lato / 2.0)]
+	riga.draw_colored_polygon(PackedVector2Array(punti.map(func(p): return q + p)), C_SOTTO_SULLA_ROCCIA)
 
 
-## Il bottone per tornare indietro, in testa a una scheda o a un album (R-GEN-355, blocco A): la freccia a
-## Lastre (icone.gd, R-GEN-406), alto e largo quanto vuole il dito (R-GEN-351).
+## Il bottone per tornare indietro, in testa a una scheda o a un album (R-GEN-491): la freccia a
+## facce (icone.gd, R-GEN-487), alto e largo quanto vuole il dito (R-GEN-351).
 static func bottone_indietro() -> Button:
 	var b := bottone("")
 	b.custom_minimum_size = Vector2(MISURA_DEL_TOCCO, MISURA_DEL_TOCCO)
-	b.draw.connect(func(): Icone.disegna(b, "Indietro", b.size / 2.0, LATO_DELL_ICONA_DEL_BOTTONE / 2.0, C_INCHIOSTRO))
+	b.draw.connect(func(): Icone.disegna(b, "Indietro", b.size / 2.0, LATO_DELL_ICONA_DEL_BOTTONE / 2.0))
 	return b
-
-
-## Un blocco di una scheda con il suo titolo di sezione, sopra un riquadro (blocchi C ed E).
-static func riquadro_semplice() -> Array:
-	var p := PanelContainer.new()
-	p.add_theme_stylebox_override("panel", lastra(C_PANNELLO, C_OMBRA, 10))
-	var colonna := VBoxContainer.new()
-	colonna.add_theme_constant_override("separation", 8)
-	p.add_child(colonna)
-	return [p, colonna]
-
-
-## Un pezzo della striscia: il numero di un elemento nel suo tassello e la quantita, "{2}: 1,2e4".
-static func chip(scritta: String) -> Control:
-	var l := TestoConTasselli.nuovo(scritta, "", TestoConTasselli.Modo.INTERO)
-	var sfondo := PanelContainer.new()
-	var s := lastra(C_TASSELLO, C_OMBRA, 4)
-	s.set_content_margin_all(8)
-	sfondo.add_theme_stylebox_override("panel", s)
-	sfondo.add_child(l)
-	return sfondo
-
-
-## Il riquadro di uno strato di una scheda (R-GEN-313): un titolo con lo stato accanto, e sotto il
-## contenuto. Uno strato chiuso ha il bordo e il fondo spento. Si riempie con riga() e campo().
-static func riquadro(nome: String, stato: String, aperto: bool) -> PanelContainer:
-	var p := PanelContainer.new()
-	p.add_theme_stylebox_override("panel",
-		lastra(C_PANNELLO, C_OMBRA, 8) if aperto else lastra_chiusa(8))
-	var colonna := VBoxContainer.new()
-	colonna.add_theme_constant_override("separation", 6)
-	var testa := HBoxContainer.new()
-	var titolo := testo(nome)
-	# In una riga orizzontale un testo che va a capo si stringe e si allunga in altezza: qui non va a capo.
-	titolo.modo = TestoConTasselli.Modo.INTERO
-	titolo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	if not aperto:
-		titolo.add_theme_color_override("font_color", C_SPENTO)
-	testa.add_child(titolo)
-	var accanto := testo(stato, "TestoPiccolo")
-	accanto.modo = TestoConTasselli.Modo.INTERO
-	testa.add_child(accanto)
-	colonna.add_child(testa)
-	p.add_child(colonna)
-	return p
-
-
-## Aggiunge una riga di testo piccolo a un riquadro.
-static func riga(riquadro_: PanelContainer, scritta: String, variante: String = "TestoPiccolo") -> void:
-	riquadro_.get_child(0).add_child(testo(scritta, variante))
-
-
-## Aggiunge a un riquadro un campo con il suo valore: "Massa   —".
-static func campo(riquadro_: PanelContainer, nome: String, valore: String) -> void:
-	var r := HBoxContainer.new()
-	var n := testo(nome, "TestoPiccolo")
-	n.modo = TestoConTasselli.Modo.INTERO
-	n.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	r.add_child(n)
-	var v := TestoConTasselli.nuovo(valore, "", TestoConTasselli.Modo.INTERO)
-	r.add_child(v)
-	riquadro_.get_child(0).add_child(r)
 
 
 ## Un numero con un decimale e la virgola italiana: 16,0.
 static func decimale(x: float) -> String:
 	return ("%.1f" % x).replace(".", ",")
+
+
+## Una massa in masse solari, con la virgola italiana: "26,8", ma "2" se e tonda e "0,08" se e piccola (R-COS-1908,
+## R-COS-1912). Sotto 1 servono due cifre, e oltre un decimale.
+static func massa_solare(x: float) -> String:
+	if x < 1.0:
+		return ("%.3f" % x).rstrip("0").replace(".", ",") if x < 0.1 else ("%.2f" % x).rstrip("0").replace(".", ",")
+	var t := "%.1f" % x
+	if t.ends_with(".0"):
+		return t.substr(0, t.length() - 2)
+	return t.replace(".", ",")
 
 
 ## Un fattore di un potenziamento, nella scheda del generatore (R-COS-1378): "×1,5", "×3,38". Lo scrive la logica

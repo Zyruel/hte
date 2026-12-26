@@ -238,11 +238,11 @@ func prova_dei_numeri_negli_effetti_dei_nodi() -> void:
 		# L'Arricchimento: la somma dei livelli di partenza, 5 + 5 + 2 e 10 + 10 + 4 + 2.
 		["arricchimento", 1, "La run parte con livelli già comprati: 12 " + Nomi.livello_dopo("26") + "."],
 		["tocco_gas", 1, "di 3 " + Nomi.livello_dopo("6") + " secondi"],
-		["tocco_calore", 0, "fino a +0% " + Nomi.livello_dopo("+10%") + "."],
+		["tocco_calore", 0, "fino a +0% " + Nomi.livello_dopo("+10%") + ";"],
 		["tocco_pulsazione", 3, "dà 1,5 secondi"],
 		["grumo_raccolta", 3, "3 " + Nomi.livello_dopo("4") + " su dieci"],
-		["grumo_ricompensa", 2, "porta gas ×1,3 " + Nomi.livello_dopo("×1,45") + "."],
-		["berillio_frequenza", 10, "l'attesa è ×0,512."],
+		["grumo_ricompensa", 2, "gas ×1,3 " + Nomi.livello_dopo("×1,45") + "."],
+		["berillio_frequenza", 10, "attesa ×0,512."],
 		["accensione_precoce", 2, "con 128 " + Nomi.livello_dopo("102,4") + " d'idrogeno"],
 		["crescita_per_accrescimento", 1, "consuma 23 " + Nomi.livello_dopo("21") + " buchi neri"],
 		["compagna_larga", 0, "tiene il 34% " + Nomi.livello_dopo("56%") + " della polvere"],
@@ -254,10 +254,12 @@ func prova_dei_numeri_negli_effetti_dei_nodi() -> void:
 	for c in casi:
 		var testo := Albero.effetto_del_nodo(c[0], c[1])
 		controlla(String(c[2]) in testo, "%s al livello %d dice \"%s\": \"%s\"" % [c[0], c[1], c[2], testo])
-	# La Riserva di gas dice la riserva e la ricarica di tocco.gd.
+	# La Pioggia di gas dice che i tocchi non finiscono e quanti ne fa il dito che tiene premuto, e non parla di riserva.
 	var gas := Albero.effetto_del_nodo("tocco_gas", 1)
-	controlla(("tiene %d tocchi" % int(Tocco.RISERVA_MASSIMA)) in gas and ("ogni %d secondi" % int(Tocco.RICARICA_SECONDI)) in gas,
-		"la Riserva di gas dice la riserva e la ricarica: \"%s\"" % gas)
+	controlla(("ne fa %d al secondo" % int(RegoleCapitolo1.TAP_AL_SECONDO)) in gas and "senza limite" in gas and not "riserva" in gas.to_lower(),
+		"la Pioggia di gas dice i tocchi al secondo e che non finiscono: \"%s\"" % gas)
+	controlla("di 30" in Albero.effetto_del_nodo("tocco_gas", 10) and "Pioggia di gas" == String(Albero.dati_del_nodo("tocco_gas")["nome"]),
+		"al livello 10 la Pioggia di gas dice 30 secondi")
 	# A schermo il segno del livello dopo diventa un pezzo a parte, che la vista scrive in celeste; senza segni resta il
 	# testo tra parentesi.
 	controlla(Nomi.senza_segni(Albero.effetto_del_nodo("cno", 3)) == "Fusione dell'idrogeno produce ×3,38 (×5,06).",
@@ -278,8 +280,8 @@ func prova_dei_numeri_dei_nodi_con_gli_elementi_comprati() -> void:
 	var innesco_con := Nomi.senza_segni(Albero.effetto_del_nodo("innesco", 1, a))
 	var gas_con := Nomi.senza_segni(Albero.effetto_del_nodo("tocco_gas", 1, a))
 	var venti_con := Nomi.senza_segni(Albero.effetto_del_nodo("venti", 1, a))
-	controlla("dura 25 " in innesco and "dura 20 " in innesco_con,
-		"lo zolfo accorcia l'innesco da 25 a 20 secondi: \"%s\" e \"%s\"" % [innesco, innesco_con])
+	controlla("dura 25 " in innesco and "dura 12,5 " in innesco_con,
+		"lo zolfo accorcia l'innesco da 25 a 12,5 secondi: \"%s\" e \"%s\"" % [innesco, innesco_con])
 	controlla(gas != gas_con, "il fluoro cambia i secondi di gas: \"%s\" e \"%s\"" % [gas, gas_con])
 	controlla(venti != venti_con, "il fosforo cambia i venti: \"%s\" e \"%s\"" % [venti, venti_con])
 	# Senza l'albero della partita, e con l'albero senza elementi, il testo e lo stesso.
@@ -321,3 +323,105 @@ func prova_del_diametro_della_magnetar() -> void:
 		"la riga della magnetar dice che il suo raggio non e misurato: e un'Ipotesi (R-GEN-357)")
 	controlla(dati["Supernova magnetorotazionale"]["Dimensione"].ends_with("; al centro resta una magnetar di circa 25 km"),
 		"la magnetar della supernova magnetorotazionale ha circa 25 km (F-COS-1116)")
+
+
+## Tre frasi troppo nette o incoerenti corrette il 2026-12-24: il ferro non dice piu che fonderlo non da energia, perche
+## un nucleo di elio aggiunto al ferro ne libera ancora (F-COS-1949); un filamento e largo "di solito" fino a una ventina
+## di milioni di anni luce, con pochi piu larghi (F-COS-1747).
+func prova_dei_fatti_corretti_il_2026_12_24() -> void:
+	var ferro: String = Tavola.testi("ferro")["riga"]
+	controlla(not ferro.contains("non dà più energia") and ferro.contains("la fusione finisce qui"),
+		"il ferro: la fusione nelle grandi stelle finisce li, non che fonderlo non dia energia (R-COS-1110): " + ferro)
+	var dati: Dictionary = DatiDelloStrato2.DATI_DELLO_STRATO_2
+	controlla(dati["Filamento"]["Quanto è grande"].contains("largo di solito fino a una ventina di milioni"),
+		"il filamento e largo di solito fino a una ventina di milioni di anni luce (F-COS-1747)")
+
+
+## Un corpo del Sistema Solare che dice la distanza in chilometri e poi in unita astronomiche dice la stessa distanza:
+## la seconda e la prima divisa per 149,598 milioni di km, arrotondata alle cifre scritte. Nettuno diceva 4.515 milioni
+## di km e 30,1 unita, prese da due tabelle diverse (F-COS-1681).
+func prova_che_le_distanze_in_due_unita_tornino() -> void:
+	var forma := RegEx.create_from_string("^([\\d.,]+) milioni di km(?: in media)?, ([\\d,]+) unità astronomiche")
+	var storte := []
+	var quante := 0
+	for voce: String in DatiDelloStrato2.DATI_DELLO_STRATO_2:
+		var trovato := forma.search(String(DatiDelloStrato2.DATI_DELLO_STRATO_2[voce].get("Distanza dal Sole", "")))
+		if trovato == null:
+			continue
+		quante += 1
+		var km := trovato.get_string(1).replace(".", "").replace(",", ".").to_float()
+		var scritte := trovato.get_string(2)
+		var cifre := scritte.get_slice(",", 1).length() if "," in scritte else 0
+		if not is_equal_approx(snappedf(km / 149.598, pow(10.0, -cifre)), scritte.replace(",", ".").to_float()):
+			storte.append("%s: %.3f, scritto %s" % [voce, km / 149.598, scritte])
+	controlla(quante >= 7 and storte.is_empty(), "le distanze in due unita tornano: %d corpi, storte %s" % [quante, storte])
+
+
+## Dove il nome di un elemento diventa un numero, l'articolo e la preposizione davanti seguono il numero letto: davanti a
+## uno, otto, undici e agli ottanta si elide ("l'8", "dall'83"), davanti agli altri no ("il 16", "dal 51"). "d'" diventa
+## "di". Vale anche per un testo composto con il tassello gia fatto, perche il conto sta in Nomi.pezzi.
+func prova_degli_articoli_davanti_ai_tasselli() -> void:
+	var casi := [
+		["dall'antimonio che decade", "dal 51 che decade"],
+		["nasce dallo iodio", "nasce dal 53"],
+		["più pesante del bismuto", "più pesante dell'83"],
+		["200 d'idrogeno", "200 di 1"],
+		["L'ossigeno, con il carbonio", "L'8, con il 6"],
+		["Lo zolfo e l'idrogeno", "Il 16 e l'1"],
+		["Dello zinco e del torio", "Del 30 e del 90"],
+		["il sodio, nel sodio, al sodio, sul sodio", "l'11, nell'11, all'11, sull'11"],
+		["uno zolfo ed elio", "un 16 e 2"],
+		["ad argon ed ossigeno", "a 18 ed 8"],
+		["la quota del Carbonio-12", "la quota del 6, massa 12"],
+		["l'universo e il disco", "l'universo e il disco"],
+	]
+	for c in casi:
+		var t := Nomi.senza_segni(Nomi.nel_testo(c[0]))
+		controlla(t == c[1], "\"%s\" si legge \"%s\": \"%s\"" % [c[0], c[1], t])
+	# Un testo composto nel codice, senza passare da nel_testo: conta lo stesso.
+	controlla(Nomi.senza_segni("Il %s ha brillato" % Nomi.numero("mercurio")) == "L'80 ha brillato",
+		"l'articolo si aggiusta anche davanti a un tassello messo dal codice: %s" % Nomi.senza_segni("Il %s ha brillato" % Nomi.numero("mercurio")))
+
+
+## Lo stesso davanti a un numero che il codice scrive senza tassello e senza percento: la data di un codice di
+## salvataggio, i secondi del cloro, il livello del prossimo raddoppio.
+func prova_degli_articoli_davanti_ai_numeri_scritti_dal_codice() -> void:
+	for c in [["il", "8", "l'"], ["il", "25", "il "], ["dal", "1,2", "dall'"], ["dal", "12,5", "dal "], ["al", "800", "all'"],
+			["dal", "11000", "dall'"], ["il", "1000", "il "]]:
+		var forma := Nomi.davanti_al_numero(c[0], c[1])
+		controlla(forma == c[2], "davanti a %s \"%s\" si scrive \"%s\": \"%s\"" % [c[1], c[0], c[2], forma])
+	var p := _partita_di_oggi()
+	p.secondi_all_accensione = 80.0
+	var cloro := EffettiDegliElementi.prima_e_dopo(p, "cloro")
+	controlla(cloro.ends_with("invece che dall'80."), "i secondi del cloro: %s" % cloro)
+	var raddoppio := SchedaDelGeneratore.riga_del_raddoppio(800)
+	controlla(raddoppio.ends_with("il prossimo all'800"), "il livello del raddoppio: %s" % raddoppio)
+	controlla(SchedaDelGeneratore.riga_del_raddoppio(50).ends_with("il prossimo al 50"), "davanti a 50 resta \"al\"")
+	# A mezzogiorno UTC il giorno e lo stesso in quasi ogni fuso. Il primo del mese si legge "il primo".
+	for c in [[8, "Codice fatto l'08/12/2026"], [1, "Codice fatto il 01/12/2026"], [23, "Codice fatto il 23/12/2026"]]:
+		var istante := Time.get_unix_time_from_datetime_dict({"year": 2026, "month": 12, "day": c[0], "hour": 12, "minute": 0,
+			"second": 0})
+		var riga := Interfaccia.riga_del_codice(istante, "1.0")
+		controlla(riga.begins_with(c[1]) and riga.ends_with(", con la versione 1.0."), "la data del codice: %s" % riga)
+
+
+## Lo stesso davanti a una percentuale, che si legge come il suo numero: "l'80%", "il 30%", "l'1,5%" e, davanti a zero,
+## "lo 0,5%". Il mille si legge con una consonante ("il 1.000%"), undicimila e ottocento con una vocale.
+func prova_degli_articoli_davanti_alle_percentuali() -> void:
+	var casi := [
+		["cresciuto del 80%", "cresciuto dell'80%"],
+		["cresciuto del 8,5%", "cresciuto dell'8,5%"],
+		["rendono il 11% in più", "rendono l'11% in più"],
+		["dal 1% al 85%", "dall'1% all'85%"],
+		["il 0,5% del totale", "lo 0,5% del totale"],
+		["del 0% nel 0,012%", "dello 0% nello 0,012%"],
+		["Il 800% e il 11.000%", "L'800% e l'11.000%"],
+		["il 1.000%, il 18%, il 111%, il 100%, il 1.000.000%", "il 1.000%, il 18%, il 111%, il 100%, il 1.000.000%"],
+		["l'30%, dell'50%, lo 2%", "il 30%, del 50%, il 2%"],
+		["circa l'1,3% e lo 0,012% e l'85%", "circa l'1,3% e lo 0,012% e l'85%"],
+		["il 8-15%", "l'8-15%"],
+		["il 8 senza percento", "il 8 senza percento"],
+	]
+	for c in casi:
+		var t := Nomi.senza_segni(c[0])
+		controlla(t == c[1], "\"%s\" si legge \"%s\": \"%s\"" % [c[0], c[1], t])

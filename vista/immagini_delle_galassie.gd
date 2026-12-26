@@ -6,12 +6,12 @@ extends RefCounted
 ## I colori delle voci della Galassia: gli stessi dello sfondo della Run (sfondo_galassia.gd, R-COS-1310), dai fatti
 ## dello sfondo (F-COS-1362, F-COS-1368) e dello strato 2. Il giallo e l'arancio delle stelle vecchie sono una
 ## Deduzione dalle loro stelle, come nello sfondo; l'azzurro caldissimo e quello della nana bianca (F-COS-1219).
-const C_STELLE_VECCHIE := Color("#ffd58a")
-const C_STELLE_ARANCIO := Color("#ffb36b")
-const C_BIANCO_DELLA_GALASSIA := Color("#ffe6c8")
-const C_STELLE_GIOVANI := Color("#aacdff")
-const C_STELLE_CALDISSIME := Color("#98b4ff")
-const C_NUBI_ROSA := Color("#ff8fb0")
+const C_STELLE_VECCHIE := ColoriDegliOggetti.STELLE_VECCHIE
+const C_STELLE_ARANCIO := ColoriDegliOggetti.STELLE_ARANCIO
+const C_BIANCO_DELLA_GALASSIA := ColoriDegliOggetti.BIANCO_DELLA_GALASSIA
+const C_STELLE_GIOVANI := ColoriDegliOggetti.STELLE_GIOVANI
+const C_STELLE_CALDISSIME := ColoriDegliOggetti.STELLE_CALDISSIME
+const C_NUBI_ROSA := ColoriDegliOggetti.NUBI_ROSA
 ## Il raggio del disco della galassia nel riquadro: il disco di stelle, largo circa 100.000 anni luce.
 const RAGGIO_DEL_DISCO := 2.2
 
@@ -180,7 +180,7 @@ static func punto_nel_disco(caso: RandomNumberGenerator, scala: float, fino: flo
 ## nelle immagini nella luce rossa dell'idrogeno; "azzurra" e il gas caldo dei raggi X, nei falsi colori dei telescopi.
 static func _coda_di_gas(padre: Node3D, caso: RandomNumberGenerator, forma: Dictionary) -> void:
 	var lunga := RAGGIO_DEL_DISCO * float(FormeDelleVoci.MISURE_DELLA_RAGNATELA["coda_sul_disco"])
-	var colore := C_NUBI_ROSA if forma.get("coda", "rosa") == "rosa" else Color("#7fb0ff")
+	var colore := C_NUBI_ROSA if forma.get("coda", "rosa") == "rosa" else ColoriDegliOggetti.CODA_NEI_RAGGI_X
 	var verso := Vector3(-1.0, 0.25, 0.6).normalized()
 	var stelle := []
 	for i in 360:

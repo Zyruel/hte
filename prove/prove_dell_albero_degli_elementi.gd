@@ -60,6 +60,73 @@ func prova_delle_prime_stelle() -> void:
 		"dopo la quarta prima stella la run e della stella massiccia")
 
 
+## Il tronco comprato (R-COS-1841, R-COS-1842, prompt 123): ogni nodo pronto costa 1 di metallicita spendibile, il prezzo e
+## quello del simulatore, e finche c'e un nodo pronto gli altri nodi non si comprano. Sei nodi in quattro acquisti.
+func prova_del_tronco_comprato() -> void:
+	var c: Dictionary = caso("albero_degli_elementi/costo_del_tronco")
+	controlla(AlberoDegliElementi.COSTO_DI_UN_NODO_DEL_TRONCO == int(c["per_nodo"]),
+		"il costo di un nodo del tronco e quello del simulatore: %s" % c["per_nodo"])
+	var p := _partita_nuova()
+	var spesi := 0
+	for stadio in range(1, 5):
+		_gioca_fino_all_avviso(p)
+		p.fai_reset()
+		var nodi := int(c["nodi_per_strato"][stadio - 1])
+		var prima := p.metallicita_spendibile.a_float()
+		controlla(p.costo_del_tronco() == nodi * int(c["per_nodo"]),
+			"prima stella %d: il tronco pronto costa %d, il simulatore dice %d nodi a %d" % [stadio, p.costo_del_tronco(), nodi, c["per_nodo"]])
+		if stadio == 1:
+			# La run 1 da 2 e Ciclo CNO 1 costa 2: senza la regola il giocatore poteva spendere tutto e non prendere l'ossigeno.
+			controlla(prima >= 2.0 and not p.puo_comprare_nodo("cno"),
+				"finche il tronco e pronto Ciclo CNO non si compra (spendibile %s)" % p.metallicita_spendibile.testo())
+		controlla(p.puo_prendere_il_tronco(), "prima stella %d: la spendibile %s basta a prendere il tronco" % [stadio, prima])
+		controlla(p.prendi_il_tronco().size() == nodi and is_equal_approx(p.metallicita_spendibile.a_float(), prima - nodi),
+			"prima stella %d: il tronco costa %d, la spendibile passa da %s a %s" % [stadio, nodi, prima, p.metallicita_spendibile.testo()])
+		spesi += nodi
+		p.metallicita_spendibile = NumeroGrande.zero()
+	controlla(spesi == 6, "il tronco ha sei nodi in quattro acquisti: pagati %d" % spesi)
+
+
+## Un nodo alla volta, e il caso in cui non c'e da pagare (R-COS-1849, prompt 123): il bottone della scheda prende un nodo solo,
+## per 1; senza metallicita non si prende, salvo il primo tocco, che paga quanto c'e e non lascia la partita ferma.
+func prova_del_tronco_un_nodo_alla_volta() -> void:
+	var p := _partita_nuova()
+	for stadio in range(1, 3):
+		_gioca_fino_all_avviso(p)
+		p.fai_reset()
+		if stadio == 1:
+			p.prendi_il_tronco()
+			p.metallicita_spendibile = NumeroGrande.zero()
+	# Il neon e il magnesio sono pronti insieme: il bottone di un nodo prende quel nodo, per 1.
+	var prima := p.metallicita_spendibile.a_float()
+	controlla(p.tronco_da_prendere() == ["neon", "magnesio"] and p.costo_del_tronco(["neon"]) == 1,
+		"neon e magnesio pronti, 1 ciascuno: %s" % [p.tronco_da_prendere()])
+	controlla(p.prendi_il_tronco(["neon"]) == ["neon"] and p.tronco_da_prendere() == ["magnesio"]
+		and is_equal_approx(p.metallicita_spendibile.a_float(), prima - 1.0),
+		"il bottone del neon prende il neon per 1 e il magnesio resta pronto")
+	controlla(not p.puo_comprare_nodo("cno"), "con il magnesio ancora pronto gli altri nodi non si comprano")
+	# Senza metallicita non si prende; il primo tocco lo prende lo stesso, a spendibile zero.
+	p.metallicita_spendibile = NumeroGrande.zero()
+	controlla(not p.puo_prendere_il_tronco() and p.prendi_il_tronco().is_empty() and p.tronco_da_prendere() == ["magnesio"],
+		"senza metallicita il magnesio non si prende")
+	p.tocca()
+	controlla(p.tronco_da_prendere().is_empty() and p.metallicita_spendibile.a_float() == 0.0 and AlberoDegliElementi.aperto(p.albero, "magnesio"),
+		"il primo tocco prende il magnesio anche senza il prezzo, e la partita non resta ferma")
+
+
+## Il primo tocco paga 1 per nodo (R-COS-1769, R-COS-1842): senza aver preso il tronco, la run parte lo stesso e il nodo e
+## comprato.
+func prova_del_primo_tocco_che_paga_il_tronco() -> void:
+	var p := _partita_nuova()
+	_gioca_fino_all_avviso(p)
+	p.fai_reset()
+	var prima := p.metallicita_spendibile.a_float()
+	p.tocca()
+	controlla(p.tronco_da_prendere().is_empty() and AlberoDegliElementi.aperto(p.albero, "ossigeno")
+		and is_equal_approx(p.metallicita_spendibile.a_float(), prima - 1.0),
+		"il primo tocco prende l'ossigeno pagando 1: spendibile da %s a %s" % [prima, p.metallicita_spendibile.testo()])
+
+
 ## La prima supernova: la run della stella massiccia con il solo tronco aperto, senza nodi comprati: i metalli all'avviso e
 ## la metallicita 10, come oggi (R-COS-1631, R-COS-1636).
 func prova_della_prima_supernova() -> void:
@@ -127,9 +194,10 @@ func prova_della_forma_dell_albero() -> void:
 		"ogni nodo si raggiunge dalla radice: %d su %d" % [visti.size(), Albero.NODI_DELL_ALBERO.size()])
 
 
-## I 42 nodi di oggi ci sono, con i loro id, i loro costi e i loro effetti (R-COS-1453): il Ciclo CNO e il nodo Azoto.
+## I 47 nodi di oggi ci sono, con i loro id, i loro costi e i loro effetti (R-COS-1453): il Ciclo CNO e il nodo Azoto. Il
+## quarantatreesimo e Alone in crescita (prompt 117, R-COS-1836); gli ultimi quattro sono i nodi nuovi dei capitoli dal 3 al 6 (prompt 127).
 func prova_dei_nodi_di_oggi() -> void:
-	controlla(Albero.NODI.size() == 42, "i nodi di oggi sono 42: %d" % Albero.NODI.size())
+	controlla(Albero.NODI.size() == 47, "i nodi di oggi sono 47: %d" % Albero.NODI.size())
 	var fuori_dall_albero := []
 	for n in Albero.NODI:
 		if Albero.nodo_dell_albero(n["id"]).is_empty():
@@ -374,6 +442,20 @@ func prova_del_salvataggio_di_prima() -> void:
 	controlla(letto["esito"] == CodiceDellaPartita.DI_PRIMA_DELL_ALBERO, "un codice di prima dell'albero si rifiuta: %s" % letto["esito"])
 
 
+## Un salvataggio con il Capitolo 7 comprato quando il suo genitore era la Run del Sole, senza il Censimento galattico
+## comprato: si apre senza perdere niente, e il nodo comprato si vede ancora nell'albero.
+func prova_del_capitolo_7_comprato_con_il_genitore_di_prima() -> void:
+	var p := _partita_di_oggi()
+	p.apri_il_capitolo(7)
+	p.albero.livelli["censimento_galattico"] = 0
+	var id: String = AlberoDegliElementi.NODI_DELLE_APERTURE[7]
+	controlla(AlberoDegliElementi.aperto(p.albero, id), "il nodo del capitolo 7 parte comprato")
+	var q := PartitaInDizionario.da_dizionario(p.a_dizionario())
+	controlla(AlberoDegliElementi.aperto(q.albero, id) and q.aperto_il_capitolo(7),
+		"il salvataggio tiene il nodo del capitolo 7 e il capitolo aperto")
+	controlla(AlberoDegliElementi.visibile(q, id), "il nodo comprato si vede anche con il genitore chiuso")
+
+
 ## Una porta del picco come nella copia del simulatore: [picco, tappa], o niente. Il JSON scrive la tappa come numero
 ## con la virgola.
 func _stessa_porta(nostra: Variant, del_simulatore: Variant) -> bool:
@@ -391,6 +473,8 @@ func _stessa_porta(nostra: Variant, del_simulatore: Variant) -> bool:
 ## simulatore, come gli acquisti.
 func prova_del_frettoloso_del_simulatore() -> void:
 	var p := _partita_nuova()
+	# "capitolo_3" del simulatore e vero nella sola run in cui il capitolo si apre: il prototipo lo tiene aperto dopo.
+	var capitolo_3_aperto := false
 	for x in caso("albero_degli_elementi/frettoloso"):
 		var dove := "run %d" % int(x["run"])
 		if p.classe != String(x["classe"]):
@@ -424,7 +508,8 @@ func prova_del_frettoloso_del_simulatore() -> void:
 		controlla(int(p.metallicita_spendibile.a_float()) == int(x["spendibile_dopo"]),
 			"%s: spendibile dopo gli acquisti %s, il simulatore dice %s" % [dove, p.metallicita_spendibile.testo(),
 				x["spendibile_dopo"]])
-		controlla(p.aperto_il_capitolo(3) == bool(x["capitolo_3"]),
+		capitolo_3_aperto = capitolo_3_aperto or bool(x["capitolo_3"])
+		controlla(p.aperto_il_capitolo(3) == capitolo_3_aperto,
 			"%s: il capitolo 3 %s, come nel simulatore" % [dove, "aperto" if p.aperto_il_capitolo(3) else "chiuso"])
 
 
@@ -447,6 +532,9 @@ func _partita_con_tutti_i_requisiti() -> Partita:
 	p.elementi_totali["uranio"] = NumeroGrande.da(1.0)
 	p.elementi_totali["torio"] = NumeroGrande.da(1.0)
 	p.censimento.contatori["disco"] = Capitolo7.SOGLIA_DEL_CENSIMENTO
+	# I nodi che chiedono un elemento come prezzo (R-COS-1894): ce n'e abbastanza per tutti.
+	for id in Albero.PREZZI_IN_ELEMENTI:
+		p.elementi_totali[Albero.PREZZI_IN_ELEMENTI[id][0]] = NumeroGrande.da(1e6)
 	return p
 
 

@@ -9,53 +9,56 @@ extends Control
 ## (R-COS-1310, scelta di design), sotto i resti.
 ##
 ## E un'immagine ferma: si ridisegna solo quando arriva un resto o cambia la misura della scena
-## (R-COS-851, R-GEN-320). Sta sotto la stella, che ha il fondo trasparente.
+## (R-COS-851, R-GEN-320). Sta sotto la stella, che ha il fondo trasparente, e non si muove con la camera: la vista
+## strati mostra la stessa fascia (R-COS-1983). Si muove solo il resto nuovo, che al reset vola dal cuore al suo posto
+## (R-COS-1984).
 ##
 ## Dove sta un resto lo decide un generatore di numeri a caso con un seme fisso, il numero del resto:
 ## cosi ogni resto ha il suo posto, sempre lo stesso, anche dopo aver chiuso il gioco.
 
 ## La pendenza della fascia, in radianti: sale verso destra.
 const PENDENZA := -0.35
-## Il rigonfiamento del Centro sta sulla fascia, a sinistra della stella: le frazioni della larghezza
-## e dell altezza della scena.
-const CENTRO_X := 0.12
-## E in alto: la fascia passa sopra la stella, che non la copre tutta.
-const CENTRO_Y := 0.42
+## Il rigonfiamento del Centro sta sulla fascia, a sinistra: le frazioni della larghezza e dell'altezza della scena. La
+## fascia passa sopra la stella, e sale da (86, 428) sul disegno di 720 x 1600 (R-COS-1982).
+const CENTRO_X := 86.0 / 720.0
+const CENTRO_Y := 428.0 / 1508.0
+## Dove un resto puo stare, in punti del disegno: dentro i lati, sotto l'intestazione, sopra le scorte e fuori dalla
+## stella vista da lontano (R-COS-1982).
+const BORDO_DEI_RESTI := 16.0
+const SOTTO_L_INTESTAZIONE := 130.0
+const SOPRA_LE_SCORTE := 240.0
+const FUORI_DALLA_STELLA := 22.0
+## Quanto dura il volo del resto nuovo dal cuore al suo posto, in secondi (R-COS-1984).
+const DURATA_DEL_VOLO := 1.4
 ## Le misure del disegno di un resto nuovo e quanto si rimpicciolisce a ogni reset dopo il suo.
 const MISURA_NUOVA := 7.0
 const MISURA_MINIMA := 2.0
 const RIMPICCIOLISCE := 0.97
 ## La nana bianca si raffredda (R-COS-969): nasce a 100.000 K e scende fino a
 ## 4000 K, come le nane bianche piu fredde vicine al Sole, nello stesso tempo in cui il punto arriva alla
-## misura minima. I colori sono quelli dei modelli ad atmosfera di idrogeno (F-COS-1219):
-## coppie temperatura in kelvin e colore, dalla piu calda alla piu fredda.
+## misura minima. Il colore a ogni temperatura lo da la tabella di colori_degli_oggetti.gd.
 const NANA_NASCE_A := 100000.0
 const NANA_FINISCE_A := 4000.0
-const COLORI_DELLA_NANA := [
-	[100000.0, "#98B4FF"], [40000.0, "#9CB8FF"], [20000.0, "#A8C5FF"], [15000.0, "#B1CDFF"],
-	[10000.0, "#C9DAFF"], [8000.0, "#DBE3FF"], [7000.0, "#EAECFF"], [6000.0, "#FFF7FA"],
-	[5000.0, "#FFE6C3"], [4000.0, "#FFCF8B"],
-]
-const C_NEUTRONI := Color("#cfe3ff")
-const C_FASCIO := Color(0.75, 0.86, 1.0, 0.55)
-const C_ANELLO := Color("#ffb04f")
-const C_OMBRA_DEL_BUCO := Color("#05070d")
+const C_NEUTRONI := ColoriDegliOggetti.STELLA_DI_NEUTRONI
+const C_FASCIO := Color(ColoriDegliOggetti.FASCIO_DELLA_PULSAR, 0.55)
+const C_ANELLO := ColoriDegliOggetti.ANELLO_DEL_BUCO_NERO
+const C_OMBRA_DEL_BUCO := ColoriDegliOggetti.BUCO_NERO
 
 ## I colori della luce (R-COS-1310), dalle galassie a spirale fotografate (F-COS-1362) e dal colore della
 ## Galassia (F-COS-1368): il giallo delle stelle vecchie, il bianco caldo della Galassia, l'azzurro delle stelle
 ## giovani e il rosa delle loro nubi, il nero della polvere. Licenza: i colori delle foto sono elaborati.
-const C_STELLE_VECCHIE := Color("#ffd58a")
-const C_BIANCO_DELLA_GALASSIA := Color("#ffe6c8")
-const C_STELLE_GIOVANI := Color("#aacdff")
-const C_NUBI_ROSA := Color("#ff8fb0")
-const C_POLVERE := Color("#05070d")
-const C_BOLLE := Color("#ff8f6b")
-const C_LONTANE := Color("#ff9f8a")
+const C_STELLE_VECCHIE := ColoriDegliOggetti.STELLE_VECCHIE
+const C_BIANCO_DELLA_GALASSIA := ColoriDegliOggetti.BIANCO_DELLA_GALASSIA
+const C_STELLE_GIOVANI := ColoriDegliOggetti.STELLE_GIOVANI
+const C_NUBI_ROSA := ColoriDegliOggetti.NUBI_ROSA
+const C_POLVERE := ColoriDegliOggetti.POLVERE_NELLO_SFONDO
+const C_BOLLE := ColoriDegliOggetti.BOLLE_DI_FERMI
+const C_LONTANE := ColoriDegliOggetti.GALASSIE_LONTANE
 ## Le Nubi di Magellano (R-COS-1321): dove stanno, in frazioni della scena, in basso a destra, ben sotto la fascia e
 ## lontane dal Centro, che sta a sinistra; e la luce rossa dell'idrogeno della Nebulosa Tarantola (F-COS-1377).
 const NUBE_GRANDE := Vector2(0.84, 0.8)
 const NUBE_PICCOLA := Vector2(0.7, 0.9)
-const C_TARANTOLA := Color("#ff6f7d")
+const C_TARANTOLA := ColoriDegliOggetti.TARANTOLA
 ## Gli strati di una luce sfumata: piu sono, piu il bordo e morbido. L'immagine e ferma (R-COS-851), quindi
 ## costano solo quando si ridisegna.
 const STRATI_DELLA_LUCE := 8
@@ -64,6 +67,25 @@ const STRATI_DELLA_LUCE := 8
 var _resti: Array = []
 ## Le voci dell'album Galassia arrivate, che accendono la luce: si ridisegna solo se cambiano.
 var _voci: Array = []
+## Il volo del resto nuovo: quanto e passato, o DURATA_DEL_VOLO se non vola niente. Con "coperto" (una finestra sopra
+## la scena) il volo aspetta, perche si veda.
+var coperto := false
+## Dove il cielo si spegne, in punti del nodo, e quanto (da 0 a 1): nella vista strati li stanno le scritte
+## dell'Accrescimento, e i resti non ci passano dietro (R-COS-2047).
+var _spento_da := 0.0
+var _spento_quanto := 0.0
+## Il cielo spento attorno a un punto dello schermo, durante la fine della run (R-COS-2067): un'ellisse spenta fino ai
+## raggi "dentro" e sfumata fino ai raggi "fuori", e quanto (0 acceso).
+var _buio_centro := Vector2.ZERO
+var _buio_dentro := Vector2.ZERO
+var _buio_fuori := Vector2.ZERO
+var _buio_quanto := 0.0
+var _volato := DURATA_DEL_VOLO
+var _mai_mostrato := true
+## Da dove parte il volo, in punti dello schermo: il cuore della stella, o dove il resto sta nella pagina della fine.
+var _da_dove := Vector2.INF
+## La pagina della fine disegna lei il resto nuovo, in grande (R-COS-2025): qui non si vede finche non parte.
+var _nascosto := false
 
 
 func _ready() -> void:
@@ -73,11 +95,68 @@ func _ready() -> void:
 
 ## I resti da disegnare, dal primo all'ultimo reset. Ridisegna solo se ne e arrivato uno.
 func mostra(resti: Array, voci: Array = []) -> void:
-	if resti == _resti and voci == _voci:
+	if resti == _resti and voci == _voci and not _mai_mostrato:
 		return
+	# Il primo disegno (il gioco che si apre) non fa volare niente: vola solo il resto di un reset.
+	if not _mai_mostrato and resti.size() > _resti.size() \
+			and not RisparmioEnergetico.accesa(RisparmioEnergetico.ANIMAZIONI_RIDOTTE):
+		_volato = 0.0
+		_da_dove = Vector2.INF
+	_mai_mostrato = false
 	_resti = resti.duplicate()
 	_voci = voci.duplicate()
 	queue_redraw()
+
+
+## L'ultimo resto non si disegna finche la pagina della fine lo tiene al centro.
+func nascondi_il_nuovo(si: bool) -> void:
+	if si == _nascosto:
+		return
+	_nascosto = si
+	queue_redraw()
+
+
+## L'ultimo resto parte da "da" (in punti dello schermo) e va al suo posto (R-COS-2045).
+func fai_volare(da: Vector2) -> void:
+	nascondi_il_nuovo(false)
+	if RisparmioEnergetico.accesa(RisparmioEnergetico.ANIMAZIONI_RIDOTTE):
+		return
+	_da_dove = da
+	_volato = 0.0
+	queue_redraw()
+
+
+## Il cielo si spegne da "da" in giu, con forza "quanto" (la camera che entra negli strati).
+func spegni_sotto(da: float, quanto: float) -> void:
+	if is_equal_approx(da, _spento_da) and is_equal_approx(quanto, _spento_quanto):
+		return
+	_spento_da = da
+	_spento_quanto = quanto
+	queue_redraw()
+
+
+## Il cielo si spegne attorno a "centro", in punti dello schermo, con forza "quanto": il guadagno e le scritte della fine
+## della run non hanno resti dietro (R-COS-2067). Il resto nuovo in volo resta acceso.
+func spegni_attorno(centro: Vector2, dentro: Vector2, fuori: Vector2, quanto: float) -> void:
+	if (centro == _buio_centro and dentro == _buio_dentro and fuori == _buio_fuori
+			and is_equal_approx(quanto, _buio_quanto)):
+		return
+	_buio_centro = centro
+	_buio_dentro = dentro
+	_buio_fuori = fuori
+	_buio_quanto = quanto
+	queue_redraw()
+
+
+## Vero mentre il resto nuovo e in volo.
+func in_volo() -> bool:
+	return _volato < DURATA_DEL_VOLO and not _resti.is_empty()
+
+
+func _process(delta: float) -> void:
+	if in_volo() and not coperto and not _nascosto and is_visible_in_tree():
+		_volato = minf(_volato + delta, DURATA_DEL_VOLO)
+		queue_redraw()
 
 
 func _draw() -> void:
@@ -87,17 +166,83 @@ func _draw() -> void:
 	_disegna_la_luce()
 	var n := _resti.size()
 	for i in n:
-		var eta := n - 1 - i
-		var misura := maxf(MISURA_NUOVA * pow(RIMPICCIOLISCE, eta), MISURA_MINIMA)
-		var punto := _posto(i, _resti[i])
-		_disegna_resto(_resti[i], punto, misura, i)
+		if i == n - 1 and (_nascosto or in_volo()):
+			continue
+		var misura := maxf(MISURA_NUOVA * pow(RIMPICCIOLISCE, n - 1 - i), MISURA_MINIMA)
+		_disegna_resto(_resti[i], _posto(i, _resti[i]), misura, i)
 	# L'ultimo resto arrivato ha un segno attorno, durante la run dopo il suo reset (R-COS-849).
-	if n > 0:
+	if n > 0 and not in_volo() and not _nascosto:
 		draw_arc(_posto(n - 1, _resti[n - 1]), MISURA_NUOVA * 2.8, 0.0, TAU, 32, Color(Stile.C_SECONDO, 0.8), 2.0)
+	_disegna_il_buio_attorno()
+	# Il resto in volo sta sopra il buio: parte dal centro, dove il cielo e spento.
+	if n > 0 and not _nascosto and in_volo():
+		# Parte dal cuore, dove sta il numero della stella, e rallenta arrivando.
+		var su := size.x / CameraDellaStella.LARGHEZZA
+		var da := _da_dove if _da_dove.is_finite() else CameraDellaStella.POSTO_DELLA_STELLA * su
+		var cuore := da - Vector2(0.0, position.y)
+		var q := 1.0 - pow(1.0 - _volato / DURATA_DEL_VOLO, 3.0)
+		var punto := cuore.lerp(_posto(n - 1, _resti[n - 1]), q)
+		_disegna_resto(_resti[n - 1], punto, lerpf(MISURA_NUOVA * 2.5, MISURA_NUOVA, q), n - 1)
+	_disegna_lo_spegnimento()
 
 
-## Il posto fisso del resto numero "i", nella parte della galassia che la sua classe nutre (R-COS-274).
+## Il fondo che torna sopra cio che il cielo ha disegnato, sfumato in alto.
+func _disegna_lo_spegnimento() -> void:
+	if _spento_quanto <= 0.0 or _spento_da >= size.y:
+		return
+	var pieno := Color(Stella.FONDO, _spento_quanto)
+	var vuoto := Color(Stella.FONDO, 0.0)
+	var sfuma := _spento_da - 60.0
+	draw_polygon(PackedVector2Array([Vector2(0, sfuma), Vector2(size.x, sfuma), Vector2(size.x, _spento_da),
+		Vector2(0, _spento_da)]), PackedColorArray([vuoto, vuoto, pieno, pieno]))
+	draw_rect(Rect2(0, _spento_da, size.x, size.y - _spento_da), pieno)
+
+
+## Il fondo che torna sopra il cielo attorno a un punto: pieno dentro la prima ellisse, sfumato fino alla seconda.
+func _disegna_il_buio_attorno() -> void:
+	if _buio_quanto <= 0.0:
+		return
+	var c := _buio_centro - position
+	var pieno := Color(Stella.FONDO, _buio_quanto)
+	var vuoto := Color(Stella.FONDO, 0.0)
+	var dentro := PackedVector2Array()
+	var fuori := PackedVector2Array()
+	for i in 48:
+		var verso := Vector2.from_angle(TAU * i / 48.0)
+		dentro.append(c + verso * _buio_dentro)
+		fuori.append(c + verso * _buio_fuori)
+	draw_colored_polygon(dentro, pieno)
+	for i in 48:
+		var j := (i + 1) % 48
+		draw_polygon(PackedVector2Array([dentro[i], dentro[j], fuori[j], fuori[i]]),
+			PackedColorArray([pieno, pieno, vuoto, vuoto]))
+
+
+## Il posto fisso del resto numero "i": nella parte della galassia che la sua classe nutre (R-COS-274), dentro la parte
+## libera della scena.
 func _posto(i: int, resto: String) -> Vector2:
+	return _al_suo_posto(_posto_nella_galassia(i, resto))
+
+
+## Porta un punto della galassia dentro la parte libera: cio che esce dai lati rimbalza indietro lungo la fascia, cio che
+## esce in alto o in basso rimbalza dentro, e cio che cadrebbe dietro la stella si sposta appena fuori dal suo bordo
+## (R-COS-1982). Il posto non dipende dalla camera ne dal compagno.
+func _al_suo_posto(p: Vector2) -> Vector2:
+	var su := size.x / CameraDellaStella.LARGHEZZA
+	var lato := BORDO_DEI_RESTI * su
+	var x := pingpong(p.x - lato, maxf(size.x - 2.0 * lato, 1.0)) + lato
+	var sopra := SOTTO_L_INTESTAZIONE * su
+	var y := p.y + (x - p.x) * tan(PENDENZA)
+	y = pingpong(y - sopra, maxf(size.y - SOPRA_LE_SCORTE * su - sopra, 1.0)) + sopra
+	var stella := CameraDellaStella.POSTO_DELLA_STELLA * su - Vector2(0.0, position.y)
+	var raggio := (CameraDellaStella.RAGGIO_DELLA_SFERA_A_SCHERMO + FUORI_DALLA_STELLA) * su
+	var da := Vector2(x, y) - stella
+	if da.length() < raggio:
+		return stella + (da.normalized() if da.length() > 1.0 else Vector2.UP) * raggio
+	return Vector2(x, y)
+
+
+func _posto_nella_galassia(i: int, resto: String) -> Vector2:
 	var caso := RandomNumberGenerator.new()
 	caso.seed = 7919 * (i + 1) + resto.length()
 	var centro := Vector2(size.x * CENTRO_X, size.y * CENTRO_Y)
@@ -151,14 +296,7 @@ func _disegna_resto(resto: String, p: Vector2, m: float, i: int) -> void:
 ## Licenza (R-COS-969): un reset non e tempo cosmico; quanto in fretta si raffredda lo sceglie il gioco.
 static func colore_della_nana(m: float) -> Color:
 	var quanto := log(MISURA_NUOVA / clampf(m, MISURA_MINIMA, MISURA_NUOVA)) / log(MISURA_NUOVA / MISURA_MINIMA)
-	var kelvin := NANA_NASCE_A * pow(NANA_FINISCE_A / NANA_NASCE_A, quanto)
-	for k in range(1, COLORI_DELLA_NANA.size()):
-		var caldo: Array = COLORI_DELLA_NANA[k - 1]
-		var freddo: Array = COLORI_DELLA_NANA[k]
-		if kelvin >= freddo[0]:
-			var t := log(caldo[0] / kelvin) / log(caldo[0] / freddo[0])
-			return Color(caldo[1]).lerp(Color(freddo[1]), t)
-	return Color(COLORI_DELLA_NANA[-1][1])
+	return ColoriDegliOggetti.colore_della_temperatura(NANA_NASCE_A * pow(NANA_FINISCE_A / NANA_NASCE_A, quanto))
 
 
 # ---------- la luce della galassia (R-COS-1310) ----------

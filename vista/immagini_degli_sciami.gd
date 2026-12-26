@@ -5,10 +5,10 @@ extends RefCounted
 
 ## Due colori delle stelle degli sciami, che le altre famiglie non usano (gli altri stanno in
 ## immagini_delle_galassie.gd).
-const C_GIGANTI_ROSSE := Color("#ff8e62")
-const C_TARANTOLA := Color("#ff6f7d")
-## Il gas caldo di un ammasso: il viola tenue dei nodi ammasso sulla mappa (R-COS-1388), scurito perche non copra.
-const C_GAS_DELL_AMMASSO := Color("#5e4f86")
+const C_GIGANTI_ROSSE := ColoriDegliOggetti.GIGANTE_ROSSA
+const C_TARANTOLA := ColoriDegliOggetti.TARANTOLA
+## Il gas caldo di un ammasso, rosa come ovunque (R-GEN-532).
+const C_GAS_DELL_AMMASSO := ColoriDegliOggetti.GAS_DELL_AMMASSO
 
 
 ## Una galassia tonda: "quante" stelle vecchie in un ovale di raggio "raggio" attorno a "centro", fitte al centro (il
@@ -190,7 +190,7 @@ static func sciame(forma: Dictionary) -> Node3D:
 					if caso.randf() < 0.6 else ImmaginiDelleGalassie.C_BIANCO_DELLA_GALASSIA])
 		"nodo_che_brilla":
 			# L'ammasso di galassie (R-COS-103): al centro una galassia tonda gigante, attorno tante galassie tonde
-			# piccole e qualche galassia a disco ai bordi, dentro il gas caldo che brilla, un guscio viola tenue
+			# piccole e qualche galassia a disco ai bordi, dentro il gas caldo che brilla, un guscio rosa
 			# aperto davanti, come l'alone dei nodi ammasso sulla mappa (R-COS-1388). Licenza: il gas brilla nei
 			# raggi X, che l'occhio non vede.
 			ellittica(stelle, caso, Vector3.ZERO, 0.5, 220)
@@ -227,10 +227,10 @@ static func _punto_di_plummer(caso: RandomNumberGenerator, nocciolo: float, fino
 
 ## Il meteorite dei solidi piu antichi: la crosta scura, la matrice grigia, le inclusioni chiare di calcio e alluminio e le
 ## condrule tonde (i fatti delle immagini del Sistema Solare).
-const C_CROSTA_DEL_METEORITE := Color("#4c4a4e")
-const C_MATRICE := Color("#5c5e66")
-const C_INCLUSIONI := [Color("#f4f0ec"), Color("#efdcd8"), Color("#f6f2ee")]
-const C_CONDRULE := [Color("#9c9890"), Color("#a8a49a"), Color("#8e8a84")]
+const C_CROSTA_DEL_METEORITE := ColoriDegliOggetti.CROSTA_DEL_METEORITE
+const C_MATRICE := ColoriDegliOggetti.MATRICE
+const C_INCLUSIONI := ColoriDegliOggetti.INCLUSIONI
+const C_CONDRULE := ColoriDegliOggetti.CONDRULE
 
 
 ## I solidi piu antichi (R-COS-1373, famiglia Sciame): un sasso di un meteorite come Allende, tagliato come la stella in

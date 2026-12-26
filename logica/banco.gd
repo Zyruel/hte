@@ -22,18 +22,21 @@ extends RefCounted
 ## con il nodo Reset automatico, le fa da solo appena ci sono le copie: la kilonova, se no la Ia (R-COS-578). Le
 ## ricette del capitolo 4 offline non le fa: il giocatore simulato le fa solo quando c'e (R-COS-919).
 ##
-## E logica, senza schermo: la partita lo tiene e lo chiama; la vista (vista/finestra_del_banco.gd) legge le
-## ricette e preme Fai. I numeri vengono dal simulatore (tools/cosmo/simulatore/parametri_dei_capitoli.py,
+## E logica, senza schermo: la partita lo tiene e lo chiama; la vista (vista/pagina_del_banco.gd, con cio che dice in
+## vista/finestra_del_banco.gd) legge le ricette e fa quella scelta. I numeri vengono dal simulatore (tools/cosmo/simulatore/parametri_dei_capitoli.py,
 ## PARAMETRI['capitolo_3'], letti il 2026-11-25) e da docs/cosmo/03-bilanciamento.md, sezione Capitolo 3
 ## (R-COS-572); le ricette si fanno come in partita_dei_capitoli.py (_capitolo_3_al_reset) e
 ## modello_dei_capitoli.py (elementi_della_ia, elementi_della_kilonova, pacchetto_della_ia).
 ##
-## Il simulatore fa le ricette al reset; nel gioco si fanno con il bottone Fai, durante la run o dal riepilogo,
+## Il simulatore fa le ricette al reset; nel gioco si fanno al banco, durante la run o dal riepilogo,
 ## e ogni ricetta conta per la run in cui si fa: alla fine il conto e lo stesso. Il pacchetto di metallicita
 ## di una Ia fatta a run partita entra al reset di quella run, come nel simulatore: cosi la run non cambia a
 ## meta (il fattore di resa e i venti leggono la metallicita totale). Proposta di Claude, prompt 78, sessione B.
 
 const R := preload("res://logica/regole_capitolo_1.gd")
+
+## Che cosa puo mancare a una ricetta (manca).
+enum Manca { CAPITOLO, NODO, FATTA, METALLICITA, COPIE }
 
 const IA := "Supernova di tipo Ia"
 const KILONOVA := "Kilonova"
@@ -255,48 +258,70 @@ func fatte_in_questa_run(partita: Partita) -> int:
 	return ricette_della_run if run_dell_ultima_ricetta == partita.numero_run else 0
 
 
-## Vero se le ricette della run sono gia fatte: una per run, due con Inviluppo comune.
 ## Vero se la run di adesso ha fatto una kilonova (una ricetta fatta dal riepilogo, dopo il reset, e della run nuova).
 func kilonova_in_questa_run(partita: Partita) -> bool:
 	return run_dell_ultima_kilonova > 0 and run_dell_ultima_kilonova == partita.numero_run
 
 
+## Vero se le ricette della run sono gia fatte: una per run, due con Inviluppo comune.
 func fatta_in_questa_run(partita: Partita) -> bool:
 	return fatte_in_questa_run(partita) >= ricette_per_run(partita)
 
 
-## Perche la ricetta non si puo fare adesso, in una frase; "" se si puo.
-func motivo(partita: Partita, ricetta: String) -> String:
+## Che cosa manca per fare la ricetta: il primo impedimento, nell'ordine in cui il banco li guarda; vuoto se si puo fare.
+## {"tipo": uno di Manca} e, secondo il tipo, "capitolo", "nodo", o "ci_sono" e "servono". Da qui escono la frase di
+## "motivo" e cio che la vista scrive sotto la ricetta e nella barra: cosi parlano tutte della stessa cosa.
+func manca(partita: Partita, ricetta: String) -> Dictionary:
 	if not aperto(partita):
-		return "Il banco si apre con il capitolo 3."
+		return {"tipo": Manca.CAPITOLO, "capitolo": 3}
 	# Con l'albero degli elementi il banco fa una ricetta solo con il Banco delle ricette e il nodo della ricetta
 	# (R-COS-1641).
 	if not AlberoDegliElementi.aperto(partita.albero, AlberoDegliElementi.BANCO):
-		return "Serve il nodo %s." % Nomi.nodo("Banco delle ricette")
+		return {"tipo": Manca.NODO, "nodo": "Banco delle ricette"}
 	if not AlberoDegliElementi.ricetta_comprata(partita.albero, ricetta):
-		return "Serve il nodo %s." % Nomi.nodo(ricetta)
+		return {"tipo": Manca.NODO, "nodo": ricetta}
 	if fatta_in_questa_run(partita):
-		return "Fatta in questa run." if ricette_per_run(partita) == 1 else "Fatte le %d ricette di questa run." % ricette_per_run(partita)
+		return {"tipo": Manca.FATTA}
 	if ricetta in RICETTE_DEL_CAPITOLO_4 and not partita.aperto_il_capitolo(4):
-		return "Si apre con il capitolo 4."
+		return {"tipo": Manca.CAPITOLO, "capitolo": 4}
 	if ricetta in RICETTE_DEL_CAPITOLO_7 and not partita.aperto_il_capitolo(7):
-		return "Si apre con il capitolo 7."
+		return {"tipo": Manca.CAPITOLO, "capitolo": 7}
 	if ricetta == IA and partita.metallicita_totale.minore_di(SOGLIA_DELLA_IA):
-		return "Dalla metallicità totale %d: ne mancano %d." % [int(SOGLIA_DELLA_IA),
-			int(ceilf(SOGLIA_DELLA_IA - partita.metallicita_totale.a_float()))]
+		return {"tipo": Manca.METALLICITA, "ci_sono": partita.metallicita_totale.a_float(), "servono": SOGLIA_DELLA_IA}
 	var ci_sono := disponibili_per(partita, ricetta)
 	var servono := copie_della_ricetta(partita, ricetta)
 	if ci_sono < servono:
-		if ci_sono == 1:
-			return "Servono %d copie: ce n'è una." % servono
-		if ci_sono == 0:
-			return "Servono %d copie: non ce n'è nessuna." % servono
-		return "Servono %d copie: ce ne sono %d." % [servono, ci_sono]
-	return ""
+		return {"tipo": Manca.COPIE, "ci_sono": ci_sono, "servono": servono}
+	return {}
+
+
+## Perche la ricetta non si puo fare adesso, in una frase; "" se si puo.
+func motivo(partita: Partita, ricetta: String) -> String:
+	var cosa := manca(partita, ricetta)
+	if cosa.is_empty():
+		return ""
+	match cosa["tipo"]:
+		Manca.CAPITOLO:
+			if cosa["capitolo"] == 3:
+				return "Il banco si apre con il capitolo 3."
+			return "Si apre con il capitolo %d." % cosa["capitolo"]
+		Manca.NODO:
+			return "Serve il nodo %s." % Nomi.nodo(cosa["nodo"])
+		Manca.FATTA:
+			var per_run := ricette_per_run(partita)
+			return "Fatta in questa run." if per_run == 1 else "Fatte le %d ricette di questa run." % per_run
+		Manca.METALLICITA:
+			return "Dalla metallicità totale %d: ne mancano %d." % [int(cosa["servono"]),
+				int(ceilf(cosa["servono"] - cosa["ci_sono"]))]
+	if cosa["ci_sono"] == 1:
+		return "Servono %d copie: ce n'è una." % cosa["servono"]
+	if cosa["ci_sono"] == 0:
+		return "Servono %d copie: non ce n'è nessuna." % cosa["servono"]
+	return "Servono %d copie: ce ne sono %d." % [cosa["servono"], cosa["ci_sono"]]
 
 
 func puo_fare(partita: Partita, ricetta: String) -> bool:
-	return ricetta in RICETTE and motivo(partita, ricetta) == ""
+	return ricetta in RICETTE and manca(partita, ricetta).is_empty()
 
 
 ## Vero se una ricetta si puo fare adesso: il pallino dei bottoni del banco (R-COS-934).

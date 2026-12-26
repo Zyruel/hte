@@ -33,6 +33,9 @@ var text := "":
 
 var modo := Modo.A_CAPO:
 	set(nuovo):
+		# Come il testo: rimesso uguale non ricompone, perche le schermate lo riscrivono a ogni giro.
+		if nuovo == modo:
+			return
 		modo = nuovo
 		# Una cella che si taglia non disegna mai fuori dal suo spazio, nemmeno se i puntini non bastano:
 		# Godot non accorcia un tassello che sta in fondo alla riga, e senza questo finirebbe sotto il bottone.
@@ -52,6 +55,8 @@ var testo_corto := "":
 
 var horizontal_alignment := HORIZONTAL_ALIGNMENT_LEFT:
 	set(nuovo):
+		if nuovo == horizontal_alignment:
+			return
 		horizontal_alignment = nuovo
 		_componi()
 
@@ -59,6 +64,31 @@ var horizontal_alignment := HORIZONTAL_ALIGNMENT_LEFT:
 var vertical_alignment := VERTICAL_ALIGNMENT_TOP:
 	set(nuovo):
 		vertical_alignment = nuovo
+		queue_redraw()
+
+## Quanto spazio visibile c'e tra un tassello e il testo che lo segue dopo uno spazio, in punti; con 0 resta lo spazio
+## della lettera, che con il carattere dei numeri e largo. Serve dove il tassello dice di chi e il numero accanto, le
+## scorte (R-COS-2046).
+var stacco_dopo_il_tassello := 0.0:
+	set(nuovo):
+		if nuovo == stacco_dopo_il_tassello:
+			return
+		stacco_dopo_il_tassello = nuovo
+		_componi()
+
+## Il bordo attorno alle lettere, per le scritte che stanno sopra un disegno: lo spessore (0, niente) e il colore.
+var contorno := 0:
+	set(nuovo):
+		if nuovo == contorno:
+			return
+		contorno = nuovo
+		queue_redraw()
+
+var colore_del_contorno := Color.BLACK:
+	set(nuovo):
+		if nuovo == colore_del_contorno:
+			return
+		colore_del_contorno = nuovo
 		queue_redraw()
 
 ## Il paragrafo con le lettere gia sistemate, e il contenuto di ogni tassello (il numero e la massa,
@@ -107,8 +137,9 @@ func _dimensione() -> int:
 
 ## Rifa il paragrafo da capo: i pezzi di testo e gli spazi dei tasselli.
 func _componi() -> void:
-	_tasselli = componi(_paragrafo, text, _font(), _dimensione(), modo, horizontal_alignment)
-	_tasselli_corti = componi(_paragrafo_corto, testo_corto, _font(), _dimensione(), modo, horizontal_alignment)
+	_tasselli = componi(_paragrafo, text, _font(), _dimensione(), modo, horizontal_alignment, stacco_dopo_il_tassello)
+	_tasselli_corti = componi(_paragrafo_corto, testo_corto, _font(), _dimensione(), modo, horizontal_alignment,
+		stacco_dopo_il_tassello)
 	_larghezza = -1.0
 	_sistema_la_larghezza()
 
@@ -155,7 +186,8 @@ func _draw() -> void:
 			dove.x = vuoto / 2.0
 		elif horizontal_alignment == HORIZONTAL_ALIGNMENT_RIGHT:
 			dove.x = vuoto
-	disegna(self, paragrafo, tasselli, dove, get_theme_color("font_color"), _font(), _dimensione())
+	disegna(self, paragrafo, tasselli, dove, get_theme_color("font_color"), _font(), _dimensione(), contorno,
+		colore_del_contorno)
 
 
 ## Mette un testo in un paragrafo: i pezzi normali come lettere, al posto di ogni tassello uno spazio
@@ -163,7 +195,8 @@ func _draw() -> void:
 ## per disegnarlo.
 ## La usano TestoConTasselli e le scritte che salgono sulla stella (eventi_a_schermo.gd).
 static func componi(paragrafo: TextParagraph, testo: String, font: Font, dimensione: int, modo_: Modo,
-		allineamento: HorizontalAlignment) -> Dictionary:
+		allineamento: HorizontalAlignment, stacco_dopo := 0.0) -> Dictionary:
+	var dopo_un_tassello := false
 	paragrafo.clear()
 	var tasselli := {}
 	paragrafo.alignment = allineamento
@@ -195,7 +228,16 @@ static func componi(paragrafo: TextParagraph, testo: String, font: Font, dimensi
 			tasselli[chiave] = {"numero": p["testo"], "massa": massa}
 			paragrafo.add_object(chiave, misura_del_tassello(font, dimensione, p["testo"], massa), INLINE_ALIGNMENT_CENTER)
 		else:
-			paragrafo.add_string(p["testo"], font, dimensione)
+			var scritta: String = p["testo"]
+			# Lo spazio dopo il tassello diventa un vuoto della misura voluta; il filo ai lati del tassello ne fa parte.
+			if stacco_dopo > 0.0 and dopo_un_tassello and scritta.begins_with(" "):
+				var vuoto := tasselli.size()
+				tasselli[vuoto] = {"vuoto": true}
+				paragrafo.add_object(vuoto, Vector2(maxf(stacco_dopo - Stile.TASSELLO_STACCO, 0.0), 1.0),
+					INLINE_ALIGNMENT_CENTER)
+				scritta = scritta.substr(1)
+			paragrafo.add_string(scritta, font, dimensione)
+		dopo_un_tassello = p.get("tassello", false) and not p.get("dopo", false)
 	return tasselli
 
 
@@ -241,6 +283,21 @@ static func misura_del_tassello(font: Font, dimensione: int, numero: String, mas
 	return Vector2(larghezza + 2.0 * Stile.TASSELLO_STACCO, altezza)
 
 
+## Il solo bordo attorno alle lettere di un paragrafo, e dei valori scritti al posto di un tassello. Chi ha tante
+## scritte lo disegna prima per tutte, e poi le lettere.
+static func disegna_il_bordo(dove_disegnare: CanvasItem, paragrafo: TextParagraph, tasselli: Dictionary,
+		dove: Vector2, font: Font, dimensione: int, spessore: int, colore: Color) -> void:
+	var tela := dove_disegnare.get_canvas_item()
+	paragrafo.draw_outline(tela, dove, spessore, colore)
+	for riga in paragrafo.get_line_count():
+		for chiave in paragrafo.get_line_objects(riga):
+			if tasselli.has(chiave) and tasselli[chiave].has("scritta"):
+				var posto := paragrafo.get_line_object_rect(riga, chiave)
+				posto.position += dove
+				font.draw_string_outline(tela, Vector2(posto.position.x, posto.position.y + font.get_ascent(dimensione)),
+					tasselli[chiave]["scritta"], HORIZONTAL_ALIGNMENT_LEFT, -1, dimensione, spessore, colore)
+
+
 ## Disegna un paragrafo con i suoi tasselli su un CanvasItem, a partire da "dove" (l'angolo in alto
 ## a sinistra). Un disegno solo, lo stesso dappertutto. "contorno" e lo spessore del bordo scuro
 ## attorno alle lettere, per le scritte sopra la stella; la trasparenza viene da colore.a.
@@ -248,21 +305,17 @@ static func disegna(dove_disegnare: CanvasItem, paragrafo: TextParagraph, tassel
 		colore: Color, font: Font, dimensione: int, contorno: int = 0, colore_del_contorno := Color.BLACK) -> void:
 	var tela := dove_disegnare.get_canvas_item()
 	if contorno > 0:
-		paragrafo.draw_outline(tela, dove, contorno, colore_del_contorno)
+		disegna_il_bordo(dove_disegnare, paragrafo, tasselli, dove, font, dimensione, contorno, colore_del_contorno)
 	paragrafo.draw(tela, dove, colore)
-	var fondo := Stile.lastra_del_tassello(colore.a)
 	var colore_del_numero := Color(Stile.C_NUMERO_NEL_TASSELLO, colore.a)
 	for riga in paragrafo.get_line_count():
 		for chiave in paragrafo.get_line_objects(riga):
-			if not tasselli.has(chiave):
+			if not tasselli.has(chiave) or tasselli[chiave].has("vuoto"):
 				continue
 			if tasselli[chiave].has("scritta"):
 				# Il valore al livello dopo, in celeste come i titoli di sezione, sulla stessa riga di base del testo.
 				var posto := paragrafo.get_line_object_rect(riga, chiave)
 				posto.position += dove
-				if contorno > 0:
-					font.draw_string_outline(tela, Vector2(posto.position.x, posto.position.y + font.get_ascent(dimensione)),
-						tasselli[chiave]["scritta"], HORIZONTAL_ALIGNMENT_LEFT, -1, dimensione, contorno, colore_del_contorno)
 				font.draw_string(tela, Vector2(posto.position.x, posto.position.y + font.get_ascent(dimensione)),
 					tasselli[chiave]["scritta"], HORIZONTAL_ALIGNMENT_LEFT, -1, dimensione, Color(Stile.C_SECONDO, colore.a))
 				continue
@@ -270,7 +323,7 @@ static func disegna(dove_disegnare: CanvasItem, paragrafo: TextParagraph, tassel
 			var spazio := paragrafo.get_line_object_rect(riga, chiave)
 			spazio.position += dove + Vector2(Stile.TASSELLO_STACCO, 0.0)
 			spazio.size.x -= 2.0 * Stile.TASSELLO_STACCO
-			fondo.draw(tela, spazio)
+			Stile.disegna_tassello(dove_disegnare, spazio, colore.a)
 			var numero: String = tasselli[chiave]["numero"]
 			var massa: String = tasselli[chiave]["massa"]
 			var l := lettere(dimensione, massa != "")

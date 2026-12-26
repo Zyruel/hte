@@ -46,12 +46,19 @@ var speso: Dictionary = {}
 ## Quanto ha speso ogni generatore: serve alle prove, per giocare come il giocatore simulato.
 var speso_dal_generatore: Array = []
 var avviso := false
+## La Run a due viste (R-COS-1978, R-COS-1979): l'ultima vista di questa run, 0 la stella e 1 gli strati, e se il
+## gesto che porta agli strati e gia stato imparato.
+var vista_della_run := 0
+var gesto_insegnato := false
 var secondi_di_run := 0.0
 var numero_run := 1
 var metallicita_totale := NumeroGrande.zero()
 var metallicita_spendibile := NumeroGrande.zero()
 ## I contatori degli elementi, che il reset non azzera (R-COS-550).
 var elementi_totali: Dictionary = {}
+## Quanto i nodi hanno consumato di ogni elemento (R-COS-1894). Il totale prodotto non cala, perche conta per la
+## tavola periodica e per i requisiti; quello che resta da spendere e il totale meno questo.
+var elementi_spesi: Dictionary = {}
 ## Le voci della barra in basso e i loro pallini (R-GEN-332, R-GEN-333).
 var barra := VociDellaBarra.new()
 ## Gli album: le copie delle voci, la garanzia, i bonus (album.gd).
@@ -61,11 +68,19 @@ var albero := Albero.new()
 ## Vero dal reset al primo tap della run nuova: e il momento "al reset" in cui si comprano i nodi
 ## (R-COS-446, R-COS-757). Il primo tap fa partire la run, e da li i nodi si guardano soltanto (R-COS-740).
 var al_reset := false
+## La pagina della fine della run (pagina_della_fine.gd), da quando la stella muore alla stella nuova: nel salvataggio,
+## cosi riaprendo l'app si torna dove si era (R-COS-2043). Vuota se non c'e.
+var fine_della_run := {}
+## Vero da quando il giocatore ha letto perche una stella massiccia muore rossa (R-COS-2110): si dice una volta.
+var morte_rossa_detta := false
 ## Cio che l'ultimo acquisto di un nodo ha aperto (AperturaDeiCapitoli.dopo_l_acquisto): {"capitolo", "voci"}, o vuoto.
 ## La vista lo annuncia; non si salva.
 var ultima_apertura: Dictionary = {}
 ## I secondi di run al momento dell'accensione: i venti contano i minuti da li.
 var secondi_all_accensione := 0.0
+## La metallicita totale al momento dell'accensione: decide se la stella massiccia puo morire rossa (R-COS-2098). Il
+## banco puo dare metallicita a run cominciata, quindi non basta leggere il totale di adesso.
+var metallicita_all_accensione := NumeroGrande.zero()
 ## I decimali della metallicita dei venti, che passano alla run dopo (R-COS-758, come nel simulatore).
 var resto_venti := 0.0
 ## Gli effetti delle righe della tavola in questa run (righe_della_tavola.gd), con i livelli dell'ultimo
@@ -91,15 +106,29 @@ var elio_dal_litio := NumeroGrande.zero()
 var prodotto_dal_generatore: Array = []
 ## Le voci arrivate con i venti all'avviso di questa run (R-COS-641): il riepilogo le dice.
 var voci_dei_venti: Array = []
+## I processi completi che il riepilogo ha gia annunciato (R-COS-1892): un processo completo si annuncia una volta
+## sola, al primo reset dopo che si e completato. Si salva.
+var processi_annunciati: Array = []
+## I nodi dei passaggi della discesa che il giocatore ha gia visto (R-COS-1940): ogni passaggio parte una volta sola, anche
+## se il gioco si chiude prima di aprire l'albero. Si salva.
+var passaggi_visti: Array = []
+## Gli elementi il cui nodo e stato comprato da poco (R-COS-1892): la Tavola accende la loro casella con un lampo, la prima
+## volta che si vede, e svuota l'elenco. Non si salva: un lampo che non e stato visto prima di chiudere il gioco si perde.
+var elementi_accesi_di_recente: Array = []
+## La Tavola come il giocatore l'ha vista l'ultima volta che si e guardata (Tavola.segna_i_cambiamenti): per ogni elemento
+## arrivato il suo livello, e l'ultimo cambiato, che la Tavola sceglie quando si apre (R-COS-2065). All'inizio ci sono
+## i tre elementi del prologo e l'ultimo e l'idrogeno. Si salva.
+var tavola_vista := {"idrogeno": 0, "elio": 0, "litio": 0}
+var tavola_ultimo := "idrogeno"
 ## Gli eventi a schermo (eventi.gd): quando compaiono e se sono a schermo. Avanzano solo con la Run
 ## davanti (avanza_eventi), mai offline.
 var eventi := Eventi.new()
-## Il tocco sulla stella accesa, con i nodi del Tocco (tocco.gd): la riserva di gas, il calore del
+## Il tocco sulla stella accesa, con i nodi del Tocco (tocco.gd): la Pioggia di gas, il calore del
 ## nucleo, la pulsazione.
 var tocco := Tocco.new()
 ## La classe stellare della run (classi.gd). Si sceglie al reset, prima del primo tap (R-COS-219), e resta
 ## per le run dopo finche il giocatore non ne sceglie un'altra: anche il Reset automatico rigioca questa
-## (Proposta, prompt 75). Nel capitolo 1 e sempre la massiccia (R-COS-222).
+## (Proposta). Nel capitolo 1 e sempre la massiccia (R-COS-222).
 var classe := Classi.MASSICCIA
 ## I secondi di run all'avviso di fine vita: la stella molto massiccia si ferma li (R-COS-228), e i venti
 ## contano i minuti fino a li.
@@ -118,8 +147,8 @@ var compagno := Compagno.new()
 ## Il capitolo aperto piu avanti, dal 3 in su: 0 finche il capitolo 3 non si apre, perche i capitoli 1 e 2 vengono
 ## dalla metallicita totale (Classi.capitolo). I capitoli si aprono in ordine (R-COS-650) e un capitolo aperto resta
 ## aperto, anche se il banco consuma le copie (R-COS-936): basta un numero. Si legge con aperto_il_capitolo(n) e si
-## cambia con apri_il_capitolo(n). Fino al prompt 81 erano quattro booleani, da capitolo_3_aperto a capitolo_6_aperto,
-## che potevano dire due cose diverse; un salvataggio di prima li ha ancora, e partita_in_dizionario.gd li converte.
+## cambia con apri_il_capitolo(n). Un numero solo, e non un booleano per capitolo, perche quattro booleani
+## potevano dire due cose diverse; un salvataggio di prima li ha ancora, e partita_in_dizionario.gd li converte.
 ## Il 3 si apre con i tre resti e la soglia (R-COS-254, R-COS-930), il 4 in capitolo_4.gd (R-COS-1304), il 5 al reset
 ## con la soglia Polvere (R-COS-239), il 6 al reset con cinque voci comuni dei Pianeti e uranio e torio (R-COS-284).
 var capitolo_aperto := 0
@@ -131,7 +160,7 @@ var prologo := Prologo.new()
 var censimento := Censimento.new()
 ## La ragnatela del capitolo 7 (ragnatela.gd, R-COS-302): la mappa, i nodi, i filamenti, il bonus dell'album.
 var ragnatela := Ragnatela.new()
-## Il finale, l'orologio delle decadi cosmiche (finale.gd, R-COS-306), dalla sessione 9b-15.
+## Il finale, l'orologio delle decadi cosmiche (finale.gd, R-COS-306).
 var finale := Finale.new()
 ## I metalli trattenuti, il bonus dell'album Galassia in vigore nella run (R-COS-585): si contano al reset e valgono
 ## dal reset dopo (R-COS-1309).
@@ -195,8 +224,11 @@ func _nuova_run() -> void:
 	prodotto = {}
 	speso = {}
 	avviso = false
+	# Una run nuova comincia sempre dalla vista stella (R-COS-1977).
+	vista_della_run = 0
 	secondi_di_run = 0.0
 	secondi_all_accensione = 0.0
+	metallicita_all_accensione = NumeroGrande.zero()
 	secondi_all_avviso = 0.0
 	elio_dal_litio = NumeroGrande.zero()
 	dalle_righe = {}
@@ -257,7 +289,7 @@ func e_la_prima_supernova() -> bool:
 
 
 ## Il nome del reset di questa run, per il bottone e il riepilogo: quello della classe (R-COS-738), ma la quarta run delle
-## prime stelle esplode davvero e si chiama "Supernova", non "Supernova debole" (prompt 93, Proposta).
+## prime stelle esplode davvero e si chiama "Supernova", non "Supernova debole" (Proposta).
 func nome_del_reset() -> String:
 	if e_la_prima_supernova():
 		return Classi.profilo(Classi.MASSICCIA)["nome_del_reset"]
@@ -376,6 +408,8 @@ func _aggiorna_il_compagno() -> void:
 	for i in int(esito["novae"]):
 		album.copia_dell_elemento("litio")
 	_aggiungi_al_totale("litio", NumeroGrande.da(esito["litio"]))
+	# Le copie di litio di una nova cambiano la Tavola (R-COS-2065).
+	Tavola.segna_i_cambiamenti(self)
 	nova.emit(esito)
 
 
@@ -414,12 +448,24 @@ func aggiungi_elementi(numeri: Dictionary) -> void:
 	for e in AlberoDegliElementi.solo_aperti(albero, numeri):
 		_aggiungi_al_totale(e, numeri[e])
 		album.elemento_nuovo(e)
+	# Cio che arriva dal banco e dalle esplosioni cambia la Tavola (R-COS-2065).
+	Tavola.segna_i_cambiamenti(self)
 
 
 ## Vero se la stella si e fermata: la molto massiccia all'avviso di fine vita (R-COS-223, R-COS-228). Da
 ## li non produce, non si comprano livelli e il tocco non da niente; aspetta il reset.
 func stella_ferma() -> bool:
 	return avviso and Classi.finale(classe) == Classi.SPRINT
+
+
+## La camera della Run va a questa vista (0 la stella, 1 gli strati): il gioco se la ricorda, e la prima volta negli
+## strati il gesto e imparato (R-COS-1978, R-COS-1979). Prima dell'accensione non c'e nessuna vista strati.
+func ricorda_la_vista(vista: float) -> void:
+	if fase != Fase.ACCESA:
+		return
+	vista_della_run = 1 if vista >= 1.0 else 0
+	if vista_della_run == 1:
+		gesto_insegnato = true
 
 
 # ---------- i generatori della classe ----------
@@ -577,7 +623,7 @@ func uscita_della_cattura_lenta() -> Dictionary:
 ## Quanto va veloce la stella adesso (A-COS-090): dopo l'avviso la stella di massa intermedia va piu piano, e ogni sua
 ## produzione al secondo e per CL.VELOCITA_DELLA_FASE_LUNGA; prima dell'avviso, e nelle altre classi, 1. Come nel
 ## simulatore vale per tutto cio che si conta in secondi di produzione (i generatori, la cattura lenta, i Grumi, la
-## Riserva di gas, la Pulsazione), anche offline, dove si moltiplica con il fattore offline; non cambia ogni quanto
+## Pioggia di gas, la Pulsazione), anche offline, dove si moltiplica con il fattore offline; non cambia ogni quanto
 ## arrivano gli eventi, che non sono produzione.
 func velocita_della_stella() -> float:
 	if avviso and Classi.finale(classe) == Classi.CATTURA_LENTA:
@@ -598,9 +644,10 @@ func tocca(quanti_tap: float = 1.0) -> void:
 		tocca_stella_accesa(Tocco.STELLA)
 		return
 	# Se il giocatore e arrivato al primo tocco senza prendere il tronco pronto (la finestra del riepilogo chiusa in un
-	# altro modo), lo prende adesso: la run non resta ferma (Proposta di Claude, prompt 109).
+	# altro modo), lo prende adesso, pagando 1 per nodo (R-COS-1769, R-COS-1842): la run non resta ferma (Proposta di
+	# Claude).
 	if not run_partita() and not tronco_da_prendere().is_empty():
-		prendi_il_tronco()
+		prendi_il_tronco([], true)
 	al_reset = false
 	chiusura_del_sole = false
 	# Il primo tocco fa partire la run: prende la spinta della Fusione, se ce n'e una che aspetta (banco.gd). La run del
@@ -615,7 +662,7 @@ func tocca(quanti_tap: float = 1.0) -> void:
 const TEMPERATURA_DELL_ACCENSIONE := 12.0
 
 
-## La temperatura del nucleo durante l'innesco, in milioni di kelvin (R-COS-1298):
+## La temperatura del nucleo durante l'innesco, in milioni di kelvin (R-COS-2053):
 ## sale in proporzione all'idrogeno compresso, da zero alla temperatura dell'accensione. Licenza: nella stella
 ## vera la temperatura sale con la contrazione, non con l'idrogeno raccolto. Accesa, e quella dell'accensione.
 func temperatura_del_nucleo() -> float:
@@ -637,6 +684,7 @@ func _comprimi(idrogeno: float) -> void:
 		# Come nel simulatore, la run parte con l'idrogeno della soglia.
 		fase = Fase.ACCESA
 		secondi_all_accensione = secondi_di_run
+		metallicita_all_accensione = metallicita_totale
 		prodotto["idrogeno"] = NumeroGrande.da(soglia_di_innesco())
 		_aggiorna_il_compagno()
 		# Il disco del capitolo 5 nasce quando la stella si accende (R-COS-280, R-COS-593).
@@ -673,16 +721,16 @@ func tieni_premuto(secondi: float, dove: String = Tocco.STELLA) -> void:
 		tocca_stella_accesa(dove)
 
 
-## Un tocco sulla stella accesa (prompt 65, Proposta). Senza i nodi del Tocco non da niente (R-COS-791).
-## Con la Riserva di gas da l'idrogeno di qualche secondo di produzione; con la Compressione del nucleo
+## Un tocco sulla stella accesa (Proposta). Senza i nodi del Tocco non da niente (R-COS-791).
+## Con la Pioggia di gas da l'idrogeno di qualche secondo di produzione; con la Compressione del nucleo
 ## scalda il nucleo; con la Pulsazione, se e in tempo, da qualche secondo di produzione delle fusioni.
 ## Restituisce l'esito di Tocco.tocca, con in piu "idrogeno" (NumeroGrande) e "fusioni" (gli elementi
 ## della catena arrivati dalla pulsazione: {elemento: NumeroGrande}).
-func tocca_stella_accesa(dove: String = Tocco.STELLA) -> Dictionary:
+func tocca_stella_accesa(dove: String = Tocco.STELLA, fase_della_pulsazione := -1.0) -> Dictionary:
 	# Nella run del Sole il Sole non fonde niente (R-COS-607): il tocco non da niente, come nel simulatore.
 	if fase != Fase.ACCESA or stella_ferma() or e_la_run_del_sole:
 		return {}
-	var esito := tocco.tocca(albero, dove)
+	var esito := tocco.tocca(albero, dove, fase_della_pulsazione)
 	var s_gas: float = esito["secondi_di_gas"]
 	if s_gas > 0.0:
 		var idrogeno := produzione_al_secondo_di("idrogeno").per(s_gas)
@@ -995,8 +1043,12 @@ func _avanza_e_produci(secondi: float) -> void:
 	# Le voci degli album che nascono con il loro elemento: una copia a run (R-GEN-240); e le caselle
 	# della Tavola degli elementi prodotti per la prima volta.
 	album.dopo_la_produzione(prodotto)
+	var visti := album.elementi_visti.size()
 	for elemento in prodotto:
 		album.elemento_nuovo(elemento)
+	# Un elemento arrivato durante la run e l'ultimo cambiato della Tavola (R-COS-2065).
+	if album.elementi_visti.size() != visti:
+		Tavola.segna_i_cambiamenti(self)
 	# L'azoto-14: l'azoto della run di intermedia alla soglia della run di riferimento (R-COS-015).
 	if Classi.finale(classe) == Classi.CATTURA_LENTA 			and quantita_prodotta("azoto").almeno(DatiDegliAlbum.SOGLIA_DELL_AZOTO_14 * (1.0 - R.TOLLERANZA_DELLE_SOGLIE)):
 		album.produzione_partita("Azoto-14")
@@ -1146,6 +1198,10 @@ func puo_fare_reset() -> bool:
 ## resa) e quelli dell'esplosione nei contatori permanenti, e la run ricomincia. Restituisce cio
 ## che serve al riepilogo (R-COS-738).
 func fai_reset() -> Dictionary:
+	# La pagina della stella di prima non vale piu; chi mostra la fine scrive la sua dopo il reset. Cosi un reset fatto da
+	# solo mentre il giocatore e via non lascia la pagina di una stella vecchia (R-COS-2043).
+	if puo_fare_reset():
+		fine_della_run = {}
 	# La run del Sole non finisce con un reset: si chiude (R-COS-292, capitolo_6.gd).
 	if e_la_run_del_sole:
 		if not puo_fare_reset():
@@ -1156,31 +1212,35 @@ func fai_reset() -> Dictionary:
 
 # ---------- l'albero ----------
 
-## Si puo comprare il prossimo livello di un nodo: al reset, con abbastanza metallicita spendibile,
-## e se il nodo non e al massimo.
 ## La metallicita spendibile dopo il reset: quella di adesso piu quanta ne darebbe il reset adesso
-## (R-COS-836). Dal riepilogo del reset, quando il reset e gia fatto, e la spendibile.
+## (R-COS-836). Dal riepilogo del reset, quando il reset e gia fatto, e la spendibile. Anche durante la run del Sole:
+## il suo reset e la chiusura, che non da metallicita (R-COS-612).
 func metallicita_dopo_il_reset() -> NumeroGrande:
-	if al_reset:
+	if al_reset or e_la_run_del_sole:
 		return metallicita_spendibile
 	return metallicita_spendibile.piu(metallicita_del_reset())
 
 
 ## Quanta metallicita manca per il prossimo livello di un nodo: durante la run rispetto a quella dopo
 ## il reset (R-COS-837), dal riepilogo rispetto alla spendibile (R-COS-838). Zero se basta; -1 se il
-## nodo e al massimo.
-func mancano_per_il_nodo(id: String) -> int:
+## nodo e al massimo. "ci_sono" e metallicita_dopo_il_reset() gia calcolata, per chi chiede tanti nodi insieme
+## (l'albero a schermo): il conto costa piu di tutto il resto del nodo. Sotto zero, si calcola qui.
+func mancano_per_il_nodo(id: String, ci_sono: float = -1.0) -> int:
 	var c := albero.costo(id)
 	if c < 0:
 		return -1
-	var ci_sono := metallicita_dopo_il_reset().a_float()
+	if ci_sono < 0.0:
+		ci_sono = metallicita_dopo_il_reset().a_float()
 	return maxi(ceili(float(c) - ci_sono - 1e-9), 0)
 
 
+## Si puo comprare il prossimo livello di un nodo: al reset, con abbastanza metallicita spendibile,
+## e se il nodo non e al massimo.
 func puo_comprare_nodo(id: String) -> bool:
 	var c := albero.costo(id)
+	# Il tronco pronto si compra per primo (R-COS-1842): finche c'e un nodo da prendere, gli altri non si comprano.
 	return al_reset and c > 0 and metallicita_spendibile.almeno(c) and nodo_aperto(id) and nodo_visibile(id) \
-		and not chiusura_del_sole
+		and not chiusura_del_sole and albero.pronti.is_empty()
 
 
 ## Vero se il nodo si vede nell'albero degli elementi (R-COS-1442): quando il suo genitore e aperto, e non prima del suo
@@ -1207,15 +1267,38 @@ func requisiti_del_nodo(id: String) -> Array:
 
 
 ## I nodi del tronco pronti, che aspettano il tocco del giocatore nel riepilogo del reset (R-COS-1677). Finche ci sono,
-## Nuova stella e spenta (scelta di design del prompt 109, "Nuova stella spenta", con il motivo "Il tocco non si salta").
+## Nuova stella e spenta (scelta di design "Nuova stella spenta", con il motivo "Il tocco non si salta").
 func tronco_da_prendere() -> Array:
 	return albero.pronti.duplicate()
 
 
-## Il tocco nel riepilogo (R-COS-1677): i nodi del tronco pronti si aprono, gratis. La run nuova non e ancora partita: si
-## prepara di nuovo, con lo strato aperto (i generatori che accende, la classe). Restituisce gli id presi.
-func prendi_il_tronco() -> Array:
-	var presi := AlberoDegliElementi.prendi_i_pronti(albero)
+## Quanto costa prendere il tronco (R-COS-1841): 1 di metallicita per nodo. Con "ids" il costo di quei nodi, senza quello
+## di tutti i pronti.
+func costo_del_tronco(ids: Array = []) -> int:
+	return AlberoDegliElementi.costo_del_tronco(albero.pronti.filter(func(id): return ids.is_empty() or id in ids))
+
+
+## Vero se la metallicita spendibile basta a prendere il tronco (R-COS-1841): il bottone Prendi si accende solo allora.
+## Il tronco si paga per primo (R-COS-1842), quindi basta quasi sempre: la run 1 ne da 2 e l'ossigeno ne costa 1.
+func puo_prendere_il_tronco(ids: Array = []) -> bool:
+	return al_reset and not tronco_da_prendere().is_empty() and metallicita_spendibile.almeno(costo_del_tronco(ids))
+
+
+## Il tocco nel riepilogo (R-COS-1677, R-COS-1841): i nodi del tronco pronti si aprono pagando 1 di metallicita spendibile
+## per nodo. Con "ids" prende solo quelli, senza tutti i pronti. La run nuova non e ancora partita: si prepara di nuovo,
+## con lo strato aperto (i generatori che accende, la classe). Restituisce gli id presi, o niente se non c'e da pagare.
+## "anche_senza_il_prezzo" e per il primo tocco e per l'innesco da solo dell'offline (R-COS-1769): se la metallicita non
+## basta, prende lo stesso e paga quanto c'e, cosi un salvataggio di prima, o una partita ferma ai primi reset, non si
+## blocca (Proposta di Claude).
+func prendi_il_tronco(ids: Array = [], anche_senza_il_prezzo: bool = false) -> Array:
+	var costo := costo_del_tronco(ids)
+	if metallicita_spendibile.almeno(costo):
+		metallicita_spendibile = _intera(metallicita_spendibile.meno(costo))
+	elif anche_senza_il_prezzo:
+		metallicita_spendibile = NumeroGrande.zero()
+	else:
+		return []
+	var presi := AlberoDegliElementi.prendi_i_pronti(albero, ids)
 	if not presi.is_empty() and not run_partita():
 		_nuova_run()
 	return presi
@@ -1228,6 +1311,9 @@ func compra_nodo(id: String) -> bool:
 		return false
 	metallicita_spendibile = _intera(metallicita_spendibile.meno(albero.costo(id)))
 	albero.aggiungi_livello(id)
+	AlberoDegliElementi.paga_il_prezzo(self, id)
+	if Albero.nodo_dell_albero(id).get("tipo", "") == "Elemento":
+		elementi_accesi_di_recente.append("azoto" if id == "cno" else id)
 	_nuova_run()
 	# Un capitolo il cui nodo si compra al reset in cui le sue condizioni ci sono gia si apre adesso (R-COS-1644).
 	ultima_apertura = AperturaDeiCapitoli.dopo_l_acquisto(self, id)

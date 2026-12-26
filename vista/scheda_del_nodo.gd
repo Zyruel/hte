@@ -1,61 +1,85 @@
 class_name SchedaDelNodo
 extends RefCounted
-## La scheda di un nodo dell'albero degli elementi, al tocco (prompt 92): si apre nella finestra comune, con la X, il tocco
-## fuori e il gesto indietro (R-GEN-338, R-GEN-354; scelta di design "Finestra comune", con il motivo "Un modo solo").
-## Dall'alto: il nome e sotto il tipo e il livello, fermi (R-GEN-339); il perche; l'effetto; i requisiti, ognuno con la
-## spunta; il prossimo acquisto, con il bottone a destra (R-GEN-343); i rimandi alla scheda dell'elemento nella Tavola o
-## alla voce nell'album (scelta di design: nella scheda il nome, l'acquisto, l'effetto e i rimandi). Un nodo da scoprire dice
-## solo i requisiti, senza il nome e il perche (R-COS-1443). Il bottone compra solo al reset (R-COS-446): durante la run
-## un riquadro spento dice il costo e se la metallicita dopo il reset lo paga (R-COS-837); al reset dice "Compra" e il
-## costo, o quanto manca (R-COS-838); al massimo la spunta "Completo" (R-COS-839).
-##
-## Qui si scrive: se si compra e quanto manca lo dice la logica (Partita, R-GEN-327).
+## I pezzi del foglio di un nodo dell'albero degli elementi (da R-COS-2011): che cosa dice e in che ordine lo decide la
+## logica (PaginaDelNodo), qui si disegna. Il foglio (SchedaNellAlbero) ha in cima la pietra del nodo, poi le righe che
+## scorrono e in fondo, fermo e largo quanto il foglio, il bottone. In fondo alle righe i rimandi alla scheda
+## dell'elemento nella Tavola o alla voce nell'album.
 
 ## Il verde di "ok al reset" e l'arancio chiaro di "mancano 5".
 const C_BASTA := Color("#5fd0c4")
 const C_MANCA := Color("#ffb36b")
 
+## Quante tacche al massimo stanno con lo spazio pieno tra una e l'altra, e la misura di una tacca.
+const TACCA := Vector2(40.0, 12.0)
+const SPAZIO_TRA_LE_TACCHE := 8.0
 
-## Le righe della finestra: il titolo e il sottotitolo prima, fermi; poi il resto, che scorre. "compra" si chiama con
-## l'id quando si preme Compra; "vai" con l'album e la voce di un rimando ("Tavola" e l'elemento per la Tavola).
-static func righe(p: Partita, id: String, compra: Callable, vai: Callable = Callable()) -> Array:
-	var n := Albero.nodo_dell_albero(id)
-	var noto := p.nodo_noto(id)
-	var righe_ := []
-	righe_.append(Stile.testo(Nomi.nodo(String(n["nome"])) if noto else "?", "Titolo"))
-	var sotto := Stile.testo(sottotitolo(p, id), "TestoPiccolo")
-	sotto.add_theme_color_override("font_color", Stile.C_SPENTO)
-	righe_.append(sotto)
-	if noto:
-		var perche := TestiDellAlbero.perche(id)
-		if perche != "":
-			righe_.append(Stile.testo(Nomi.nel_testo(perche)))
-		# Un nodo con piu livelli dice il valore di adesso e quello del livello dopo (R-COS-1667).
-		# I numeri si calcolano sull'albero della partita, con gli elementi comprati (R-COS-1667).
-		var effetto := (Nomi.effetto_del_nodo(Albero.effetto_del_nodo(id, p.albero.livello(id), p.albero))
-			if Albero.di_oggi(id) else Nomi.effetto_del_nodo(TestiDellAlbero.effetto(id)))
-		if effetto != "":
-			righe_.append(Stile.sezione("Effetto"))
-			righe_.append(Stile.testo(effetto))
-		# Un elemento dice che cosa da alla stella dopo, o il suo ruolo vero se e del tronco (R-COS-1658, R-COS-1678).
-		var dopo := TestiDellAlbero.nella_stella_dopo(id)
-		if dopo != "":
-			righe_.append(Stile.sezione("Nella stella dopo"))
-			righe_.append(Stile.testo(Nomi.nel_testo(dopo)))
-	var requisiti := p.requisiti_del_nodo(id)
-	if not requisiti.is_empty():
-		righe_.append(Stile.sezione("Requisiti"))
-		for r in requisiti:
-			righe_.append(riga_del_requisito(Nomi.nel_testo(String(r[0])), bool(r[1])))
-	righe_.append(_acquisto(p, id, compra))
-	if noto and vai.is_valid():
-		for r in rimandi(p, id):
+
+## {"pietra", "righe" e "fondo"} del foglio del nodo "id". "compra" si chiama con l'id quando si preme il bottone; "vai"
+## con l'album e la voce di un rimando ("Tavola" e l'elemento per la Tavola).
+static func pezzi(p: Partita, id: String, compra: Callable, vai: Callable = Callable()) -> Dictionary:
+	var d := PaginaDelNodo.di(p, id)
+	return {"pietra": PietraDelNodo.new(p, id), "righe": righe(p, d, vai), "fondo": fondo(d, compra)}
+
+
+## Le righe che scorrono, dal nome ai rimandi.
+static func righe(p: Partita, d: Dictionary, vai: Callable = Callable()) -> Array:
+	var lista := []
+	if d["nome"] != "":
+		lista.append(_al_centro(d["nome"], "TestoPiccolo"))
+	lista.append(_al_centro(d["titolo"], "TitoloDelNodo"))
+	if d["misura"] != "":
+		lista.append(_al_centro(d["misura"], "TestoPiccolo"))
+	if not d["valori"].is_empty():
+		lista.append(_numeri(d["valori"]))
+	if d["livelli"] > 0 and d["noto"]:
+		lista.append(_tacche(d["livello"], d["livelli"]))
+		lista.append(_al_centro("livello %d di %d" % [d["livello"], d["livelli"]], "TestoPiccolo"))
+	if d["perche"] != "":
+		lista.append(_al_centro(d["perche"], "RigaDellaFine"))
+	for r in d["requisiti"]:
+		lista.append(riga_del_requisito(String(r[0]), bool(r[1])))
+	if d["al_buio"] > 0:
+		lista.append(_al_buio(d["al_buio"]))
+		lista.append(_al_centro(PaginaDelNodo.frase_al_buio(d["al_buio"]), "TestoPiccolo"))
+	if d["processo"] != "":
+		lista.append(_al_centro(d["processo"], "TestoPiccolo"))
+	if d["senza_bottone"] != "":
+		lista.append(_al_centro(d["senza_bottone"], "RigaDellaFine"))
+	for frase in d["altre"]:
+		lista.append(_al_centro(frase, "TestoPiccolo"))
+	if d["noto"] and vai.is_valid():
+		for r in rimandi(p, d["id"]):
 			var b := Stile.bottone(r[2])
 			var album: String = r[0]
 			var voce: String = r[1]
 			b.pressed.connect(func(): vai.call(album, voce))
-			righe_.append(b)
-	return righe_
+			lista.append(b)
+	return lista
+
+
+## Il bottone in fondo al foglio, o niente per un nodo che non si compra.
+static func fondo(d: Dictionary, compra: Callable) -> Button:
+	var scritto: Dictionary = d["bottone"]
+	if scritto.is_empty():
+		return null
+	var b: Button
+	if scritto["veste"] == PaginaDelNodo.COMPLETO:
+		b = Stile.riquadro_del_bottone(true)
+		Stile.scrivi_nel_bottone(b, scritto["scritta"], "")
+		b.get_meta("sopra").add_theme_color_override("font_color", C_BASTA)
+	else:
+		b = Stile.bottone_a_due_righe()
+		BottoneAFacce.vesti(b, BottoneAFacce.Veste.ARANCIO if scritto["veste"] == PaginaDelNodo.ARANCIO
+			else BottoneAFacce.Veste.BLU)
+		b.disabled = not scritto["acceso"]
+		var colore := Color(0, 0, 0, 0)
+		if not scritto["acceso"]:
+			colore = C_BASTA if String(scritto["sotto"]).begins_with("ok") else C_MANCA
+		Stile.scrivi_nel_bottone(b, scritto["scritta"], scritto["sotto"], -1.0, colore)
+		var id: String = d["id"]
+		b.pressed.connect(func(): compra.call(id))
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	return b
 
 
 ## I rimandi di un nodo: [album, voce, scritta del bottone]. Un elemento rimanda alla sua scheda nella Tavola, quando la
@@ -74,25 +98,84 @@ static func rimandi(p: Partita, id: String) -> Array:
 	return lista
 
 
-## Sotto il nome: il tipo del nodo e il livello, "Potenziamento · 2 di 3" (R-COS-840); un nodo da scoprire "Da scoprire".
-static func sottotitolo(p: Partita, id: String) -> String:
-	if not p.nodo_noto(id):
-		return "Da scoprire"
-	var n := Albero.nodo_dell_albero(id)
-	var l := p.albero.livello(id)
-	var massimo := Albero.livello_massimo(id)
-	var livello := ("%d di %d" % [l, massimo]) if massimo > 1 else ("Comprato" if l > 0 else "Una volta sola")
-	if n.get("aperto_dall_inizio", false) or n.get("si_apre_giocando", false):
-		livello = "Aperto" if l > 0 else ("Pronto" if AlberoDegliElementi.pronto(p.albero, id) else "Si apre giocando")
-	return "%s · %s" % [String(n["tipo"]), livello]
+static func _al_centro(testo_: String, variante: String) -> TestoConTasselli:
+	var t := Stile.testo(testo_, variante)
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	return t
+
+
+## Il numero di adesso e, se c'e, la freccia e quello di dopo, in celeste come i valori del livello dopo (R-COS-1667). Se sono troppo lunghi per stare sulla stessa riga, la freccia e il
+## numero di dopo vanno insieme a capo: una riga piu larga del foglio lo allargherebbe oltre lo schermo.
+static func _numeri(valori: Array) -> Control:
+	var riga := HFlowContainer.new()
+	riga.alignment = FlowContainer.ALIGNMENT_CENTER
+	riga.add_theme_constant_override("h_separation", Stile.SPAZIO_TRA_I_NUMERI_DEL_NODO)
+	riga.add_theme_constant_override("v_separation", 0)
+	if valori.size() == 1:
+		riga.add_child(_numero(valori[0]))
+		return riga
+	riga.add_child(_numero(valori[0], Stile.C_SOTTO_LA_FINE))
+	var dopo := HBoxContainer.new()
+	dopo.add_theme_constant_override("separation", Stile.SPAZIO_TRA_I_NUMERI_DEL_NODO)
+	dopo.add_child(_numero("→", Stile.C_SPENTO))
+	dopo.add_child(_numero(valori[1], Stile.C_SECONDO))
+	riga.add_child(dopo)
+	return riga
+
+
+## Un numero in grande, in un pezzo solo; senza un colore dato, quello del tema.
+static func _numero(testo_: String, colore := Color.TRANSPARENT) -> TestoConTasselli:
+	var t := TestoConTasselli.nuovo(testo_, "NumeroDelNodo", TestoConTasselli.Modo.INTERO)
+	if colore.a > 0.0:
+		t.add_theme_color_override("font_color", colore)
+	return t
+
+
+## Le tacche dei livelli, a punte come le barre: piene quelle comprate, con il solo contorno la prossima, scure le altre.
+static func _tacche(livello: int, livelli: int) -> Control:
+	var c := Control.new()
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	c.custom_minimum_size.y = TACCA.y + Stile.MARGINE_DELLE_TACCHE_DEL_NODO
+	c.draw.connect(func():
+		var spazio := SPAZIO_TRA_LE_TACCHE
+		var larga := minf(TACCA.x, (c.size.x - spazio * (livelli - 1)) / livelli)
+		var x := (c.size.x - larga * livelli - spazio * (livelli - 1)) / 2.0
+		for i in livelli:
+			var punte := PackedVector2Array(StradaDellaTavola.esagono(Vector2(x + i * (larga + spazio), 2.0),
+				Vector2(larga, TACCA.y)))
+			c.draw_colored_polygon(punte, Stile.C_SECONDO if i < livello else Stile.C_STRADA)
+			if i == livello:
+				punte.append(punte[0])
+				c.draw_polyline(punte, Stile.C_SECONDO, 2.0, true))
+	return c
+
+
+## I nodi sotto, al buio: tante pietrine scure, al massimo dieci.
+static func _al_buio(quanti: int) -> Control:
+	var c := Control.new()
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	c.custom_minimum_size.y = Stile.ALTEZZA_DEI_NODI_AL_BUIO
+	c.draw.connect(func():
+		var n := mini(quanti, 10)
+		var passo := 42.0
+		var x := (c.size.x - passo * (n - 1)) / 2.0
+		for i in n:
+			var m := Vector2(x + i * passo, c.size.y / 2.0)
+			var punti := PackedVector2Array()
+			for k in 6:
+				punti.append(m + Vector2.from_angle(TAU * k / 6.0 - PI / 2.0) * 14.0)
+			c.draw_colored_polygon(punti, Stile.C_CAVITA_DELL_ALBERO)
+			punti.append(punti[0])
+			c.draw_polyline(punti, Stile.C_BORDO, 2.0, true))
+	return c
 
 
 ## Un requisito con la spunta verde se c'e; se manca un cerchio vuoto, e il testo spento.
 static func riga_del_requisito(testo_: String, c_e: bool) -> HBoxContainer:
 	var riga := HBoxContainer.new()
-	riga.add_theme_constant_override("separation", 10)
+	riga.add_theme_constant_override("separation", Stile.SPAZIO_NEL_REQUISITO)
 	var segno := Control.new()
-	segno.custom_minimum_size = Vector2(32.0, 32.0)
+	segno.custom_minimum_size = Vector2.ONE * Stile.LATO_DEL_SEGNO_DEL_REQUISITO
 	segno.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	segno.draw.connect(func():
 		if c_e:
@@ -100,71 +183,9 @@ static func riga_del_requisito(testo_: String, c_e: bool) -> HBoxContainer:
 		else:
 			segno.draw_arc(segno.size / 2.0, 8.0, 0.0, TAU, 20, Stile.C_SPENTO, 2.0))
 	riga.add_child(segno)
-	var t := Stile.testo(testo_)
+	var t := Stile.testo(testo_, "RigaDellaFine")
 	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	if not c_e:
 		t.add_theme_color_override("font_color", Stile.C_SPENTO)
 	riga.add_child(t)
 	return riga
-
-
-## La riga del prossimo acquisto: a sinistra che cosa costa, a destra il bottone o il riquadro al suo posto.
-static func _acquisto(p: Partita, id: String, compra: Callable) -> HBoxContainer:
-	var riga := HBoxContainer.new()
-	var n := Albero.nodo_dell_albero(id)
-	var a_sinistra := Stile.testo(testo_dell_acquisto(p, id))
-	a_sinistra.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	riga.add_child(a_sinistra)
-	# Un nodo del tronco pronto si prende con un tocco, gratis (R-COS-1677): il bottone Prendi.
-	if AlberoDegliElementi.pronto(p.albero, id):
-		var prendi := Stile.bottone_a_due_righe(true)
-		Stile.scrivi_nel_bottone(prendi, "Prendi", "gratis")
-		prendi.pressed.connect(func(): compra.call(id))
-		riga.add_child(prendi)
-		return riga
-	# Un nodo del tronco non si compra: si apre giocando (R-COS-1449), e la riga dice solo questo.
-	if n.get("aperto_dall_inizio", false) or n.get("si_apre_giocando", false):
-		return riga
-	var c := p.albero.costo(id)
-	if c < 0:
-		var fatto := Stile.riquadro_del_bottone(true)
-		Stile.scrivi_nel_bottone(fatto, "Completo", "", -1.0)
-		fatto.get_meta("sopra").add_theme_color_override("font_color", C_BASTA)
-		riga.add_child(fatto)
-		return riga
-	var mancano := p.mancano_per_il_nodo(id)
-	if p.puo_comprare_nodo(id):
-		var b := Stile.bottone_a_due_righe(true)
-		Stile.scrivi_nel_bottone(b, "Compra", str(c))
-		b.pressed.connect(func(): compra.call(id))
-		riga.add_child(b)
-		return riga
-	var spento := Stile.riquadro_del_bottone()
-	if not p.nodo_aperto(id):
-		Stile.scrivi_nel_bottone(spento, str(c), "requisiti")
-	elif not p.al_reset:
-		Stile.scrivi_nel_bottone(spento, str(c), "ok al reset" if mancano == 0 else "mancano %d" % mancano, -1.0,
-			C_BASTA if mancano == 0 else C_MANCA)
-	else:
-		Stile.scrivi_nel_bottone(spento, str(c), "mancano %d" % mancano, -1.0, C_MANCA)
-	riga.add_child(spento)
-	return riga
-
-
-## Il testo a sinistra del bottone: il costo del prossimo acquisto, o perche non si compra ora.
-static func testo_dell_acquisto(p: Partita, id: String) -> String:
-	var n := Albero.nodo_dell_albero(id)
-	if n.get("aperto_dall_inizio", false):
-		return "Aperto dall'inizio."
-	if AlberoDegliElementi.pronto(p.albero, id):
-		return "Pronto: si prende con un tocco."
-	if n.get("si_apre_giocando", false):
-		return "Aperto giocando." if AlberoDegliElementi.aperto(p.albero, id) else "Si apre giocando, con le prime stelle."
-	var c := p.albero.costo(id)
-	if c < 0:
-		return "Tutti i livelli comprati."
-	if not p.nodo_aperto(id):
-		return "Prossimo acquisto: %d di metallicità, quando ci sono i requisiti." % c
-	if not p.al_reset:
-		return "Prossimo acquisto: %d di metallicità. Si compra al reset." % c
-	return "Prossimo acquisto: %d di metallicità." % c

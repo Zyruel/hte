@@ -123,7 +123,8 @@ func prova_del_finale_nella_partita() -> void:
 	controlla(p.ragnatela.massa_dei_nodi == massa_prima, "dalla decade 11 la mappa non scorre")
 	p.ragnatela.massa_dei_nodi["vicino"] = Ragnatela.SOGLIA_DI_AMMASSO * 2.0
 	p.fase = Partita.Fase.ACCESA
-	controlla(not RicompenseDegliEventi.condizioni(p).get(RicompenseDegliEventi.SCONTRO, true), "dalla decade 11 lo Scontro non compare")
+	# Con la mappa spinta dall'albero (R-COS-1837, prompt 117) lo Scontro torna sulla mappa che ha un ammasso.
+	controlla(RicompenseDegliEventi.condizioni(p).get(RicompenseDegliEventi.SCONTRO, false), "dalla decade 11 lo Scontro compare, con un ammasso")
 
 
 ## Il salvataggio tiene l'orologio com'era.
@@ -248,7 +249,66 @@ func prova_delle_pagine_dopo_il_grande_freddo() -> void:
 	controlla("L'era oscura" in pagine and not TestiDelFinale.PAGINA_FINALE["nome"] in pagine, "l'era oscura c'e, la pagina finale aspetta il momento")
 	f.grande_freddo_visto = true
 	controlla(SchermataFuturo.pagine_aperte(f).back() == TestiDelFinale.PAGINA_FINALE["nome"], "la pagina finale si rilegge da Futuro")
-	controlla(SchermataFuturo.testo_della_testa(f).begins_with("Oltre la decade 100"), "la testa di Futuro dice oltre la decade 100")
+	var testa := SchermataFuturo.testa(f)
+	controlla(testa["sopra"] == "Oltre" and testa["esponente"] == 100 and "fermo" in testa["nota"],
+		"la testa di Futuro dice oltre 10¹⁰⁰ anni, e che l'orologio e fermo")
+
+
+## Futuro a una decade dell'orologio: l'orologio di quella decade e quello che misura.
+func _a_una_decade(d: int) -> Partita:
+	var p := Partita.new()
+	var f := p.finale
+	f.aperto = true
+	f.decade = d
+	for i in Finale.OROLOGI.size():
+		if d >= int(Finale.OROLOGI[i]["da"]):
+			f.indice = i
+	if d >= Finale.GRANDE_FREDDO:
+		f.grande_freddo = true
+		f.grande_freddo_visto = true
+	return p
+
+
+## Le fasce di Futuro (R-COS-2081, R-COS-2083) mostrano ogni orologio, ogni tappa raggiunta e ogni pagina aperta, alle
+## decadi 10, 15, 61 e dopo il Grande Freddo.
+func prova_delle_fasce_di_futuro() -> void:
+	for d in [10, 15, 61, Finale.GRANDE_FREDDO]:
+		var p := _a_una_decade(d)
+		var fasce := SchermataFuturo.fasce(p)
+		controlla(fasce.size() == Finale.OROLOGI.size() + 1, "decade %d: una fascia per orologio e una per l'era oscura" % d)
+		for i in Finale.OROLOGI.size():
+			controlla(int(fasce[i]["da"]) == int(Finale.OROLOGI[i]["da"]), "decade %d: la fascia %d e del suo orologio" % [d, i])
+		var tappe := []
+		var titoli := []
+		for b in fasce:
+			tappe += b["tappe"]
+			for t in b["titoli"]:
+				if t["rileggi"] != "":
+					titoli.append(t["rileggi"])
+		controlla(tappe.size() == TestiDelFinale.tappe_raggiunte(d).size(),
+			"decade %d: ogni tappa raggiunta sta in una fascia (%d di %d)" % [d, tappe.size(), TestiDelFinale.tappe_raggiunte(d).size()])
+		for pagina in SchermataFuturo.pagine_aperte(p.finale):
+			controlla(pagina in titoli, "decade %d: la pagina %s si rilegge da una fascia" % [d, pagina])
+		var adesso := fasce.filter(func(b): return b["stato"] == "adesso")
+		if d < Finale.GRANDE_FREDDO:
+			controlla(adesso.size() == 1 and int(adesso[0]["da"]) <= d and d <= int(adesso[0]["a"]),
+				"decade %d: adesso e la fascia della decade" % d)
+			controlla(fasce.back()["spenta"], "decade %d: l'era oscura e spenta" % d)
+		else:
+			controlla(adesso.is_empty() and not fasce.back()["spenta"], "dopo il Grande Freddo tutto e fatto e l'era oscura accesa")
+
+
+## La fascia che non e adesso non dice la barra, e le tappe del futuro non si dicono.
+func prova_delle_fasce_del_futuro() -> void:
+	var p := _a_una_decade(15)
+	var fasce := SchermataFuturo.fasce(p)
+	for b in fasce:
+		if int(b["da"]) > 15:
+			controlla(b["spenta"] and b["tappe"].is_empty() and b["dettagli"].is_empty(), "la fascia %s non dice il futuro" % b["tratto"])
+		if b["stato"] == "fatto":
+			controlla(b["dettagli"].size() == 2 and "Leggeva" in b["dettagli"][1], "toccata, la fascia %s dice cosa leggeva" % b["tratto"])
+	var adesso: Dictionary = fasce.filter(func(b): return b["stato"] == "adesso")[0]
+	controlla(adesso["tratto"] == "Decadi 15-16" and "dimezza" in adesso["sopra"][0], "adesso dice il tempo di dimezzamento")
 
 
 ## Ogni filo (R-COS-1084, R-COS-1262): la Ragnatela cosmica con tutte le voci arriva al reset, una volta sola, senza

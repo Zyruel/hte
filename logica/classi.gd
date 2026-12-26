@@ -12,6 +12,8 @@ extends RefCounted
 ## (R-COS-223). Per questo una classe e solo un profilo: quanto produce, quanta metallicita rende, in
 ## che fascia di massa cresce, e il suo finale.
 
+const R := preload("res://logica/regole_capitolo_1.gd")
+
 const MASSICCIA := "massiccia"
 const MOLTO_MASSICCIA := "molto_massiccia"
 const INTERMEDIA := "intermedia"
@@ -93,6 +95,22 @@ const PROFILI := {
 ## fusione dell'idrogeno non parte. Il gioco e in nube_troppo_piccola.gd (prompt 75, sessione 3).
 const NUBE := {"nome": "Nube troppo piccola", "nel_prototipo": true,
 	"testo": "Pochi secondi di tocchi e un bagliore, poi niente: non si accende. Niente reset e niente metallicità, solo una nana bruna nell'album."}
+
+## La nana rossa sull'asse delle masse (R-COS-1908): non e una classe e non si gioca, e una voce d'album (R-COS-225); sta
+## sull'asse perche la sua fascia di massa e tra l'intermedia e la nube.
+const NANA_ROSSA := "nana_rossa"
+
+## Le fasce dell'asse delle masse di Scegli la stella (R-COS-1907, R-COS-1908), dall'alto in basso: la massa piu grande in
+## cima. "da" e "a" sono le masse solari di confine; "breve" il nome della fascia, "articolo" il nome con l'articolo per il
+## bottone ("Accendi la massiccia"). Il confine tra massiccia e molto massiccia e a 25, quello delle masse del gioco
+## (R-COS-557), non il 20-25 dei dati (R-COS-221): Licenza dichiarata in R-COS-1908.
+const FASCE_DELL_ASSE := [
+	{"id": MOLTO_MASSICCIA, "breve": "Molto massiccia", "articolo": "la molto massiccia", "da": 25.0, "a": 40.0},
+	{"id": MASSICCIA, "breve": "Massiccia", "articolo": "la massiccia", "da": 8.0, "a": 25.0},
+	{"id": INTERMEDIA, "breve": "Intermedia", "articolo": "l'intermedia", "da": 0.4, "a": 8.0},
+	{"id": NANA_ROSSA, "breve": "Nana rossa", "articolo": "la nana rossa", "da": 0.08, "a": 0.4},
+	{"id": NUBE_TROPPO_PICCOLA, "breve": "Nube troppo piccola", "articolo": "la nube troppo piccola", "da": 0.013, "a": 0.08},
+]
 
 # --- i capitoli (R-COS-236, R-COS-248) ---
 ## La soglia di metallicita totale del capitolo 2 (R-COS-248; il valore in "Soglie di metallicita
@@ -193,3 +211,61 @@ static func fusioni(classe: String) -> int:
 ## La fascia di massa della classe, per il fattore di resa; vuota se la classe non ne ha.
 static func fascia(classe: String) -> Array:
 	return profilo(classe)["fascia"]
+
+
+## La fascia dell'asse di una classe (R-COS-1908), o {} se la classe non sta sull'asse.
+static func fascia_dell_asse(classe: String) -> Dictionary:
+	for f in FASCE_DELL_ASSE:
+		if f["id"] == classe:
+			return f
+	return {}
+
+
+## Il nome breve di una classe, "Molto massiccia" (R-COS-1908): quello che dicono l'asse e la riga della massa nella Run.
+static func nome_breve(classe: String) -> String:
+	return fascia_dell_asse(classe).get("breve", profilo(classe)["nome"])
+
+
+## Le masse tra cui sta il segno della stella nella riga della Run (R-COS-1912): la fascia della classe, 13-25 per la
+## massiccia e 25-40 per la molto massiccia, come nel gioco; l'intermedia, che vale sempre 2, ha la sua fascia dell'asse,
+## da 0,4 a 8.
+static func fascia_della_riga(classe: String) -> Array:
+	var f := fascia(classe)
+	if not f.is_empty():
+		return f
+	var sull_asse := fascia_dell_asse(classe)
+	return [sull_asse["da"], sull_asse["a"]] if not sull_asse.is_empty() else [0.0, 1.0]
+
+
+## Dove sta una massa nella fascia della riga, da 0 a 1 (R-COS-1912). Le fasce delle massicce sono strette e crescono in
+## linea retta con la metallicita (R-COS-550): la posizione e lineare. La fascia dell'intermedia e larga venti volte, e
+## come l'asse e in scala logaritmica.
+static func posizione_nella_fascia(classe: String, massa: float) -> float:
+	var f := fascia_della_riga(classe)
+	var da := float(f[0])
+	var a := float(f[1])
+	if a <= da:
+		return 0.0
+	if fascia(classe).is_empty() and da > 0.0:
+		return clampf((log(massa) - log(da)) / (log(a) - log(da)), 0.0, 1.0)
+	return clampf((massa - da) / (a - da), 0.0, 1.0)
+
+
+## Gli elementi che una run della classe produce con la sua catena (R-COS-221, R-COS-363): il prodotto di ogni suo
+## generatore, gli elementi in rapporto fisso e quelli in piu della classe (R-COS-526). Senza i nodi chiusi dell'albero:
+## sono quelli che la classe fa quando e tutta aperta. Nell'ordine dei protoni.
+static func elementi_della_classe(classe: String) -> Array:
+	var chiavi := {}
+	var generatori: Array = R.GENERATORI
+	for k in mini(fusioni(classe), generatori.size()):
+		chiavi[generatori[k]["produce"]] = true
+		for e in generatori[k]["in_piu"]:
+			chiavi[e] = true
+	for k in profilo(classe)["in_piu"]:
+		for e in profilo(classe)["in_piu"][k]:
+			chiavi[e] = true
+	var lista := []
+	for e in R.elementi_in_ordine():
+		if chiavi.has(e):
+			lista.append(e)
+	return lista

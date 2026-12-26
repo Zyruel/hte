@@ -3,15 +3,15 @@ extends RefCounted
 ## Le opzioni di risparmio energetico della finestra dell'ingranaggio (R-GEN-451, R-GEN-458): tre, ognuna da
 ## accendere da sola, e di serie tutte spente, con il gioco a 60 fotogrammi al secondo (R-GEN-450).
 ## - Il tetto a 30: il gioco disegna al massimo 30 fotogrammi al secondo invece di 60.
-## - Le animazioni ridotte: la nube dell'innesco e le scene del prologo vanno a scatti (R-GEN-460), le immagini delle
+## - Le animazioni ridotte: la nube dell'innesco e le scene del prologo vanno a scatti (R-GEN-535), le immagini delle
 ##   voci non fanno il giro al tocco (R-GEN-461), i passaggi tra schermate durano la meta (R-GEN-463).
-## - Gli sfondi semplici: lo sfondo della galassia dell'albero senza shader, un colore pieno (R-GEN-462).
+## - Gli sfondi semplici: il fondo dell'albero e un colore pieno, senza gli strati e gli scenari (R-GEN-462).
 ##
 ## Il ridisegno solo quando qualcosa si muove non e un'opzione ma una regola sempre attiva (R-GEN-458): il modo a basso
 ## consumo di Godot, acceso in project.godot.
 ##
 ## Qui sta solo la scelta: che cosa e acceso, il file dove resta e i numeri che ne vengono. Le mette in pratica la
-## vista (vista/risparmio_a_schermo.gd, principale.gd, stella.gd, immagine_della_voce.gd, sfondo_dell_albero.gd).
+## vista (vista/risparmio_a_schermo.gd, principale.gd, stella.gd, immagine_della_voce.gd, albero_disegnato.gd).
 ##
 ## La scelta resta come la si lascia, anche alla partita dopo: sta in un file a parte, come la scala del gioco,
 ## perche e del telefono e non della partita.

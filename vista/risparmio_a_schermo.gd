@@ -2,7 +2,7 @@ class_name RisparmioASchermo
 extends RefCounted
 ## Mette in pratica l'opzione di risparmio energetico che tocca il motore (logica/risparmio_energetico.gd, R-GEN-458):
 ## il tetto dei fotogrammi. Le altre due opzioni le leggono da sole le cose che cambiano: la nube (stella.gd), il giro
-## delle voci (immagine_della_voce.gd), i passaggi (principale.gd) e lo sfondo dell'albero (sfondo_dell_albero.gd).
+## delle voci (immagine_della_voce.gd), i passaggi (principale.gd) e il fondo dell'albero (albero_disegnato.gd).
 ##
 ## Il modo a basso consumo di Godot (OS.low_processor_usage_mode, acceso in project.godot) non si tocca: ridisegna lo
 ## schermo solo quando qualcosa e cambiato, e a schermo fermo dorme. E una regola sempre attiva, non un'opzione

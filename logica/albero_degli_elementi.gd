@@ -19,12 +19,20 @@ const R := preload("res://logica/regole_capitolo_1.gd")
 ## (accrescimento, fusione dell'idrogeno, dell'elio, del carbonio, del neon, dell'ossigeno, del silicio). Un generatore si
 ## accende solo se il suo elemento e quelli prima sono aperti.
 const ACCENDE := ["idrogeno", "elio", "carbonio", "neon", "magnesio", "silicio", "ferro"]
+## I nodi che aprono una zona della discesa con il suo passaggio animato (R-COS-1935), nell'ordine dei passaggi.
+const NODI_DEI_PASSAGGI := ["supernova_da_collasso", "stella_di_massa_intermedia", "capitolo_3_coppie_ed_esplosioni",
+	"capitolo_4_generazioni_e_galassia", "polvere", "run_del_sole", "capitolo_7_oltre_la_galassia"]
 
 ## Le run delle prime stelle (R-COS-1445, R-COS-1630, R-COS-1635): per ognuna delle quattro, cio che apre la sua supernova
 ## debole (gli id dei nodi), l'elemento dell'avviso, l'ultimo strato aperto all'inizio della run, e la sua soglia.
 const APERTI_DALLE_PRIME_STELLE := [["ossigeno"], ["neon", "magnesio"], ["silicio"], ["ferro", "supernova_da_collasso"]]
 const AVVISO_DELLE_PRIME_STELLE := ["carbonio", "ossigeno", "magnesio", "silicio"]
 const SOGLIE_DELLE_PRIME_STELLE := [210.0, 1400.0, 1.0, 1.0]
+
+## Il tronco comprato (R-COS-1841, prompt 123): ogni nodo del tronco pronto costa 1 di metallicita spendibile. Sei nodi, in
+## quattro acquisti (1, 2, 1 e 2 nodi). Il numero e quello del simulatore (COSTO_DI_UN_NODO_DEL_TRONCO in
+## parametri_dell_albero.py), e una prova lo confronta.
+const COSTO_DI_UN_NODO_DEL_TRONCO := 1
 
 ## L'ordine dei figli (R-COS-1676, R-COS-1679, la tabella "L'ordine dei figli", da R-COS-1682 a R-COS-1710): per ogni
 ## genitore con piu figli da comprare, i loro id nell'ordine in cui si vedono, uno alla volta. I nodi del tronco e quelli
@@ -48,22 +56,22 @@ const ORDINE_DEI_FIGLI := {
 	"zirconio": ["niobio", "bario"],
 	"bario": ["lantanio", "itterbio", "mercurio", "piombo"],
 	"nichel": ["cobalto", "zinco"],
-	"capitolo_3_coppie_ed_esplosioni": ["posto_compagno", "banco_delle_ricette", "supernova_magnetorotazionale"],
+	"capitolo_3_coppie_ed_esplosioni": ["posto_compagno", "banco_delle_ricette", "supernova_magnetorotazionale", "esplosioni_ricche"],
 	"posto_compagno": ["trasferimento_di_massa", "nova", "binaria_a_raggi_x"],
 	"banco_delle_ricette": ["inviluppo_comune", "kilonova", "supernova_di_tipo_ia"],
 	"kilonova": ["lampo_gamma_e_onda_gravitazionale", "cattura_rapida_di_neutroni", "capitolo_4_generazioni_e_galassia"],
 	"cattura_rapida_di_neutroni": ["selenio", "rodio", "argento", "indio", "antimonio", "samario", "lutezio", "renio"],
 	"capitolo_4_generazioni_e_galassia": ["censimento_galattico", "galassia_nana_in_arrivo",
-		"buco_nero_supermassiccio_centrale"],
+		"buco_nero_supermassiccio_centrale", "gas_riciclato"],
 	"galassia_nana_in_arrivo": ["fusione_con_una_galassia_nana", "galassia_nana_frequenza", "galassia_nana_raccolta"],
 	"disco_protoplanetario": ["linea_della_neve", "accrescimento_di_ciottoli", "ambiente_tranquillo", "compagna_larga",
-		"collisione_nel_disco_di_detriti", "run_del_sole"],
+		"disco_massiccio", "collisione_nel_disco_di_detriti", "run_del_sole"],
 	"collisione_nel_disco_di_detriti": ["collisione_frequenza", "collisione_raccolta"],
-	"run_del_sole": ["nebulosa_massiccia", "giove_che_migra", "radio", "protoattinio", "promezio", "sciame_di_meteore",
-		"capitolo_7_oltre_la_galassia"],
+	"run_del_sole": ["nebulosa_massiccia", "giove_che_migra", "polvere_della_zona_fredda", "radio", "protoattinio", "promezio", "sciame_di_meteore"],
+	"censimento_galattico": ["stelle_in_ammassi", "capitolo_7_oltre_la_galassia"],
 	"sciame_di_meteore": ["sciame_frequenza", "sciame_raccolta"],
 	"capitolo_7_oltre_la_galassia": ["pozzi_di_materia_oscura", "flusso_guidato", "galassie_che_cadono",
-		"galassia_ellittica", "scontro_tra_ammassi", "finale_espansione_continua"],
+		"alone_in_crescita", "galassia_ellittica", "scontro_tra_ammassi", "finale_espansione_continua"],
 	"scontro_tra_ammassi": ["scontro_frequenza", "scontro_raccolta"],
 }
 
@@ -129,6 +137,11 @@ const LINEE_TRATTEGGIATE := [["arsenico", "selenio"], ["rutenio", "rodio"], ["pa
 	["stagno", "antimonio"], ["neodimio", "samario"], ["itterbio", "lutezio"], ["tungsteno", "renio"],
 	["cripto", "rubidio"], ["rodio", "palladio"], ["argento", "cadmio"], ["indio", "stagno"], ["lutezio", "afnio"],
 	["oro", "mercurio"]]
+
+
+## I nodi dei passaggi gia aperti in questo albero.
+static func passaggi_aperti(a: Albero) -> Array:
+	return NODI_DEI_PASSAGGI.filter(func(id): return aperto(a, id))
 
 
 # ---------- i nodi aperti ----------
@@ -203,13 +216,19 @@ static func rendi_pronto_lo_strato(a: Albero, stadio: int) -> Array:
 	return pronti.duplicate()
 
 
-## Il tocco del giocatore (R-COS-1677): i nodi del tronco pronti diventano aperti, gratis, e si vede il loro primo figlio.
-## Restituisce gli id presi.
-static func prendi_i_pronti(a: Albero) -> Array:
-	var presi := a.pronti.duplicate()
+## Quanto costano i nodi del tronco "ids" (R-COS-1841): 1 di metallicita spendibile ciascuno.
+static func costo_del_tronco(ids: Array) -> int:
+	return ids.size() * COSTO_DI_UN_NODO_DEL_TRONCO
+
+
+## Il tocco del giocatore (R-COS-1677): i nodi del tronco pronti diventano aperti, e si vede il loro primo figlio. Il prezzo
+## lo paga Partita.prendi_il_tronco (R-COS-1841). Con "ids" prende solo quelli (il bottone della scheda di un nodo), senza
+## prende tutti i pronti (il bottone del riquadro). Restituisce gli id presi, nell'ordine in cui erano pronti.
+static func prendi_i_pronti(a: Albero, ids: Array = []) -> Array:
+	var presi := a.pronti.filter(func(id): return ids.is_empty() or id in ids)
 	for id in presi:
 		a.livelli[id] = maxi(1, a.livello(id))
-	a.pronti.clear()
+		a.pronti.erase(id)
 	return presi
 
 
@@ -304,7 +323,9 @@ static func visibile(p: Partita, id: String) -> bool:
 		return aperto(p.albero, id) or pronto(p.albero, id)
 	if not _capitolo_c_e(p, capitolo_del_nodo(id)):
 		return false
-	if n.get("genitore", "") != "" and not aperto(p.albero, n["genitore"]):
+	# Un nodo gia comprato si vede anche con il genitore chiuso: un salvataggio di prima puo avere il Capitolo 7
+	# comprato senza il Censimento galattico, che ora e il suo genitore.
+	if n.get("genitore", "") != "" and not aperto(p.albero, n["genitore"]) and not aperto(p.albero, id):
 		return false
 	return aperto(p.albero, id) or fratelli_prima_chiusi(p.albero, id).is_empty()
 
@@ -399,8 +420,9 @@ static func noto(p: Partita, id: String) -> bool:
 
 
 ## Le regole dell'albero per comprare il nodo, senza il costo e il momento (R-COS-1449, R-COS-1450): non del tronco, con
-## tutti i requisiti.
-static func comprabile(p: Partita, id: String) -> bool:
+## tutti i requisiti, e con l'elemento che il nodo chiede come prezzo (R-COS-1894, R-COS-1897); con_il_prezzo falso non lo
+## guarda, per dire se manca solo quello.
+static func comprabile(p: Partita, id: String, con_il_prezzo: bool = true) -> bool:
 	var n := Albero.nodo_dell_albero(id)
 	if n.is_empty():
 		return true
@@ -412,7 +434,33 @@ static func comprabile(p: Partita, id: String) -> bool:
 	for r in requisiti(p, id):
 		if not r[1]:
 			return false
-	return true
+	return not con_il_prezzo or prezzo_pagabile(p, id)
+
+
+## Quanto resta da spendere di un elemento (R-COS-1894): il totale prodotto meno quanto i nodi ne hanno consumato.
+static func elementi_che_restano(p: Partita, elemento: String) -> float:
+	var prodotto: float = p.elementi_totali.get(elemento, NumeroGrande.zero()).a_float()
+	var speso: float = p.elementi_spesi.get(elemento, NumeroGrande.zero()).a_float()
+	return prodotto - speso
+
+
+## Vero se il nodo non ha un prezzo in elementi, o se la partita ha l'elemento che chiede (R-COS-1897): senza, il nodo non
+## si compra, anche con la metallicita che basta. Il margine di un miliardesimo e per i conti in virgola mobile, come nel
+## simulatore.
+static func prezzo_pagabile(p: Partita, id: String) -> bool:
+	var prezzo := Albero.prezzo_in_elementi(id)
+	if prezzo.is_empty():
+		return true
+	return elementi_che_restano(p, prezzo[0]) >= float(prezzo[1]) * (1.0 - 1e-9)
+
+
+## Consuma l'elemento che il nodo chiede (R-COS-1894), dopo l'acquisto. Senza prezzo non fa niente.
+static func paga_il_prezzo(p: Partita, id: String) -> void:
+	var prezzo := Albero.prezzo_in_elementi(id)
+	if prezzo.is_empty():
+		return
+	var elemento: String = prezzo[0]
+	p.elementi_spesi[elemento] = p.elementi_spesi.get(elemento, NumeroGrande.zero()).piu(float(prezzo[1]))
 
 
 # ---------- le meccaniche e le aperture dei capitoli dopo il 2 (R-COS-1641, R-COS-1644) ----------

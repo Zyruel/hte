@@ -283,6 +283,10 @@ const RIGHE := {
 ## I dati dello strato 2 dell'album Elementi (R-COS-324, R-COS-331): i nomi dei campi, nell'ordine
 ## della scheda.
 const CAMPI_DELLO_STRATO_2 := ["Quanto è stretto il nucleo", "Dove nasce", "Abbondanza nel Sole", "Isotopi stabili"]
+## Quali campi sono un numero (R-GEN-493), con i segni dopo i quali il numero e finito: "7,07 MeV" prima di " per ",
+## "Uno ogni 12" prima di " atomi", "2" prima dei due punti. Un valore senza il segno resta una frase.
+const FINE_DEL_NUMERO := {"Quanto è stretto il nucleo": [" per ", ":"], "Abbondanza nel Sole": [" di atomi", " atomi"],
+	"Isotopi stabili": [":"]}
 
 ## I valori, dai fatti verificati di docs/cosmo/02-fatti-strato-2.md, letti il 2026-11-23: il nucleo
 ## da F-COS-791 a F-COS-818 (archivio IAEA, in MeV per protone o neutrone dell'isotopo piu abbondante,

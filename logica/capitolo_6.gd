@@ -253,6 +253,8 @@ static func chiudi(p: Partita) -> Dictionary:
 	p._nuova_run()
 	p.al_reset = true
 	p.chiusura_del_sole = true
+	# Anche la chiusura della run del Sole e un reset per la Tavola (R-COS-2065).
+	Tavola.segna_i_cambiamenti(p)
 	return riepilogo
 
 

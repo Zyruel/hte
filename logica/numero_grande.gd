@@ -178,7 +178,10 @@ func a_float() -> float:
 	if esponente < -323:
 		return 0.0
 	var meta := esponente / 2
-	return mantissa * pow(10.0, meta) * pow(10.0, esponente - meta)
+	var x := mantissa * pow(10.0, meta) * pow(10.0, esponente - meta)
+	# Un intero torna intero: senza, 106 torna 105,99999999999999, e chi tronca o arrotonda per eccesso sbaglia di uno.
+	var intero := roundf(x)
+	return intero if absf(x - intero) <= absf(x) * 1e-15 else x
 
 
 ## Arrotonda per difetto. Oltre 10^16 un float non ha decimali, e il numero resta com'e.
@@ -209,7 +212,9 @@ func testo() -> String:
 		return segno + _con_la_virgola("%.2f" % m) + "e" + str(esponente)
 	var valore := m * pow(10.0, esponente)
 	if esponente >= 3:
-		return segno + _con_le_migliaia(int(floorf(valore)))
+		# Si tronca il float di a_float(), che ridà l'intero quando è un intero: mantissa per potenza lo lascia appena
+		# sotto (8110 torna 8109,999999999999).
+		return segno + _con_le_migliaia(int(floorf(absf(a_float()))))
 	if absf(valore - roundf(valore)) < 1e-9:
 		return segno + str(int(roundf(valore)))   # un intero senza ",0": la metallicita 12
 	var decimali := 2 - esponente

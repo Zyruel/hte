@@ -9,10 +9,11 @@ extends RefCounted
 ## R-COS-485, R-COS-507 - R-COS-509, R-COS-618 - R-COS-623, R-COS-1026 - R-COS-1029), R-COS-906 (lo strato 2 delle voci
 ## uniche), R-COS-242 (Laniakea), e per il prototipo le regole della sezione "Il capitolo 7 nel prototipo" di
 ## docs/cosmo/01-design.md. I numeri sono quelli del simulatore (partita_dei_capitoli.py, _capitolo_7_al_reset;
-## partita_delle_voci_uniche.py, _voci_uniche_del_censimento), letti il 2026-11-28 (sessione 9b-12).
+## partita_delle_voci_uniche.py, _voci_uniche_del_censimento).
 ##
-## Il finale (l'orologio delle decadi, R-COS-306, finale.gd) dalla sessione 9b-15: Laniakea lo apre, e dalla decade 11
-## la mappa e ferma (R-COS-658). Lo Scontro tra ammassi e i tre nodi del capitolo sono la 9b-13.
+## Il finale (l'orologio delle decadi, R-COS-306, finale.gd): Laniakea lo apre, e dalla decade 11
+## i filamenti sono fermi, ma i nodi accesi continuano a cadere (R-COS-1837). Lo Scontro tra
+## ammassi e i tre nodi del capitolo stanno piu sotto.
 
 ## La soglia del totale del censimento galattico che apre il capitolo, con la run del Sole completata (R-COS-303,
 ## R-COS-1033).
@@ -45,20 +46,15 @@ static func si_apre(p: Partita) -> bool:
 	return totale_del_censimento(p) >= SOGLIA_DEL_CENSIMENTO * (1.0 - TOLLERANZA)
 
 
-## Quanto manca all'apertura: la parte del totale sulla soglia, da 0 a 1 (il censimento lo mostra, R-COS-303 "va reso
-## visibile").
-static func verso_l_apertura(p: Partita) -> float:
-	return clampf(totale_del_censimento(p) / SOGLIA_DEL_CENSIMENTO, 0.0, 1.0)
-
-
 ## Le voci che lo Scontro tra ammassi da nel tocco (R-COS-897): la sua e l'Ammasso in collisione.
 const VOCI_DEL_TOCCO_DELLO_SCONTRO := [Ragnatela.SCONTRO, Ragnatela.AMMASSO_IN_COLLISIONE]
 
 
-## I livelli dei tre nodi del capitolo 7 dell'albero (R-COS-984 - R-COS-986), dalla sessione 9b-13.
+## I livelli dei nodi del capitolo 7 dell'albero (R-COS-984 - R-COS-986; Alone in crescita,
+## R-COS-1839).
 static func livelli_dei_nodi(p: Partita) -> Dictionary:
 	var livelli := {}
-	for chiave in ["flusso_guidato", "pozzi_di_materia_oscura", "galassie_che_cadono"]:
+	for chiave in ["flusso_guidato", "pozzi_di_materia_oscura", "galassie_che_cadono", "alone_in_crescita"]:
 		livelli[chiave] = int(p.albero.livelli.get(chiave, 0))
 	return livelli
 
@@ -69,7 +65,7 @@ static func fattore_del_censimento(p: Partita) -> float:
 
 
 ## Al reset, dopo il capitolo 6. "flusso" e la massa che la stella della run ha portato al censimento, con il bonus
-## (R-COS-481); gli Scontri tra ammassi presi nella run li conta la ragnatela (R-COS-897, sessione 9b-13): danno la
+## (R-COS-481); gli Scontri tra ammassi presi nella run li conta la ragnatela (R-COS-897): danno la
 ## spinta agli ammassi, e le loro voci sono gia arrivate nel tocco, come le Comete dello Sciame (R-COS-914), mentre il
 ## simulatore le conta qui. Scrive nel riepilogo "ragnatela" e aggiunge le voci a "voci".
 static func al_reset(p: Partita, riepilogo: Dictionary, flusso: float) -> void:
@@ -78,10 +74,13 @@ static func al_reset(p: Partita, riepilogo: Dictionary, flusso: float) -> void:
 	var esito := {}
 	var scontri := r.scontri_della_run
 	r.scontri_della_run = 0
-	# R-COS-658: dalla decade 11 la mappa e ferma. Conta la decade all'inizio del reset, come nel simulatore.
+	# Dalla decade 11 la mappa e "ferma" nei filamenti. Conta la decade all'inizio del reset, come nel simulatore. Con la
+	# mappa spinta dall'albero (R-COS-1837, R-COS-1840) il reset del capitolo 7 c'e anche allora: i filamenti non portano
+	# massa, ma i nodi accesi continuano ad attirare da fuori la mappa e lo Scontro spinge gli ammassi, con il flusso della
+	# run. Il giocatore non sceglie piu un filamento (la vista non lo lascia scegliere).
 	var mappa_ferma := p.finale.mappa_ferma()
-	if p.aperto_il_capitolo(7) and not mappa_ferma:
-		esito = r.al_reset(flusso, livelli_dei_nodi(p), scontri)
+	if p.aperto_il_capitolo(7):
+		esito = r.al_reset(flusso, livelli_dei_nodi(p), scontri, mappa_ferma)
 		for v in esito["copie"]:
 			if v in VOCI_DEL_TOCCO_DELLO_SCONTRO:
 				continue
@@ -90,7 +89,8 @@ static func al_reset(p: Partita, riepilogo: Dictionary, flusso: float) -> void:
 				voci.append(v)
 		riepilogo["ragnatela"] = {"flusso": flusso, "filamento": r.filamento_scelto, "voci": esito["voci_date"],
 			"laniakea": esito["laniakea"], "massa_da_fuori": esito["massa_da_fuori"], "scontri": scontri,
-			"nodi_accesi": r.nodi_accesi.duplicate(), "filamenti_accesi": r.filamenti_accesi.duplicate()}
+			"nodi_accesi": r.nodi_accesi.duplicate(), "filamenti_accesi": r.filamenti_accesi.duplicate(),
+			"mappa_ferma": mappa_ferma}
 	# Con l'albero degli elementi anche il nodo del capitolo (R-COS-1644).
 	if si_apre(p) and AlberoDegliElementi.apertura_comprata(p.albero, 7):
 		p.apri_il_capitolo(7)
@@ -134,7 +134,7 @@ static func bonus_dell_album(strati: int) -> float:
 
 ## Il finale al reset (finale.gd): Laniakea arrivata ora lo apre, con il tentativo della galassia nata dalla fusione al
 ## 50% (R-COS-626); se era gia aperto, l'orologio avanza. Una partita di prima della 2.20.0 con Laniakea gia arrivata
-## apre il finale al primo reset (regola del prototipo della sessione 9b-15). Scrive nel riepilogo "finale".
+## apre il finale al primo reset (regola del prototipo). Scrive nel riepilogo "finale".
 static func al_reset_del_finale(p: Partita, riepilogo: Dictionary, laniakea_ora: bool, mappa_ferma: bool) -> Array:
 	var f := p.finale
 	if not p.aperto_il_capitolo(7):

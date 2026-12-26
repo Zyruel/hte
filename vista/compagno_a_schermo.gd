@@ -37,19 +37,19 @@ const DURATA_DELLA_NOVA := 3.0
 const SALITA_DELLA_NOVA := 0.12
 
 ## La nana bianca, caldissima: bianca azzurra.
-const C_NANA_BIANCA := Color("#e4ecff")
+const C_NANA_BIANCA := ColoriDegliOggetti.NANA_BIANCA
 ## Il disco, dal centro al bordo: dal bianco azzurro all'arancio rosso, sempre piu debole.
-const C_DISCO := [Color("#cfe0ff"), Color("#ffe7a8"), Color("#ff9a5a"), Color("#c8553a")]
-const C_PUNTO_CALDO := Color("#fff3c4")
+const C_DISCO := ColoriDegliOggetti.DISCO_DELLA_NANA
+const C_PUNTO_CALDO := ColoriDegliOggetti.PUNTO_CALDO
 ## Il lampo della nova: al massimo lo spettro somiglia a quello di una supergigante F, bianco appena giallo.
-const C_LAMPO := Color("#fff4e0")
+const C_LAMPO := ColoriDegliOggetti.LAMPO_DELLA_NOVA
 ## Il guscio: le immagini dei gusci si fanno quasi tutte con il filtro dell'idrogeno alfa, una luce rossa (Deduzione:
 ## che quella luce sia rossa la fonte non lo dice; e la riga dell'idrogeno a 656 nanometri).
-const C_GUSCIO := Color("#ff6f86")
+const C_GUSCIO := ColoriDegliOggetti.GUSCIO_DELLA_NOVA
 ## La stella di neutroni: piu piccola della nana bianca, azzurra (come nelle esplosioni del banco). I raggi X, che non
 ## si vedono: viola, una scelta del gioco.
-const C_STELLA_DI_NEUTRONI := Color("#bcd7ff")
-const C_RAGGI_X := Color("#b98cff")
+const C_STELLA_DI_NEUTRONI := ColoriDegliOggetti.STELLA_DI_NEUTRONI
+const C_RAGGI_X := ColoriDegliOggetti.RAGGI_X
 ## Quanto dura un giro della stella di neutroni a schermo, in secondi.
 const GIRO_DELLA_PULSAR := 1.5
 
@@ -81,7 +81,7 @@ func _c_e() -> bool:
 
 
 ## Dove sta il compagno: in basso a destra della stella, fuori dal suo bordo, dentro la scena, con posto per la barra
-## sotto. Il Brillamento sta dall'altra parte, a sinistra e in alto.
+## sotto. Il Brillamento sta dall'altra parte, a sinistra e in alto. Nella vista strati non si vede (R-COS-1981).
 func posizione() -> Vector2:
 	var centro := eventi_a_schermo.centro
 	var raggio := eventi_a_schermo.raggio
@@ -95,6 +95,7 @@ func _process(delta: float) -> void:
 	_novae = _novae.filter(func(n): return n["eta"] < DURATA_DELLA_NOVA)
 	if not is_visible_in_tree():
 		return
+	self_modulate.a = 1.0 - smoothstep(0.0, 0.45, eventi_a_schermo.quanto_dentro if eventi_a_schermo.stella_in_3d else 0.0)
 	_tempo += delta
 	_dal_fotogramma += delta
 	var adesso := [_c_e(), partita.fase == Partita.Fase.ACCESA, roundi(partita.compagno.verso_la_nova(partita.soglia_della_nova()) * 100.0),
@@ -130,7 +131,10 @@ func _mostra_la_nova(esito: Dictionary) -> void:
 		parti[0] += " ×%d" % esito["novae"]
 	parti.append("%s +%s, +%d %s" % [Nomi.numero("litio"), NumeroGrande.da(esito["litio"]).testo(), esito["novae"],
 		"copia" if esito["novae"] == 1 else "copie"])
-	eventi_a_schermo.scritta("\n".join(parti), posizione() - Vector2(0.0, 30.0), "nova")
+	# Negli strati il compagno non si vede: la scritta parte dal cielo (R-COS-1981).
+	var negli_strati := eventi_a_schermo.stella_in_3d and eventi_a_schermo.quanto_dentro > 0.5
+	eventi_a_schermo.scritta("\n".join(parti), eventi_a_schermo.cielo_degli_strati.get_center() if negli_strati
+		else posizione() - Vector2(0.0, 30.0), "nova")
 	queue_redraw()
 
 
@@ -197,13 +201,15 @@ func _disegna_il_resto_del_capitolo_5(dove: Vector2, accesa: bool, raggio_del_di
 		for verso in [1.0, -1.0]:
 			var a: Vector2 = asse * verso
 			draw_colored_polygon(PackedVector2Array([dove + a * 6.0 + a.orthogonal() * 2.0, dove + a * 34.0 + a.orthogonal() * 7.0,
-				dove + a * 34.0 - a.orthogonal() * 7.0, dove + a * 6.0 - a.orthogonal() * 2.0]), Color(C_STELLA_DI_NEUTRONI, 0.35))
+				dove + a * 34.0 - a.orthogonal() * 7.0, dove + a * 6.0 - a.orthogonal() * 2.0]),
+				Color(ColoriDegliOggetti.FASCIO_DELLA_PULSAR, 0.35))
 		draw_circle(dove, 10.0, Color(C_STELLA_DI_NEUTRONI, 0.3))
 		draw_circle(dove, 5.0, C_STELLA_DI_NEUTRONI)
 	else:
-		draw_arc(dove, 9.0, 0.0, TAU, 32, Color(C_DISCO[1], 0.55), 3.0)
-		draw_arc(dove, 9.0, -0.6, 1.4, 16, C_DISCO[1], 4.0)
-		draw_circle(dove, 6.5, Color.BLACK)
+		var gas := ColoriDegliOggetti.GAS_DEL_BUCO_NERO
+		draw_arc(dove, 9.0, 0.0, TAU, 32, Color(gas[3], 0.55), 3.0)
+		draw_arc(dove, 9.0, -0.6, 1.4, 16, gas[4], 4.0)
+		draw_circle(dove, 6.5, ColoriDegliOggetti.BUCO_NERO)
 	_scritta_sotto(dove + Vector2(0.0, 38.0), "Con un pianeta: " + Nomi.voce(Capitolo5.ATTORNO_A_UNA_PULSAR
 		if partita.compagno.resto == Compagno.PULSAR else Capitolo5.ATTORNO_A_DUE_STELLE))
 
@@ -253,9 +259,10 @@ func _scritta_sotto(dove: Vector2, testo: String) -> void:
 
 ## Il disco: anelli dal bordo al centro, ognuno piu caldo e piu luminoso di quello fuori.
 func _disegna_il_disco(dove: Vector2, r: float) -> void:
-	for i in C_DISCO.size():
-		var quota := 1.0 - float(i) / C_DISCO.size()
-		var colore: Color = C_DISCO[C_DISCO.size() - 1 - i]
+	var disco := _colori_del_disco()
+	for i in disco.size():
+		var quota := 1.0 - float(i) / disco.size()
+		var colore: Color = disco[disco.size() - 1 - i]
 		colore.a = 0.35 + 0.5 * (1.0 - quota)
 		_ellisse(dove, r * quota, r * quota * 0.3, colore)
 
@@ -281,11 +288,24 @@ func _disegna_il_flusso(dove: Vector2, r: float) -> void:
 	for k in 4:
 		var t := fmod(_tempo * 0.35 + k / 4.0, 1.0)
 		draw_circle(_curva(partenza, controllo, arrivo, t), 2.0 + 1.5 * t, Color(colore.lightened(0.2), 0.8))
-	draw_circle(arrivo, 4.0, Color(C_PUNTO_CALDO, 0.5))
-	draw_circle(arrivo, 2.5, C_PUNTO_CALDO)
+	# Dove arriva attorno a un buco nero e gas suo, del colore del suo disco.
+	var punto_caldo: Color = ColoriDegliOggetti.GAS_DEL_BUCO_NERO[4] if partita.compagno.resto == Compagno.BUCO_NERO \
+		else C_PUNTO_CALDO
+	draw_circle(arrivo, 4.0, Color(punto_caldo, 0.5))
+	draw_circle(arrivo, 2.5, punto_caldo)
 
 
-## Il colore del gas della stella che si gioca: azzurro per la molto massiccia (R-COS-890), arancio per le altre.
+## I colori del disco, dal centro al bordo. Attorno a un buco nero sono quelli del disco dell'album (R-GEN-520), che
+## nella sua lista vanno dal bordo al centro: gli stessi quattro, senza il piu scuro, al contrario.
+func _colori_del_disco() -> Array:
+	if partita.compagno.resto != Compagno.BUCO_NERO:
+		return C_DISCO
+	var gas := ColoriDegliOggetti.GAS_DEL_BUCO_NERO.slice(1)
+	gas.reverse()
+	return gas
+
+
+## Il colore del gas della stella che si gioca: azzurro per la molto massiccia (R-COS-2093), arancio per le altre.
 func _colore_del_gas() -> Color:
 	return Stella.COLORI_DELLA_STELLA_AZZURRA[4] if partita.classe == Classi.MOLTO_MASSICCIA else Stella.COLORI_DELLA_STELLA[3]
 
@@ -317,8 +337,7 @@ func _disegna_la_barra(dove: Vector2) -> void:
 	var alta := 10.0
 	var quota := partita.compagno.verso_la_nova(partita.soglia_della_nova())
 	var angolo := dove - Vector2(larga / 2.0, 0.0)
-	draw_rect(Rect2(angolo, Vector2(larga, alta)), Color("#33456f"))
-	draw_rect(Rect2(angolo, Vector2(larga * quota, alta)), C_LAMPO.darkened(0.1))
+	Stile.disegna_una_barra(self, Rect2(angolo, Vector2(larga, alta)), quota, C_LAMPO.darkened(0.1), Stile.C_BORDO)
 	var font := get_theme_default_font()
 	# La soglia scende con il nodo Accensione precoce (R-COS-972): 200, 160, 128, 102.
 	var testo := "Nova: %d / %d" % [int(partita.compagno.idrogeno_accumulato), int(partita.soglia_della_nova())]

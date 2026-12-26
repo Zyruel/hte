@@ -66,7 +66,7 @@ const CHIUSURA := 1.075
 ## La nana bianca di ossigeno, neon e magnesio: il carbonio della run e almeno 1,9 volte quello dell'avviso.
 const SOGLIA_DELLA_NANA_RARA := 1.9
 ## La fase lunga dopo l'avviso (A-COS-090, passo 7c): dopo l'avviso la stella di massa intermedia va piu piano. Ogni
-## produzione al secondo (i generatori, la cattura lenta, e cio che vale "secondi di produzione": i Grumi, la Riserva
+## produzione al secondo (i generatori, la cattura lenta, e cio che vale "secondi di produzione": i Grumi, la Pioggia
 ## di gas, la Pulsazione) e moltiplicata per questo numero. Le quantita della fase restano quelle di prima, cambia solo
 ## quanto dura: 1 / 0,19, circa 5,3 volte, circa 5 minuti nella prima run d'intermedia. Il numero e del simulatore,
 ## PARAMETRI['ritaratura']['numeri']['velocita_della_fase_lunga']; il conto e Partita.velocita_della_stella().

@@ -27,6 +27,28 @@ func prove_del_numero_grande() -> void:
 	for valore in testi:
 		var scritto := NumeroGrande.da(valore).testo()
 		controlla(scritto == testi[valore], "testo di %s: %s invece di %s" % [valore, scritto, testi[valore]])
+	# Da 1.000 gli interi restano interi (R-GEN-329): 8110 e 8,11 per mille, che in virgola mobile da 8109,999999999999.
+	var sbagliati := []
+	for intero in range(1000, 100000):
+		if NumeroGrande.da(float(intero)).testo().replace(".", "").to_int() != intero:
+			sbagliati.append(intero)
+	controlla(sbagliati.is_empty(), "gli interi scritti con uno di meno: %d, per esempio %s" % [sbagliati.size(), sbagliati.slice(0, 5)])
+	controlla(NumeroGrande.da(8110.0).testo() == "8.110" and NumeroGrande.da(999999.0).testo() == "999.999",
+		"8.110 e 999.999: %s, %s" % [NumeroGrande.da(8110.0).testo(), NumeroGrande.da(999999.0).testo()])
+	# Un intero torna intero anche come float: da li vengono i "mancano" e la riga verso il capitolo dopo, che troncano.
+	var storti := []
+	for intero in range(1, 100000):
+		if NumeroGrande.da(float(intero)).a_float() != float(intero):
+			storti.append(intero)
+	controlla(storti.is_empty(), "gli interi che il float non ridà: %d, per esempio %s" % [storti.size(), storti.slice(0, 5)])
+	controlla(NumeroGrande.da(1000.5).a_float() > 1000.4 and NumeroGrande.da(8109.9999).a_float() < 8110.0,
+		"un numero con la virgola resta con la virgola")
+	# Si tronca ancora: non si mostra mai piu di quanto c'e.
+	controlla(NumeroGrande.da(1000.5).testo() == "1.000" and NumeroGrande.da(8109.9999).testo() == "8.109",
+		"si tronca: %s, %s" % [NumeroGrande.da(1000.5).testo(), NumeroGrande.da(8109.9999).testo()])
+	# Anche appena sotto, di piu di quanto sbaglia il float: la soglia di 8110 non e raggiunta, e non si scrive 8.110.
+	controlla(NumeroGrande.da(8109.999999999).testo() == "8.109" and NumeroGrande.da(-8110.0).testo() == "-8.110",
+		"appena sotto e in negativo: %s, %s" % [NumeroGrande.da(8109.999999999).testo(), NumeroGrande.da(-8110.0).testo()])
 	var riletto := NumeroGrande.da_dizionario(JSON.parse_string(JSON.stringify(enorme.a_dizionario(), "", false, true)))
 	controlla(riletto.confronta(enorme) == 0, "1e600 passa dal JSON e torna uguale")
 

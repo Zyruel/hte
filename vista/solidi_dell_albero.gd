@@ -1,78 +1,56 @@
 class_name SolidiDellAlbero
 extends SubViewportContainer
-## I nodi dell'albero come piccoli solidi a poligoni piatti (R-COS-1671), sulla galassia guardata di sbieco (R-COS-1670):
-## una finestra 3D trasparente sopra le linee di AlberoDisegnato, che resta lui a decidere zoom, centro, tocco e stati.
-## Di serie la galassia si guarda da 45 gradi (scelta di design), con i solidi nel carattere "morbido" (scelta di design);
-## l'opzione di prova --albero-3d=0 torna alla mappa piatta (opzioni_di_prova.gd).
+## I nodi dell'albero come piccoli solidi a poligoni piatti (R-COS-1671, R-COS-1928), visti di fronte e fermi, sopra le
+## cavita della discesa: una finestra 3D trasparente sopra AlberoDisegnato, che resta lui a decidere scorrimento, tocco e
+## stati. La camera e ortografica, cioe senza prospettiva, e guarda la discesa di fronte: un punto (x, y) della discesa sta
+## nel mondo 3D in (x, -y, 0), perche nel 3D l'alto e il verso positivo.
 ##
-## La camera e ortografica, cioe senza prospettiva: un piano inclinato visto cosi si schiaccia solo in altezza, del seno
-## dell'angolo, come una galassia lontana vista non di faccia. Per questo AlberoDisegnato porta un punto della galassia
-## sullo schermo con un fattore solo (schiaccia), e lo sfondo, le linee e il tocco entro 44 punti tornano con i solidi.
+## Ogni forma e una MultiMesh: lo stesso solido ripetuto in tanti posti, con una sola chiamata di disegno per forma anche con
+## 180 nodi (come le stelle degli sciami). Il colore di ogni copia e quello dello stato del nodo; la luce sulle facce la fa
+## lo shader solidi_dell_albero.gdshader. Anche il nodo da scoprire e un solido (prompt 103), in una delle FORME_DEL_PUNTO.
 ##
-## Ogni forma (R-COS-1655) e una MultiMesh: lo stesso solido ripetuto in tanti posti, con una sola chiamata di disegno per
-## forma anche con 180 nodi (come le stelle degli sciami). Il colore di ogni copia e quello dello stato del nodo; il
-## movimento e la luce sulle facce li fa lo shader solidi_dell_albero.gdshader. Anche il nodo da scoprire e un solido
-## (prompt 103), in una delle FORME_DEL_PUNTO.
+## I solidi stanno fermi (R-COS-1928), quindi la finestra 3D si ridisegna solo quando qualcosa cambia (lo scorrimento, uno
+## stato, un'animazione): a mappa ferma non consuma batteria.
 
 ## Le forme dei solidi, per tipo di nodo.
 const TIPI := ["Elemento", "Potenziamento", "Evento", "Meccanica", "Classe", "Ricetta", "Apertura"]
-## La posa di ogni solido: un po' girato verso l'alto e di lato, perche chi guarda veda il davanti e un fianco. Dritto del
-## tutto, un solido visto di fronte sembrerebbe una figura piatta.
-const POSA_IN_ALTO := -0.42
-const POSA_DI_LATO := 0.38
 
 ## Le forme del nodo da scoprire, provate sul foglio e sul telefono (prompt 103): "velato" una sfera grigia velata con
 ## dentro un punto di domanda; "filo" una gabbia a fil di ferro, vuota; "punto" un punto di domanda grosso, a tubo. Il
-## gioco ha la gabbia a fil di ferro (scelta di design, motivo "Piu bello"); le altre restano per il bottone di prova "?".
+## gioco ha la gabbia a fil di ferro (scelta di design, motivo "Piu bello"); le altre restano per l'opzione di prova --punto.
 const FORME_DEL_PUNTO := ["velato", "filo", "punto"]
 static var forma_del_punto := "filo"
 ## Quanto si vede il velo della forma "velato": 0 trasparente, 1 pieno.
 const VELO := 0.85
-## I modi del moto, provati sul telefono (prompt 103): il numero e "modo" dello shader. Il gioco ha il giro intero
-## (scelta di design, motivo "La mappa e viva"); gli altri restano per il bottone di prova "Moto".
-const MODI_DEL_MOTO := ["ondeggia", "gira", "galleggia"]
-static var modo_del_moto := "gira"
 
 var _finestra := SubViewport.new()
 var _camera := Camera3D.new()
 ## Una MultiMesh per tipo, e quelle del nodo da scoprire, una per parte della sua forma ("punto_0", "punto_1").
 var _copie: Dictionary = {}
-## Le istanze di ogni MultiMesh, con la stessa chiave, per cambiare il materiale di una.
-var _istanze: Dictionary = {}
-## I materiali, per cambiare il modo del moto senza rifare la finestra.
-var _materiali: Array[ShaderMaterial] = []
-## Il materiale del punto di domanda quando gli altri girano: ondeggia (cambia_il_moto).
-var _materiale_che_ondeggia: ShaderMaterial
-## L'angolo della camera sul piano della galassia, in gradi: 90 dall'alto, meno di 90 di sbieco.
-var alto := 60.0
-## Se i solidi si muovono. Spento, lo shader non usa il tempo, e a mappa ferma il gioco puo non ridisegnare (prova degli
-## fps del prompt 102, bottone "Moto" di SchermataAlbero).
-static var moto := true
 
 
-func _init(gradi: float) -> void:
-	alto = gradi
+func _init() -> void:
 	stretch = true
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_finestra.own_world_3d = true
 	_finestra.transparent_bg = true
-	_finestra.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
 	add_child(_finestra)
 	_camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	_camera.keep_aspect = Camera3D.KEEP_HEIGHT
 	_camera.near = 1.0
 	_camera.far = 4000.0
 	_finestra.add_child(_camera)
-	var materiale := materiale_dei_solidi(moto)
+	var materiale := materiale_dei_solidi()
 	for tipo in TIPI:
 		_aggiungi(tipo, SolidiDellAlbero.solido(tipo), materiale)
 	# Il nodo da scoprire: ogni parte della sua forma e una MultiMesh, la parte velata con il suo materiale trasparente.
 	var parti := parti_del_punto(forma_del_punto)
 	for i in parti.size():
-		var m := materiale_dei_solidi(moto, parti[i]["velata"]) if parti[i]["velata"] else materiale
+		var m := materiale_dei_solidi(true) if parti[i]["velata"] else materiale
 		_aggiungi("punto_%d" % i, parti[i]["solido"], m)
-	cambia_il_moto(modo_del_moto)
+	resized.connect(ridisegna)
+	visibility_changed.connect(ridisegna)
 
 
 func _aggiungi(chiave: String, solido: Mesh, materiale: ShaderMaterial) -> void:
@@ -86,71 +64,41 @@ func _aggiungi(chiave: String, solido: Mesh, materiale: ShaderMaterial) -> void:
 	istanze.material_override = materiale
 	_finestra.add_child(istanze)
 	_copie[chiave] = mm
-	_istanze[chiave] = istanze
-	if not materiale in _materiali:
-		_materiali.append(materiale)
 
 
-## Il materiale dei solidi, con lo shader del gioco. "con_il_tempo" falso: lo shader non usa il tempo (Moto spento).
-## "velato": il materiale trasparente della parte velata del nodo da scoprire, che mostra solo le facce davanti.
-static func materiale_dei_solidi(con_il_tempo: bool = true, velato: bool = false) -> ShaderMaterial:
+## Il materiale dei solidi, con lo shader del gioco. "velato": il materiale trasparente della parte velata del nodo da
+## scoprire, che mostra solo le facce davanti.
+static func materiale_dei_solidi(velato: bool = false) -> ShaderMaterial:
 	var materiale := ShaderMaterial.new()
-	var codice: String = load("res://vista/solidi_dell_albero.gdshader").code
-	if not con_il_tempo:
-		codice = codice.replace("TIME", "0.0")
-	if velato:
-		# Come una bolla: chiara nel mezzo, dove si guarda dentro, e piu fitta sul bordo, dove la si vede di taglio.
-		codice = codice.replace("ALBEDO = COLOR.rgb;",
-			"ALBEDO = COLOR.rgb; ALPHA = COLOR.a * mix(0.25, 1.0, pow(1.0 - abs(dot(NORMAL, VIEW)), 1.6));")
-		codice = codice.replace("cull_disabled", "cull_back")
-	if con_il_tempo and not velato:
+	if not velato:
 		materiale.shader = load("res://vista/solidi_dell_albero.gdshader")
-	else:
-		var shader := Shader.new()
-		shader.code = codice
-		materiale.shader = shader
+		return materiale
+	# Come una bolla: chiara nel mezzo, dove si guarda dentro, e piu fitta sul bordo, dove la si vede di taglio.
+	var codice: String = load("res://vista/solidi_dell_albero.gdshader").code
+	codice = codice.replace("ALBEDO = COLOR.rgb;",
+		"ALBEDO = COLOR.rgb; ALPHA = COLOR.a * mix(0.25, 1.0, pow(1.0 - abs(dot(NORMAL, VIEW)), 1.6));")
+	var shader := Shader.new()
+	shader.code = codice.replace("cull_disabled", "cull_back")
+	materiale.shader = shader
 	return materiale
 
 
-## Cambia il modo del moto (uno di MODI_DEL_MOTO) di tutti i solidi. Il nodo da scoprire nella forma "punto" non gira:
-## visto da dietro il punto di domanda sarebbe rovesciato, e ondeggia al suo posto.
-func cambia_il_moto(modo: String) -> void:
-	modo_del_moto = modo
-	for m in _materiali:
-		m.set_shader_parameter("modo", MODI_DEL_MOTO.find(modo))
-	if forma_del_punto != "punto":
-		return
-	var punto: MultiMeshInstance3D = _istanze["punto_0"]
-	if modo == "gira":
-		if _materiale_che_ondeggia == null:
-			_materiale_che_ondeggia = materiale_dei_solidi(moto)
-			_materiale_che_ondeggia.set_shader_parameter("modo", 0)
-		punto.material_override = _materiale_che_ondeggia
-	else:
-		punto.material_override = _istanze["Elemento"].material_override
+## Chiede alla finestra 3D di ridisegnarsi una volta.
+func ridisegna() -> void:
+	_finestra.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 
-## Quanto si schiaccia in altezza il piano della galassia sullo schermo: il seno dell'angolo della camera.
-static func schiaccia_per(gradi: float) -> float:
-	return sin(deg_to_rad(gradi))
+## La camera per la discesa: "centro" e il punto della discesa al centro del riquadro, "alto" quanti punti della discesa
+## stanno nella sua altezza.
+func inquadra(centro: Vector2, alto: float) -> void:
+	_camera.transform = Transform3D(Basis.IDENTITY, Vector3(centro.x, -centro.y, 2000.0))
+	_camera.size = maxf(alto, 1.0)
+	ridisegna()
 
 
-## La camera e i solidi per lo zoom e il centro di AlberoDisegnato, con i nodi che si vedono e i loro stati. "raggio" e il
-## raggio di un nodo in punti dello schermo, come nel disegno 2D. "aspetto" ha i nodi che si stanno animando (prompt
-## 103): per ognuno {"misura": 1 ferma, "bagliore": da 0 a 1, "colore": il colore di adesso}.
-func inquadra(zoom: float, centro: Vector2, raggio: float, visibili: Array, stati: Dictionary,
-		aspetto: Dictionary = {}) -> void:
-	var a := deg_to_rad(alto)
-	# La base della camera: x verso destra, z verso chi guarda (alzato di "alto" sul piano), y l'alto dello schermo.
-	var x := Vector3.RIGHT
-	var z := Vector3(0.0, sin(a), cos(a))
-	var y := z.cross(x)
-	var base := Basis(x, y, z)
-	var mezzo := Vector3(centro.x, 0.0, centro.y)
-	_camera.transform = Transform3D(base, mezzo + z * 2000.0)
-	# L'altezza del riquadro, in unita della galassia: lo zoom e in punti dello schermo per unita.
-	_camera.size = maxf(size.y, 1.0) / zoom
-	var posa := base * Basis(Vector3.UP, POSA_DI_LATO) * Basis(Vector3.RIGHT, POSA_IN_ALTO)
+## I solidi dei nodi che si vedono, con i loro stati. "aspetto" ha i nodi che si stanno animando (prompt 103): per ognuno
+## {"misura": 1 ferma, "bagliore": da 0 a 1, "colore": il colore di adesso}.
+func metti(visibili: Array, stati: Dictionary, aspetto: Dictionary = {}) -> void:
 	var per_chiave := {}
 	for chiave in _copie:
 		per_chiave[chiave] = []
@@ -163,7 +111,6 @@ func inquadra(zoom: float, centro: Vector2, raggio: float, visibili: Array, stat
 		var tipo: String = Albero.nodo_dell_albero(id)["tipo"]
 		per_chiave.get(tipo, per_chiave["Elemento"]).append([id, {}])
 	var posizioni := FormaDellAlbero.posizioni()
-	var misura := raggio / zoom
 	for chiave in _copie:
 		var mm: MultiMesh = _copie[chiave]
 		var copie: Array = per_chiave[chiave]
@@ -176,12 +123,13 @@ func inquadra(zoom: float, centro: Vector2, raggio: float, visibili: Array, stat
 			var colore: Color = come.get("colore", AlberoDisegnato.colore_dello_stato(stati[id]))
 			if parte.get("velata", false):
 				colore.a = VELO
-			mm.set_instance_transform(i, Transform3D(posa.scaled_local(Vector3.ONE * misura * parte.get("scala", 1.0)),
-				Vector3(p.x, 0.0, p.y)))
+			var misura: float = Stile.MISURA_DEI_SOLIDI_DELL_ALBERO * FormaDellAlbero.ingrandimento(id) \
+				* parte.get("scala", 1.0)
+			mm.set_instance_transform(i, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * misura), Vector3(p.x, -p.y, 0.0)))
 			mm.set_instance_color(i, colore)
-			# La fase del movimento, sempre la stessa per lo stesso nodo; la misura e il bagliore dell'animazione.
-			mm.set_instance_custom_data(i, Color(float(hash(id) % 1000) / 1000.0, come.get("misura", 1.0),
-				come.get("bagliore", 0.0), 0.0))
+			# La misura e il bagliore dell'animazione.
+			mm.set_instance_custom_data(i, Color(0.0, come.get("misura", 1.0), come.get("bagliore", 0.0), 0.0))
+	ridisegna()
 
 
 # ---------- i solidi ----------
@@ -203,8 +151,8 @@ static func solido(tipo: String, quale: String = "") -> ArrayMesh:
 		quale = carattere
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	# I vertici sono bianchi: il tono di ogni faccia lo calcola lo shader dalla sua normale, perche resti giusto mentre il
-	# solido gira (prompt 103). Il colore dello stato del nodo li tinge.
+	# I vertici sono bianchi: il tono di ogni faccia lo calcola lo shader dalla sua normale. Il colore dello stato del nodo
+	# li tinge.
 	var colori := BIANCHI
 	match quale:
 		"gemma":
@@ -272,7 +220,7 @@ static func _morbido(st: SurfaceTool, tipo: String, colori: Array) -> void:
 			_toro(st, 0.64, 0.3, colori, 20, 8)
 
 
-## Il contorno di una forma piana come in AlberoDisegnato.disegna_il_nodo: "lati" punti, con i raggi che si alternano.
+## Il contorno di una forma piana: "lati" punti, con i raggi che si alternano.
 static func _contorno(lati: int, raggi: Array, giro: float = -PI / 2.0) -> PackedVector2Array:
 	var v := PackedVector2Array()
 	for i in lati:

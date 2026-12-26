@@ -30,7 +30,7 @@ const ISOTOPI_CON_UN_NOME := {"Deuterio": ["idrogeno", 2]}
 const NODI := {"Ciclo CNO": "Ciclo di {6}, {7} e {8}"}
 
 ## I nomi descrittivi delle voci degli album che non sono isotopi (R-GEN-150), scelti nel design il
-## 2026-11-23 (prompt 64): la colonna "Nome descrittivo" delle tabelle di docs/cosmo/01-design-album-altri.md.
+## 2026-11-23: la colonna "Nome descrittivo" delle tabelle di docs/cosmo/01-design-album-altri.md.
 ## Ci sono anche le voci dei capitoli che il prototipo non ha ancora, cosi quando arrivano il nome c'e gia.
 ## Le voci che tengono il loro nome (Grumo di gas in caduta, Raggio cosmico, Gigante gassoso, Pianeta di
 ## lava) non servono. Un elemento nel nome si scrive con il nome umano, come nei documenti, e diventa il
@@ -149,7 +149,7 @@ const GRUPPI_DI_VOCI := {
 	"Gruppo di voci: i tre resti": "Brace, nocciolo e pozzo",
 }
 ## Gli achievement degli album al 100% (R-COS-1084): "Ogni" e la cosa che l'album raccoglie. Nel prototipo c'e solo
-## Ogni filo (sessione 9b-16); gli altri nomi sono gia qui, come li dice la regola.
+## Ogni filo; gli altri nomi sono gia qui, come li dice la regola.
 const ALBUM_AL_100 := {
 	"Album al 100%: Elementi": "Ogni casella",
 	"Album al 100%: Isotopi": "Ogni nucleo",
@@ -209,6 +209,7 @@ static func in_tassello(testo: String) -> String:
 ## Una graffa aperta e mai chiusa resta testo normale. Il valore al livello dopo, "⟦(×5,06)⟧", e un pezzo con "dopo"
 ## vero (R-COS-1667): {"testo": "(×5,06)", "tassello": false, "dopo": true}.
 static func pezzi(testo: String) -> Array:
+	testo = accorda(testo)
 	var risultato := []
 	var da := 0
 	while da < testo.length():
@@ -243,6 +244,80 @@ static func _pezzi_dei_tasselli(testo: String) -> Array:
 			risultato.append({"testo": dentro, "tassello": true})
 		da = chiude + 1
 	return risultato
+
+
+## L'articolo o la preposizione attaccati a un numero: il gruppo 1 e la parola con lo spazio dopo, il gruppo 2 quella con
+## l'apostrofo. Dopo, senza prenderli ("(?="), o il numero di protoni di un tassello (gruppo 3) o la parte intera di una
+## percentuale (gruppo 4), anche la prima di "8-15%".
+static var _davanti_al_numero: RegEx
+
+
+## Il testo con gli articoli e le preposizioni accordati al numero che li segue, se e un tassello o una percentuale.
+## I testi sono scritti con i nomi umani ("dall'antimonio", "lo zolfo") o con un numero che si sa solo giocando
+## ("cresciuto del %s%%"), e l'articolo va sul numero letto: davanti a uno, otto, undici e agli ottanta si elide ("l'8",
+## "dall'83%"), davanti a zero vuole "lo" ("lo 0,5%"), davanti agli altri no ("il 16", "dal 51"); "d'" diventa "di",
+## "uno" "un", "ed" e "ad" perdono la d davanti a una consonante. Lo chiama pezzi, da cui passa ogni testo disegnato con
+## i tasselli, anche quelli composti dal codice.
+static func accorda(testo: String) -> String:
+	if not APRE in testo and not "%" in testo:
+		return testo
+	if _davanti_al_numero == null:
+		_davanti_al_numero = RegEx.create_from_string("(?i)\\b(?:(il|lo|del|dello|dal|dallo|al|allo|nel|nello|sul|sullo|uno|ed|ad) |(l|dell|dall|all|nell|sull|d)['’])(?=\\{(\\d+)|(\\d+(?:\\.\\d{3})*)(?:,\\d+)?(?:-\\d+(?:,\\d+)?)?%)")
+	var risultato := testo
+	var trovati := _davanti_al_numero.search_all(testo)
+	# Dall'ultimo al primo, cosi le posizioni di quelli prima restano buone.
+	trovati.reverse()
+	for m in trovati:
+		var scritta: String = m.get_string(1) + m.get_string(2)
+		var nuova := _davanti_a(scritta.to_lower(), m.get_string(3) + m.get_string(4))
+		if scritta.left(1) != scritta.left(1).to_lower():
+			nuova = nuova.left(1).to_upper() + nuova.substr(1)
+		risultato = risultato.substr(0, m.get_start()) + nuova + risultato.substr(m.get_end())
+	return risultato
+
+
+## L'articolo o la preposizione da scrivere davanti a un numero che non e ne un tassello ne una percentuale (una data, dei
+## secondi, un livello), con lo spazio o l'apostrofo che la lega: "il " ma "l'" davanti a 8, "dal " ma "dall'" davanti a
+## 1,2. "numero" e scritto come si legge a schermo, con la virgola dei decimali e senza zeri davanti. accorda non li
+## guarda, perche in un testo non ogni numero si legge come sta scritto (una data comincia con il giorno).
+static func davanti_al_numero(parola: String, numero: String) -> String:
+	var intero := numero.get_slice(",", 0)
+	# _davanti_a riconosce le migliaia dai punti: "11000" si legge "undicimila", come "11.000".
+	for i in range(intero.length() - 3, 0, -3):
+		intero = intero.insert(i, ".")
+	return _davanti_a(parola, intero)
+
+
+## La forma giusta di un articolo o di una preposizione ("lo", "dall", "d") davanti al numero scritto "cifre" ("8",
+## "11.000"), con lo spazio o l'apostrofo che la lega al numero.
+static func _davanti_a(parola: String, cifre: String) -> String:
+	# Si legge con una vocale davanti cio che comincia per otto, ottanta, ottocento; undici e undicimila; e l'uno da
+	# solo: "1.000" e "1.000.000" si leggono "il mille" e "il milione".
+	var primo := cifre.get_slice(".", 0)
+	var vocale := primo.begins_with("8") or primo == "11" or cifre == "1"
+	var zero := cifre == "0"
+	match parola:
+		"il", "lo", "l":
+			return "l'" if vocale else ("lo " if zero else "il ")
+		"del", "dello", "dell":
+			return "dell'" if vocale else ("dello " if zero else "del ")
+		"dal", "dallo", "dall":
+			return "dall'" if vocale else ("dallo " if zero else "dal ")
+		"al", "allo", "all":
+			return "all'" if vocale else ("allo " if zero else "al ")
+		"nel", "nello", "nell":
+			return "nell'" if vocale else ("nello " if zero else "nel ")
+		"sul", "sullo", "sull":
+			return "sull'" if vocale else ("sullo " if zero else "sul ")
+		"d":
+			return "di "
+		"uno":
+			return "uno " if zero else "un "
+		"ed":
+			return "ed " if vocale else "e "
+		"ad":
+			return "ad " if vocale else "a "
+	return parola + " "
 
 
 ## Lo stesso testo senza i segni, per i posti che non disegnano il tassello: "{8}" torna "8",
@@ -392,6 +467,27 @@ static func con_di(soprannome_: String) -> String:
 ## ("Alluminio-26", "Deuterio") e i generatori prima, poi gli elementi, con il solo numero nel tassello.
 ## Serve ai testi che vengono dai documenti, dove i nomi umani restano per leggibilita (R-COS-158).
 static func nel_testo(testo: String) -> String:
+	var gia: Variant = _gia_tradotti.get(testo)
+	if gia != null:
+		return gia
+	if _gia_tradotti.size() >= TESTI_DA_RICORDARE:
+		_gia_tradotti.clear()
+	var tradotto := _tradotto(testo)
+	_gia_tradotti[testo] = tradotto
+	return tradotto
+
+
+## I testi gia tradotti. La traduzione dipende solo dal testo (le tabelle sono costanti), e le schermate chiedono le
+## stesse frasi quattro volte al secondo, ognuna con una ricerca per ogni elemento. Le frasi con dentro un
+## numero che cambia sono sempre nuove: piena, la memoria si svuota.
+static var _gia_tradotti := {}
+const TESTI_DA_RICORDARE := 2000
+## Le RegEx, costruite una volta: prepararle costa piu che usarle.
+static var _degli_isotopi: RegEx
+static var _delle_parole := {}
+
+
+static func _tradotto(testo: String) -> String:
 	var risultato := testo
 	for k in R.GENERATORI.size():
 		var umano: String = R.GENERATORI[k]["nome"]
@@ -401,8 +497,9 @@ static func nel_testo(testo: String) -> String:
 	for nome in ISOTOPI_CON_UN_NOME:
 		risultato = risultato.replace(nome, voce(nome))
 	# Una RegEx cerca un disegno nel testo: qui una parola, un trattino e un numero ("ferro-60").
-	var isotopi := RegEx.create_from_string("\\b([A-Za-zàèéìòù]+)-(\\d+)\\b")
-	for m in isotopi.search_all(risultato):
+	if _degli_isotopi == null:
+		_degli_isotopi = RegEx.create_from_string("\\b([A-Za-zàèéìòù]+)-(\\d+)\\b")
+	for m in _degli_isotopi.search_all(risultato):
 		if protoni(m.get_string(1)) > 0:
 			risultato = risultato.replace(m.get_string(0), isotopo(m.get_string(1), int(m.get_string(2))))
 	for c in D.FILA:
@@ -412,5 +509,8 @@ static func nel_testo(testo: String) -> String:
 
 ## Sostituisce una parola intera, con l'iniziale minuscola o maiuscola, e non dentro altre parole.
 static func _sostituisci_la_parola(testo: String, parola: String, con: String) -> String:
-	var r := RegEx.create_from_string("(?i)\\b" + parola + "\\b")
+	var r: RegEx = _delle_parole.get(parola)
+	if r == null:
+		r = RegEx.create_from_string("(?i)\\b" + parola + "\\b")
+		_delle_parole[parola] = r
 	return r.sub(testo, con, true)

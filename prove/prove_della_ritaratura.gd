@@ -1,5 +1,5 @@
 extends "res://prove/base_delle_prove.gd"
-## Le prove della ritaratura completa nel prototipo (sessione 7.4 della scaletta, R-COS-1015): i nodi degli eventi a
+## Le prove della ritaratura completa nel prototipo (R-COS-1015): i nodi degli eventi a
 ## dieci livelli (R-COS-1008 - R-COS-1011), i tre nodi di capitolo del capitolo 3 (R-COS-970, R-COS-1001, R-COS-1002),
 ## l'offline con le ore della Nana rossa e il tetto 1/23 (R-COS-987, R-COS-1020), la scorta di ferro alla tavola
 ## (R-COS-996) e la conversione dei salvataggi di prima della 2.4.0. I numeri attesi li scrive il simulatore nel file
@@ -44,8 +44,10 @@ func prova_degli_effetti_dei_nodi_degli_eventi() -> void:
 		controlla(vicini(a.fattore_grumo(), effetti["gas_del_grumo_per_livello"][livello], 1e-12),
 			"Grumi piu grossi al livello %d: per %f, il simulatore dice %f" % [livello, a.fattore_grumo(),
 			effetti["gas_del_grumo_per_livello"][livello]])
+	controlla(Tocco.SECONDI_DI_GAS.size() == effetti["secondi_di_gas"].size() and Tocco.SECONDI_DI_GAS.size() == Albero.livello_massimo("tocco_gas"),
+		"la Pioggia di gas ha gli stessi livelli nel gioco e nel simulatore: %d e %d" % [Tocco.SECONDI_DI_GAS.size(), effetti["secondi_di_gas"].size()])
 	for i in effetti["secondi_di_gas"].size():
-		controlla(Tocco.SECONDI_DI_GAS[i] == effetti["secondi_di_gas"][i], "Riserva di gas al livello %d: %s secondi, il simulatore dice %s" % [
+		controlla(Tocco.SECONDI_DI_GAS[i] == effetti["secondi_di_gas"][i], "Pioggia di gas al livello %d: %s secondi, il simulatore dice %s" % [
 			i + 1, Tocco.SECONDI_DI_GAS[i], effetti["secondi_di_gas"][i]])
 
 
@@ -65,7 +67,7 @@ func prova_della_raccolta_a_turno() -> void:
 			attesi.append(int(r))
 		controlla(nel_gioco == attesi, "raccolta al livello %d: %s, il simulatore dice %s" % [livello, nel_gioco, attesi])
 	a.livelli["berillio_raccolta"] = 0
-	controlla(not a.raccoglie("Berillio-8", 0) and not a.raccolta_automatica("Berillio-8"), "senza il nodo non raccoglie")
+	controlla(not a.raccoglie("Berillio-8", 0) and a.livello_della_raccolta("Berillio-8") == 0, "senza il nodo non raccoglie")
 	# Nella partita: con la raccolta al livello 5, su dieci Berillio-8 non toccati ne arrivano cinque, a turno, e il
 	# conto continua da una run all'altra e passa dal salvataggio.
 	var p := _partita_con({"berillio_raccolta": 5})
@@ -154,7 +156,7 @@ func prova_dell_offline() -> void:
 		p.album.copie["Nana rossa"] = int(coppia[0])
 		controlla(vicini(p.ore_offline_che_contano(), coppia[1], 1e-12), "con %d copie della Nana rossa contano %f ore, il simulatore dice %f" % [
 			coppia[0], p.ore_offline_che_contano(), coppia[1]])
-	# Un'assenza di 10 ore senza Nana rossa: ne contano 2; con 300 copie quelle del simulatore (8,9 dalla 2.4.1).
+	# Un'assenza di 10 ore senza Nana rossa: ne contano 2; con 300 copie quelle del simulatore (8,9).
 	var ore_con_300 := -1.0
 	for coppia in offline["ore_che_contano"]:
 		if int(coppia[0]) == 300:

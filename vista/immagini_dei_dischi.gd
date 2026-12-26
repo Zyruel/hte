@@ -5,7 +5,7 @@ extends RefCounted
 ## 9b-11) gli anelli dei quattro giganti e le due fasce, la fascia degli asteroidi e la fascia di Kuiper.
 
 ## Il gas del disco attorno al buco nero, l'anello dello sfondo (sfondo_galassia.gd): dal bordo al centro piu chiaro.
-const DISCO := [Color("#7a2a10"), Color("#b2481a"), Color("#e0702c"), Color("#ffb04f"), Color("#ffd896")]
+const DISCO := ColoriDegliOggetti.GAS_DEL_BUCO_NERO
 
 
 ## Un buco nero: l'ombra nera e il disco di gas che gli gira attorno, un po' inclinato. Un lato del disco e piu
@@ -70,7 +70,7 @@ static func buco_nero_centrale(angolo: float) -> Node3D:
 		for i in 73:
 			var nu := TAU * i / 72
 			punti.append(giro * (Vector3(cos(nu), 0, sin(nu)) * p / (1.0 + e * cos(nu)) + Vector3(a * e, 0, 0)))
-		st.set_color(Color("#4a5d8f"))
+		st.set_color(ImmaginiDeiCorpi.C_ORBITA)
 		for i in 72:
 			var d: Vector3 = (punti[i + 1] - punti[i]).cross(giro * Vector3.UP).normalized() * 0.012
 			for v in [punti[i] - d, punti[i] + d, punti[i + 1] + d, punti[i] - d, punti[i + 1] + d, punti[i + 1] - d]:
@@ -85,7 +85,7 @@ static func buco_nero_centrale(angolo: float) -> Node3D:
 	return radice
 ## Il bianco freddo della luce del buco nero che evapora, lo stesso dell'ultimo lampo del Grande Freddo
 ## (grande_freddo_a_schermo.gd).
-const C_EVAPORA := Color(0.86, 0.9, 1.0)
+const C_EVAPORA := ColoriDegliOggetti.EVAPORAZIONE
 
 
 ## Il Buco nero che evapora (R-COS-041, sessione 9b-17): l'ombra senza disco, perche nell'era dei buchi neri non c'e piu
@@ -156,7 +156,7 @@ static func _disco_davanti(st: SurfaceTool, r: float, dietro: float, colore: Col
 
 
 ## La polvere della fascia di detriti e della Collisione: la luce della stella diffusa, appena piu azzurra (F-COS-1476).
-const C_POLVERE_DEL_DISCO := Color("#dfe6f2")
+const C_POLVERE_DEL_DISCO := ColoriDegliOggetti.POLVERE_DEL_DISCO
 
 
 ## Un disco attorno alla stella (R-COS-1300, famiglia Anello e disco): il disco giovane, con gli anelli di polvere e
@@ -238,12 +238,11 @@ static func fascia_di_detriti(padre: Node3D) -> void:
 
 ## Il colore degli anelli di ogni gigante, sulle parti piu chiare: i fatti delle immagini del Sistema Solare. Licenza: gli
 ## anelli di Urano, di Nettuno e di Giove sono molto piu scuri, e il gioco li schiarisce perche si vedano sulla lastra.
-const C_ANELLI := {"Saturno": Color("#dcccb0"), "Urano": Color("#9a9fa8"), "Nettuno": Color("#a88c88"),
-	"Giove": Color("#b08068")}
+const C_ANELLI := ColoriDegliOggetti.ANELLI
 ## I sassi delle due fasce, schiariti come gli anelli scuri: i piu degli asteroidi sono scuri, gli oggetti della fascia di
 ## Kuiper vanno dal grigio al rosso.
-const C_ASTEROIDI := [Color("#8e847a"), Color("#9c9186"), Color("#7e756c"), Color("#a89a88")]
-const C_KUIPER := [Color("#a8a29c"), Color("#c48064"), Color("#b4907a"), Color("#bc8a6e")]
+const C_ASTEROIDI := ColoriDegliOggetti.ASTEROIDI
+const C_KUIPER := ColoriDegliOggetti.KUIPER
 
 
 ## Quanto arrivano lontano gli anelli di un gigante, in raggi del pianeta.
@@ -389,12 +388,12 @@ static func fascia(forma: Dictionary) -> Node3D:
 
 ## Il vento della supergigante, appena piu chiaro della sua pelle, come a schermo (compagno_a_schermo.gd), e i raggi X dei
 ## poli della stella di neutroni, viola: una scelta del gioco, perche i raggi X non si vedono (R-COS-956).
-const C_VENTO := Color("#9fb4ff")
-const C_RAGGI_X := Color("#b98cff")
-const C_STELLA_DI_NEUTRONI := Color("#bcd7ff")
+const C_VENTO := ColoriDegliOggetti.VENTO_DELLA_COMPAGNA
+const C_RAGGI_X := ColoriDegliOggetti.RAGGI_X
+const C_STELLA_DI_NEUTRONI := ColoriDegliOggetti.STELLA_DI_NEUTRONI
 
 
-## Il collasso diretto, senza supernova (R-COS-038): la stella molto massiccia, una supergigante blu (R-COS-890), cade
+## Il collasso diretto, senza supernova (R-COS-038): la stella molto massiccia, una supergigante blu (R-COS-2093), cade
 ## tutta dentro il suo centro senza esplodere, e resta un buco nero. Con "collasso" "ombra": l'ombra, con l'anello sottile
 ## di luce piegata, dentro il fantasma della stella che non c'e piu, un guscio rado di grumi del suo azzurro spento che
 ## cadono verso il centro, aperto davanti. Con "collasso" "ricaduta": l'ombra con il gas della stella che le cade dentro
@@ -444,7 +443,7 @@ static func collasso_diretto(forma: Dictionary, angolo: float) -> Node3D:
 	return radice
 
 
-## La binaria a raggi X, come a schermo (R-COS-956): la supergigante blu della stella molto massiccia (R-COS-890) a
+## La binaria a raggi X, come a schermo (R-COS-956): la supergigante blu della stella molto massiccia (R-COS-2093) a
 ## sinistra, e la stella di neutroni accanto, a circa due raggi della stella dal suo centro, come Vela X-1. Il vento a
 ## grumi esce dalla stella in tutte le direzioni; la parte che passa vicino alla stella di neutroni piega verso di lei;
 ## davanti a lei l'onda d'urto ad arco, dietro la scia; i due poli brillano viola, dove la materia cade e fa i raggi X.

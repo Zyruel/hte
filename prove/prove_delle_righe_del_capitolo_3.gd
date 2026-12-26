@@ -195,7 +195,7 @@ func prova_delle_schede() -> void:
 	p.aggiorna_righe()
 	controlla(Tavola.righe(p, "tellurio")[0]["quando"] == "Si accende con la kilonova 2, al banco.",
 		"la riga del tellurio aspetta la seconda kilonova: %s" % Tavola.righe(p, "tellurio")[0]["quando"])
-	controlla(Tavola.righe(p, "rutenio")[0]["quando"].begins_with("Accesa"), "quella del rutenio sul rodio e accesa")
+	controlla(Tavola.righe(p, "rutenio")[0]["accanto"].begins_with("adesso ×"), "quella del rutenio sul rodio e accesa")
 	controlla(Tavola.righe(p, "uranio")[0]["quando"].begins_with("Spenta fino al capitolo 6"), "quella dell'uranio e del capitolo 6")
 	controlla(Tavola.come_si_ottiene("rodio").contains("dalla riga di"), "il rodio arriva anche dalla riga del rutenio")
 	controlla(Tavola.come_si_ottiene("litio").contains("nova"), "il litio anche dalle novae")

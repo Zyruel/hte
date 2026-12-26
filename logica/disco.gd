@@ -92,7 +92,8 @@ func prepara(classe_della_run: String, totale: float, con_compagno: bool, righe:
 		effetti: Dictionary = {}) -> void:
 	attivo = true
 	classe = classe_della_run
-	polvere_al_secondo = POLVERE_BASE * totale / Capitolo4.SOGLIA_POLVERE
+	# Con il nodo Disco massiccio il numero base sale (R-COS-1864).
+	polvere_al_secondo = POLVERE_BASE * float(effetti.get("disco", 1.0)) * totale / Capitolo4.SOGLIA_POLVERE
 	if con_compagno:
 		# Con il nodo Compagna larga la polvere con il compagno sale (R-COS-981).
 		polvere_al_secondo *= float(effetti.get("compagno", POLVERE_CON_COMPAGNO))
@@ -133,9 +134,15 @@ func polvere_disponibile() -> float:
 
 ## Il costo del prossimo livello di una zona, e di "quanti" livelli insieme.
 func costo(zona: String, quanti: int = 1) -> float:
+	return costo_dal_livello(livelli[zona], quanti)
+
+
+## Il costo in polvere di "quanti" livelli a partire da "livello": lo stesso per le zone del disco e per quelle del
+## Sole (run_del_sole.gd).
+static func costo_dal_livello(livello: int, quanti: int) -> float:
 	var somma := 0.0
 	for i in quanti:
-		somma += COSTO_BASE * pow(CRESCITA_DEL_COSTO, livelli[zona] + i)
+		somma += COSTO_BASE * pow(CRESCITA_DEL_COSTO, livello + i)
 	return somma
 
 
@@ -144,14 +151,25 @@ func costo(zona: String, quanti: int = 1) -> float:
 const TOLLERANZA := RegoleCapitolo1.TOLLERANZA
 
 
+## La polvere disponibile basta per pagare "da_pagare", con la tolleranza. La usa anche la run del Sole.
+static func polvere_basta(disponibile: float, da_pagare: float) -> bool:
+	return disponibile + TOLLERANZA * da_pagare >= da_pagare
+
+
 func puo_comprare(zona: String, quanti: int = 1) -> bool:
-	return attivo and polvere_disponibile() + TOLLERANZA * costo(zona, quanti) >= costo(zona, quanti)
+	return attivo and polvere_basta(polvere_disponibile(), costo(zona, quanti))
 
 
 ## Quanti livelli si possono pagare adesso, per il bottone Max.
 func quanti_al_massimo(zona: String) -> int:
+	return al_massimo(func(quanti): return puo_comprare(zona, quanti))
+
+
+## Il piu grande numero di livelli, fino a 1000, per cui "si_puo" dice di si: il conto di Max di una zona, anche per la
+## run del Sole.
+static func al_massimo(si_puo: Callable) -> int:
 	var n := 0
-	while puo_comprare(zona, n + 1) and n < 1000:
+	while si_puo.call(n + 1) and n < 1000:
 		n += 1
 	return n
 

@@ -163,7 +163,7 @@ func prova_delle_schede_delle_righe() -> void:
 	p.elementi_totali = _totali({"zirconio": 4, "niobio": 1, "carbonio": 3})
 	p._nuova_run()
 	var zr := Tavola.righe(p, "zirconio")
-	controlla(zr[0]["quando"] == "Accesa: per 1,32.", "la riga dello zirconio sul bario e accesa: %s" % zr[0]["quando"])
+	controlla(zr[0]["accanto"] == "adesso ×1,32" and zr[0]["quando"] == "", "la riga dello zirconio sul bario e accesa: %s" % [zr[0]])
 	controlla(zr[1]["quando"].begins_with("Si accende alla prima tappa"), "quella sul niobio aspetta la tappa: %s" % zr[1]["quando"])
 	controlla(Tavola.righe(p, "niobio")[0]["quando"].begins_with("Agisce quando"), "quella del niobio aspetta la porta")
 	controlla(Tavola.righe(p, "neon")[0]["quando"].begins_with("Si accende quando"), "quella del neon aspetta lo stronzio")

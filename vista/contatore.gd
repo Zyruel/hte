@@ -25,7 +25,7 @@ func _ready() -> void:
 	# Nell'angolo in alto a sinistra della scena della stella: lo mette a posto principale.gd.
 	position = Vector2(12, 200)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_theme_color_override("font_color", Color("#7dffb0"))
+	add_theme_color_override("font_color", Stile.C_CONTATORE_DI_PROVA)
 	_nel_terminale = "--misura" in OS.get_cmdline_user_args()
 	if _nel_terminale:
 		# Le impostazioni che decidono il consumo, come le legge il gioco adesso: nel web alcune hanno un

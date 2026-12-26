@@ -3,20 +3,16 @@ extends RefCounted
 ## La famiglia Guscio e nube (R-COS-1300): la nebulosa planetaria (R-COS-1303), la nube molecolare, l'alone di
 ## materia oscura e le bolle di Fermi (R-COS-1327); del Sistema Solare (sessione 9b-11) la nube di Oort e l'eliosfera.
 
-## I due gusci della nebulosa planetaria: fuori il rosso dell'idrogeno e dell'azoto, dentro il verde azzurro
-## dell'ossigeno (F-COS-1356, F-COS-1357).
-const GUSCIO_FUORI := [Color("#4a1a2a"), Color("#6e2638"), Color("#94344a"), Color("#bc4a5e"),
-	Color("#d8707e"), Color("#efa0a8")]
-const GUSCIO_DENTRO := [Color("#174a4a"), Color("#226a66"), Color("#2f8c84"), Color("#43b0a4"),
-	Color("#5fd0c4"), Color("#9ae8de")]
-const C_BOLLE := Color("#ff8f6b")
-## La polvere e il gas freddo della nube molecolare: scuri e appena caldi, come le nubi che nascondono le stelle.
-const C_POLVERE := Color("#4a3c44")
-## Il guscio dell'alone di materia oscura: quasi il colore della lastra, perche non si vede; dentro, piu scuro.
-const ALONE_OSCURO := [Color("#1a233c"), Color("#1f2945"), Color("#24304f"), Color("#2a375a"),
-	Color("#313f66"), Color("#3a4a75")]
-const ALONE_OSCURO_DENTRO := [Color("#070a14"), Color("#090d19"), Color("#0b1120"), Color("#0e1526"),
-	Color("#11192d"), Color("#141c31")]
+## I due gusci della nebulosa planetaria (F-COS-1356, F-COS-1357). Tutti i colori di questa famiglia, con i loro fatti,
+## stanno in colori_degli_oggetti.gd.
+const GUSCIO_FUORI := ColoriDegliOggetti.NEBULOSA_FUORI
+const GUSCIO_DENTRO := ColoriDegliOggetti.NEBULOSA_DENTRO
+const C_BOLLE := ColoriDegliOggetti.BOLLE_DI_FERMI
+## La polvere e il gas freddo della nube molecolare, come le nubi che nascondono le stelle.
+const C_POLVERE := ColoriDegliOggetti.POLVERE_NELL_ALBUM
+## Il guscio dell'alone di materia oscura, e dentro, piu scuro.
+const ALONE_OSCURO := ColoriDegliOggetti.GUSCIO_OSCURO
+const ALONE_OSCURO_DENTRO := ColoriDegliOggetti.DENTRO_IL_GUSCIO_OSCURO
 
 
 ## Una nebulosa planetaria: la nana bianca calda al centro e due gusci di gas attorno, con lo spicchio tolto che
@@ -120,11 +116,11 @@ static func bolle_di_fermi(angolo: float) -> Node3D:
 
 
 ## Le comete della nube di Oort: nuclei di ghiaccio, appena azzurri.
-const C_COMETE_DI_OORT := Color("#cfe0f0")
-## L'eliopausa e lo shock di terminazione: il gas del vento del Sole non si vede, e il gioco li fa di due toni di blu,
-## piu scuri dentro, come l'alone di materia oscura. Licenza.
-const C_ELIOPAUSA := Color("#4f6cae")
-const C_SHOCK := Color("#7c72c0")
+const C_COMETE_DI_OORT := ColoriDegliOggetti.COMETE_DI_OORT
+## L'eliopausa e lo shock di terminazione: il gas del vento del Sole non si vede, e il gioco li fa di due toni, piu
+## scuri dentro, come l'alone di materia oscura. Licenza.
+const C_ELIOPAUSA := ColoriDegliOggetti.ELIOPAUSA
+const C_SHOCK := ColoriDegliOggetti.SHOCK_DI_TERMINAZIONE
 
 
 ## La nube di Oort, nei modelli (R-COS-1372): un guscio spesso di comete attorno a tutto il sistema, aperto davanti come la stella in
@@ -203,7 +199,8 @@ static func eliosfera(angolo: float) -> Node3D:
 		ImmaginiDeiCorpi.cerchio(orbite, float(m["orbite"][p]) * scala)
 	var o := PezziDelleImmagini.aggiungi(radice, orbite)
 	o.position = sole
-	PezziDelleImmagini.aggiungi(radice, st)
+	# La coda della bolla va oltre il riquadro; il naso e le orbite ci stanno.
+	PezziDelleImmagini.aggiungi(radice, st).set_meta(PezziDelleImmagini.PUO_USCIRE, true)
 	# Le due Voyager, appena fuori dall'eliopausa dalla parte del naso: la prima sopra il piano dei pianeti, la seconda sotto.
 	var voyager := []
 	for v in [[35.0, 1.4], [-32.0, 1.2]]:
@@ -219,8 +216,7 @@ static func eliosfera(angolo: float) -> Node3D:
 ## Quanto sono fitte le macchie del fondo: una macchia e larga circa 10 gradi, molto piu del vero (0,6 gradi, la misura
 ## "macchie_del_fondo"), perche nel riquadro si vedano. Licenza.
 const ONDE_DEL_FONDO := 18.0
-const FALSI_COLORI_DEL_FONDO := [Color("#1d2f8f"), Color("#3f73c9"), Color("#8fc0e8"), Color("#f4ecd2"),
-	Color("#f2b45a"), Color("#e0602e"), Color("#b02a1e")]
+const FALSI_COLORI_DEL_FONDO := ColoriDegliOggetti.FONDO_COSMICO
 
 
 ## La luce piu antica (R-COS-097): la sfera da cui parte il fondo cosmico, vista da fuori, con le macchie calde e fredde
@@ -259,8 +255,8 @@ static func luce_piu_antica(angolo: float, forma: Dictionary = {}) -> Node3D:
 		for v in [f[0], f[1], f[2]]:
 			st.add_vertex(v)
 	# Dentro, il buio, con la Galassia al centro: un puntino chiaro.
-	PezziDelleImmagini.sfera(st, Vector3.ZERO, raggio * 0.98, PezziDelleImmagini.toni(Color("#0b1120")), 2, 98, 0.0,
-		true, angolo)
+	PezziDelleImmagini.sfera(st, Vector3.ZERO, raggio * 0.98,
+		PezziDelleImmagini.toni(ColoriDegliOggetti.BUIO_NEL_FONDO_COSMICO), 2, 98, 0.0, true, angolo)
 	PezziDelleImmagini.aggiungi(radice, st)
 	PezziDelleImmagini.metti_le_stelle(radice, [[Vector3.ZERO, 0.09, ImmaginiDelleGalassie.C_BIANCO_DELLA_GALASSIA]])
 	return radice
@@ -356,26 +352,24 @@ static func _mappa_del_fondo() -> Node3D:
 ## Le voci di Destini stellari dei capitoli 1-3 nella famiglia Guscio e nube (sessione voci-destini-1-3, R-COS-1433 e
 ## R-COS-1436): il
 ## resto di supernova, la nova, la supernova di tipo Ia, la kilonova, la supernova magnetorotazionale e il grumo di gas in
-## caduta. Le esplosioni sono disegnate come finiscono le loro scene a schermo (la nova sul compagno, R-COS-939; la Ia,
-## la kilonova e la magnetorotazionale nel banco e nel riepilogo, R-COS-948, R-COS-949, R-COS-954), con gli stessi colori;
-## il grumo come l'evento (R-COS-801).
+## caduta. Le esplosioni sono disegnate come finiscono le loro scene a schermo (la nova sul compagno, R-COS-939; la Ia e
+## la kilonova nel banco, R-COS-948, R-COS-949), con gli stessi colori; il grumo come l'evento (R-COS-801). La
+## magnetorotazionale non ha una scena: getti lungo l'asse e magnetar al centro (R-COS-954).
 
-## Il bordo sottile del resto, come lo vedono i raggi X (Tycho, SN 1006), e i grumi dei detriti: gli stessi colori del
-## resto della Ia nel banco (esplosione_del_banco.gd).
-const C_BORDO_DEL_RESTO := Color("#8fd0ff")
-const C_GRUMI_DEL_RESTO := Color("#ffcf8a")
-## Il guscio della nova, rosso dell'idrogeno (compagno_a_schermo.gd, C_GUSCIO, una Deduzione).
-const C_GUSCIO_DELLA_NOVA := Color("#ff6f86")
-## La nana bianca della nova, caldissima, e il suo disco dal centro al bordo (compagno_a_schermo.gd).
-const C_NANA_DELLA_NOVA := Color("#e4ecff")
-const C_DISCO_DELLA_NOVA := [Color("#cfe0ff"), Color("#ffe7a8"), Color("#ff9a5a"), Color("#c8553a")]
-## La kilonova: la parte blu verso i poli, la rossa nel piano dell'orbita, che si fa cupa (esplosione_del_banco.gd).
-const C_KILONOVA_BLU := Color("#7fb6ff")
-const C_KILONOVA_ROSSA := Color("#d2453a")
-const C_KILONOVA_CUPA := Color("#5a1620")
-## La Supernova magnetorotazionale: i getti e la materia che si allarga (esplosione_del_banco.gd).
-const C_GETTO := Color("#d6ecff")
-const C_MATERIA := Color("#ffc887")
+## Il bordo sottile del resto, come lo vedono i raggi X (Tycho, SN 1006), e i grumi dei detriti, come nella Ia del banco.
+const C_BORDO_DEL_RESTO := ColoriDegliOggetti.BORDO_DEL_RESTO
+const C_GRUMI_DEL_RESTO := ColoriDegliOggetti.GRUMI_DEL_RESTO
+## Il guscio della nova, la nana bianca che la fa e il suo disco, come nel compagno a schermo.
+const C_GUSCIO_DELLA_NOVA := ColoriDegliOggetti.GUSCIO_DELLA_NOVA
+const C_NANA_DELLA_NOVA := ColoriDegliOggetti.NANA_BIANCA
+const C_DISCO_DELLA_NOVA := ColoriDegliOggetti.DISCO_DELLA_NANA
+## La kilonova: la parte blu verso i poli, la rossa nel piano dell'orbita, che si fa cupa.
+const C_KILONOVA_BLU := ColoriDegliOggetti.KILONOVA_BLU
+const C_KILONOVA_ROSSA := ColoriDegliOggetti.KILONOVA_ROSSA
+const C_KILONOVA_CUPA := ColoriDegliOggetti.KILONOVA_CUPA
+## La Supernova magnetorotazionale: i getti e la materia che si allarga.
+const C_GETTO := ColoriDegliOggetti.GETTO
+const C_MATERIA := ColoriDegliOggetti.MATERIA_LANCIATA
 
 
 ## I grumi di un guscio: [posto, misura, colore] per metti_le_stelle, su un ellissoide di semiassi "assi", con lo spessore
@@ -414,11 +408,11 @@ static func resto_di_supernova(angolo: float, forma: Dictionary) -> Node3D:
 	if forma.get("resto", "grumi") == "filamenti":
 		var assi := Vector3(1.0, 0.72, 0.72) * 2.1
 		# La nebbia di sincrotrone, bianca nelle immagini di Hubble: chiusa, a toni vicini, perche sembri luce e non roccia.
-		var nebbia := Color("#dfe6f5").lerp(Stile.C_PANNELLO, 0.3)
+		var nebbia := ColoriDegliOggetti.SINCROTRONE.lerp(Stile.C_PANNELLO, 0.3)
 		PezziDelleImmagini.sfera(st, Vector3.ZERO, 1.0, [nebbia.darkened(0.3), nebbia.darkened(0.22), nebbia.darkened(0.14),
 			nebbia.darkened(0.07), nebbia, nebbia.lightened(0.08)], 2, 281, 0.06, false, angolo, assi * 0.92)
 		# I filamenti: fili che camminano sul guscio, ognuno di un rosso o di un arancio, anche davanti alla nebbia.
-		var rossi := [Color("#e0503c"), Color("#ff7a4a"), Color("#ffae6a"), Color("#c83c3c")]
+		var rossi := ColoriDegliOggetti.FILAMENTI_DEL_RESTO
 		for k in 70:
 			var d := PezziDelleImmagini.direzione(caso)
 			var passo := PezziDelleImmagini.direzione(caso).cross(d).normalized()
@@ -494,7 +488,7 @@ static func supernova_ia(angolo: float) -> Node3D:
 	var grumi := _grumi_del_guscio(caso, 1300, 140, Vector3.ONE * 2.2, 0.025, Vector2(0.022, 0.036),
 		[C_BORDO_DEL_RESTO, C_BORDO_DEL_RESTO.lightened(0.2)], angolo)
 	grumi += _grumi_del_guscio(caso, 520, 36, Vector3.ONE * 1.95, 0.3, Vector2(0.045, 0.09),
-		[C_GRUMI_DEL_RESTO, C_GRUMI_DEL_RESTO.darkened(0.2), Color("#ffe6b0")], angolo)
+		[C_GRUMI_DEL_RESTO, C_GRUMI_DEL_RESTO.darkened(0.2), ColoriDegliOggetti.CENTRO_DELLA_IA], angolo)
 	PezziDelleImmagini.metti_le_stelle(radice, grumi)
 	return radice
 
@@ -551,7 +545,7 @@ static func _ciambella(st: SurfaceTool, raggio: float, largo: float, alto: float
 				st.add_vertex(v)
 
 
-## La Supernova magnetorotazionale, come finisce nel riepilogo (R-COS-954): la materia che si allarga piu lungo l'asse di
+## La Supernova magnetorotazionale (R-COS-954): la materia che si allarga piu lungo l'asse di
 ## rotazione che di lato, un ellissoide aperto davanti, i due getti stretti bianchi azzurri lungo l'asse, oltre la
 ## materia, e al centro la magnetar con le linee del suo campo.
 static func magnetorotazionale(angolo: float) -> Node3D:
@@ -586,7 +580,7 @@ static func grumo_in_caduta(angolo: float) -> Node3D:
 	var arancione := [Stella.COLORI_DELLA_STELLA[0], Stella.COLORI_DELLA_STELLA[1], Stella.COLORI_DELLA_STELLA[2],
 		Stella.COLORI_DELLA_STELLA[2], Stella.COLORI_DELLA_STELLA[3], Stella.COLORI_DELLA_STELLA[4]]
 	PezziDelleImmagini.sfera(st, PezziDelleImmagini.sullo_schermo(2.1, -2.2, 1.2), 1.7, arancione, 2, 5, 0.03)
-	PezziDelleImmagini.aggiungi(radice, st)
+	PezziDelleImmagini.aggiungi(radice, st).set_meta(PezziDelleImmagini.PUO_USCIRE, true)
 	var grumo := Node3D.new()
 	grumo.position = PezziDelleImmagini.sullo_schermo(-0.35, 0.45, 0.0)
 	grumo.rotation.y = angolo

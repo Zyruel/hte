@@ -9,6 +9,15 @@ extends RefCounted
 
 ## Dalla piu recente alla piu vecchia. "voci" sono frasi brevi, una per cambiamento.
 const VERSIONI := [
+	{"versione": "1.0.0-alpha.4", "data": "2026-12-26", "voci": [
+		"La stella è in 3D: la guardi da fuori, scendi tra i suoi strati per comprare e la vedi cambiare mentre invecchia.",
+		"L'albero è una discesa dentro la stella, dagli strati fino all'esplosione, e tocca un nodo per la sua scheda.",
+		"Gli elementi contano di più: cambiano le stelle dopo con effetti più forti, e i nodi più profondi li chiedono come prezzo.",
+		"La fine di una stella si vede sulla stella, e la Tavola, gli album, Scegli la stella, il Banco, Futuro e la Ragnatela sono ridisegnati.",
+		"Il tocco sulla stella non si esaurisce più: con la Pioggia di gas puoi tenere premuto quanto vuoi.",
+		"Ci sono quattro nodi nuovi per i capitoli dal 3 al 6.",
+		"La partita salvata è più al sicuro: se un salvataggio non riesce o si rompe, il gioco te lo dice.",
+	]},
 	{"versione": "1.0.0-alpha.3", "data": "2026-12-18", "voci": [
 		"L'albero è una galassia vista di sbieco: i nodi sono piccoli solidi 3D, lo sfondo si accende man mano che apri i nodi, e ogni nodo che si apre fa un balzo e fa comparire il prossimo.",
 		"Di ogni nodo aperto vedi un solo figlio alla volta, il prossimo da comprare, nell'ordine in cui il ramo cresce.",

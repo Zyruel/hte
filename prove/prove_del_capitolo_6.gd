@@ -638,10 +638,10 @@ func prova_dei_nomi_negli_effetti_dei_nodi() -> void:
 			var effetto: String = Albero.dati_del_nodo(Albero.NODI_DEGLI_EVENTI[evento][scala])["effetto"]
 			controlla(("[voce:%s]" % evento) in effetto, "l'effetto di %s nomina l'evento con il segno della voce" % Albero.NODI_DEGLI_EVENTI[evento][scala])
 	var a_schermo := Nomi.effetto_del_nodo(Albero.dati_del_nodo("sciame_raccolta")["effetto"])
-	controlla(a_schermo.begins_with("Degli eventi Stelle cadenti che nessuno tocca") and "Ghiacci con la coda" in a_schermo
+	controlla(a_schermo.begins_with("Stelle cadenti: ") and "Ghiacci con la coda" in a_schermo
 		and not "[" in a_schermo, "a schermo l'effetto dice Stelle cadenti e Ghiacci con la coda")
-	controlla(Nomi.effetto_del_nodo(Albero.dati_del_nodo("collisione_frequenza")["effetto"]).begins_with("L'evento Collisione nel disco compare"),
+	controlla(Nomi.effetto_del_nodo(Albero.dati_del_nodo("collisione_frequenza")["effetto"]).begins_with("Collisione nel disco più spesso"),
 		"la Collisione si chiama Collisione nel disco anche nell'albero")
 	controlla(Nomi.effetto_del_nodo(Albero.effetto_del_nodo("berillio_frequenza", 10)) == Nomi.nel_testo(
-		"L'evento Berillio-8 compare più spesso: l'attesa è ×0,512."),
+		"Berillio-8 più spesso: attesa ×0,512."),
 		"Berillio-8 resta il suo tassello")

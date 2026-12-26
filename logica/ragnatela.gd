@@ -25,6 +25,10 @@ extends RefCounted
 ## I nodi del capitolo 7 dell'albero, Flusso guidato, Pozzi di materia oscura e Galassie che cadono (R-COS-984 -
 ## R-COS-986), e lo Scontro tra ammassi (R-COS-304) entrano nel gioco con la sessione 9b-13: qui i conti li sanno gia
 ## fare, con i livelli e gli scontri che la partita passa (oggi zero).
+## La mappa spinta dall'albero (prompt 117, R-COS-1836 - R-COS-1840, Deciso per ora): i tre nodi hanno sei livelli, e
+## Alone in crescita moltiplica per 1,25 a livello la massa che un nodo acceso fuori casa attira da fuori la mappa. Dalla
+## decade 11 i filamenti non portano piu massa (R-COS-1837), ma i nodi accesi continuano a cadere verso la soglia di
+## ammasso, e lo Scontro tra ammassi spinge ancora gli ammassi: lo dice "mappa_ferma" di al_reset.
 ##
 ## I numeri sono quelli del simulatore (tools/cosmo/simulatore/partita_dei_capitoli.py, _capitolo_7_al_reset, con la
 ## ritaratura: PARAMETRI['ritaratura']['numeri']), letti il 2026-11-28 (sessione 9b-12); le prove li confrontano con i
@@ -48,7 +52,7 @@ const VUOTO_PER_GRUPPO := 2.0
 const GAS_DIFFUSO_PER_GRUPPO := 4.0
 const DISCO_PER_GRUPPO := 0.5
 ## Il passo dei nodi di capitolo (R-COS-1001): un nodo che cala una soglia o una parte la moltiplica per 1/1,25 a
-## livello.
+## livello. Lo stesso passo, per 1,25 a livello, e quello di Alone in crescita sull'attrazione da fuori (R-COS-1839).
 const PASSO_DEI_NODI := 1.25
 ## La spinta di uno Scontro tra ammassi, in flussi della run (R-COS-304, PARAMETRI['eventi']['scontro']).
 const SPINTA_DELLO_SCONTRO := 1.0
@@ -117,6 +121,12 @@ static func cala(livello: int) -> float:
 	return pow(PASSO_DEI_NODI, -livello) if livello > 0 else 1.0
 
 
+## Alone in crescita (R-COS-1839): il moltiplicatore della massa che un nodo acceso fuori casa attira da fuori la mappa,
+## 1,25 a livello; 1 a livello 0.
+static func attrazione_per_i_livelli(livelli: Dictionary) -> float:
+	return pow(PASSO_DEI_NODI, int(livelli.get("alone_in_crescita", 0)))
+
+
 ## Le soglie di gruppo e di ammasso di un nodo, con Pozzi di materia oscura (R-COS-985, R-COS-1006).
 static func soglie_dei_nodi(livelli: Dictionary) -> Array:
 	var f := cala(int(livelli.get("pozzi_di_materia_oscura", 0)))
@@ -166,8 +176,8 @@ func pareti_accese(vuoto: int) -> bool:
 	return VUOTI[vuoto].all(func(f): return f in filamenti_accesi)
 
 
-## Il giocatore tocca un filamento: porta la quota grande dal prossimo reset (R-COS-478). Dalla decade 11 la mappa
-## sara ferma (R-COS-658): lo dice la 9b-15.
+## Il giocatore tocca un filamento: porta la quota grande dal prossimo reset (R-COS-478). Dalla decade 11 i filamenti
+## sono fermi (R-COS-1837) e il tocco non arriva qui: lo ferma la schermata.
 func tocca(filamento: int) -> void:
 	if filamento >= 0 and filamento < FILAMENTI.size():
 		filamento_scelto = filamento
@@ -180,10 +190,13 @@ func dischi_di_casa_disponibili() -> int:
 
 ## Il reset di una run partita a capitolo 7 aperto (R-COS-435, R-COS-481): scorre il flusso, i nodi attirano da fuori,
 ## gli scontri spingono gli ammassi, poi le galassie a disco, i nodi e i filamenti accesi, le voci di traguardo e
-## Laniakea, nell'ordine del simulatore. "livelli" sono i livelli dei tre nodi del capitolo 7, "scontri" gli Scontri tra
-## ammassi presi nella run. Restituisce {"voci_date": [nomi, uno per volta che arrivano, come il simulatore],
-## "copie": {voce: quante}, "laniakea": vero se arriva ora, "massa_da_fuori": {nodo: massa}}.
-func al_reset(flusso: float, livelli: Dictionary = {}, scontri: int = 0) -> Dictionary:
+## Laniakea, nell'ordine del simulatore. "livelli" sono i livelli dei quattro nodi del capitolo 7, "scontri" gli Scontri
+## tra ammassi presi nella run. Con "mappa_ferma" (dalla decade 11, R-COS-1837) i filamenti non portano massa e non scorre
+## materia scorsa, ma i nodi accesi continuano ad attirare da fuori la mappa e lo Scontro spinge gli ammassi, con il
+## flusso della run (R-COS-1840, il prompt 117 come il simulatore: attrazione_a_mappa_ferma). Restituisce
+## {"voci_date": [nomi, uno per volta che arrivano, come il simulatore], "copie": {voce: quante}, "laniakea": vero se
+## arriva ora, "massa_da_fuori": {nodo: massa}}.
+func al_reset(flusso: float, livelli: Dictionary = {}, scontri: int = 0, mappa_ferma: bool = false) -> Dictionary:
 	var voci_date := []
 	var copie := {}
 	var da := func(voce: String, quante: int = 1) -> void:
@@ -198,22 +211,29 @@ func al_reset(flusso: float, livelli: Dictionary = {}, scontri: int = 0) -> Dict
 	var massa_prima := massa_dei_nodi.duplicate()
 	var base := BASE_IN_SOGLIE * G_nodo
 	ultimi_flussi_dei_filamenti = []
+	# A mappa ferma i filamenti non portano massa: il flusso che scorre e 0, ma quello della run resta per l'attrazione e
+	# per lo Scontro (come il simulatore: flusso e flusso_fuori).
+	var flusso_dei_filamenti := 0.0 if mappa_ferma else flusso
 	for i in n_fil:
 		var a: String = FILAMENTI[i][0]
 		var b: String = FILAMENTI[i][1]
-		var quota := flusso / n_fil
+		var quota := flusso_dei_filamenti / n_fil
 		if filamento_scelto >= 0:
-			quota = flusso * q if i == filamento_scelto else flusso * (1.0 - q) / (n_fil - 1)
+			quota = flusso_dei_filamenti * q if i == filamento_scelto else flusso_dei_filamenti * (1.0 - q) / (n_fil - 1)
 		var parti := parti_del_filamento(massa_prima[a], massa_prima[b], base)
 		massa_dei_nodi[a] += quota * parti[0]
 		massa_dei_nodi[b] += quota * parti[1]
 		ultimi_flussi_dei_filamenti.append({"flusso": quota, a: quota * parti[0], b: quota * parti[1]})
-	materia_scorsa += flusso
-	ultimo_flusso = flusso
+	materia_scorsa += flusso_dei_filamenti
+	ultimo_flusso = flusso_dei_filamenti
 	var da_fuori := {}
+	# Alone in crescita (R-COS-1839): l'attrazione per 1,25 a livello, entro la stessa soglia di ammasso.
+	var piu := attrazione_per_i_livelli(livelli)
 	for n in NODI:
 		if n != "casa" and n in nodi_accesi:
 			da_fuori[n] = attrazione_da_fuori(flusso, massa_dei_nodi[n], G_nodo, soglia_ammasso)
+			if piu != 1.0:
+				da_fuori[n] = minf(da_fuori[n] * piu, maxf(0.0, soglia_ammasso - massa_dei_nodi[n]))
 			massa_dei_nodi[n] += da_fuori[n]
 	ultima_massa_da_fuori = da_fuori
 	if scontri > 0 and not ammassi_prima.is_empty():

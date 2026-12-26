@@ -1,93 +1,121 @@
 class_name FinestraDelBanco
 extends RefCounted
-## La finestra del banco delle ricette (R-COS-934): la apre il bottone Banco in alto a sinistra della scena della
-## stella, o il bottone Banco del riepilogo del reset. Una riga per ricetta: che cosa consuma, con le copie che si
-## hanno; che cosa da, con gli elementi e la metallicita; il bottone Fai. Dopo la ricetta della run (R-COS-664)
-## dice "Fatta in questa run". Con Fai la finestra mostra l'esplosione (esplosione_del_banco.gd) e che cosa ha dato.
-## Dal capitolo 4 ci sono anche il buco nero centrale e la Fusione con una galassia nana, con la loro scena (R-COS-1323,
-## R-COS-1324). E vista: le ricette le fa la logica (logica/banco.gd, R-GEN-327).
+## Il banco delle ricette (R-COS-2124 - R-COS-2127, R-COS-2130): la apre il bottone Banco in fondo alla vista stella, o
+## quello della fine della run. Qui stanno cio che dice di ogni ricetta, prima e dopo: che cosa consuma, con le copie che
+## si hanno; che cosa da; perche non si puo fare; che cosa ha dato. La schermata la disegna pagina_del_banco.gd. E vista:
+## le ricette le fa la logica (logica/banco.gd, R-GEN-327).
 
 
+## Apre il banco. "dopo" si chiama quando una ricetta e fatta, perche lo schermo si aggiorni.
+static func apri(partita: Partita, finestre: Finestre, dopo: Callable = func(): pass) -> void:
+	finestre.apri_la_pagina(func(): return PaginaDelBanco.new(partita, finestre, dopo))
 
-## Apre la finestra del banco. "dopo" si chiama quando una ricetta e fatta, perche lo schermo si aggiorni.
-## "avanti", se c'e, e il passo dopo il riepilogo del reset (la scelta della stella): la finestra ha il bottone
-## Nuova stella, e dopo l'esplosione il bottone Continua lo fa.
-static func apri(partita: Partita, finestre: Finestre, dopo: Callable = func(): pass, avanti: Callable = Callable()) -> void:
+
+## La ricetta su cui il banco si apre: la prima che si puo fare; senza, la prima.
+static func ricetta_di_partenza(partita: Partita) -> String:
+	var visibili := Banco.ricette_visibili(partita)
+	for ricetta in visibili:
+		if partita.puo_fare_la_ricetta(ricetta):
+			return ricetta
+	return visibili[0]
+
+
+## La riga sotto il titolo: che cosa fa il banco e quante ricette si fanno per run; dopo l'ultima, che la prossima e nella
+## run dopo.
+static func sotto_il_titolo(partita: Partita) -> String:
 	var banco := partita.banco
-	var righe: Array = [Stile.testo("Banco delle ricette", "Titolo")]
-	var sotto := "Due resti dell'album diventano un'esplosione: una ricetta per run."
-	if partita.aperto_il_capitolo(4):
-		sotto = "Le copie dell'album diventano un'esplosione, un buco nero centrale o una fusione: una ricetta per run."
 	if banco.fatta_in_questa_run(partita):
-		sotto = "Fatta in questa run: %s. La prossima nella run dopo." % Nomi.voce(banco.ultima_ricetta)
-	righe.append(Stile.testo(sotto, "TestoPiccolo"))
-	for ricetta in Banco.ricette_visibili(partita):
-		righe.append(_riga_della_ricetta(partita, finestre, ricetta, dopo, avanti))
-	if avanti.is_valid():
-		var nuova := Stile.bottone("Nuova stella")
-		nuova.pressed.connect(func():
-			finestre.chiudi()
-			avanti.call())
-		righe.append(nuova)
-	finestre.apri(righe, true, 2)
+		return "Fatta in questa run: %s. La prossima nella run dopo." % Nomi.voce(banco.ultima_ricetta)
+	var per_run := "una ricetta per run" if banco.ricette_per_run(partita) == 1 \
+		else "%d ricette per run" % banco.ricette_per_run(partita)
+	if partita.aperto_il_capitolo(4):
+		return "Le copie dell'album diventano un'esplosione, un buco nero centrale o una fusione: %s." % per_run
+	return "Due resti dell'album diventano un'esplosione: %s." % per_run
 
 
-## Il riquadro di una ricetta: nome, stato, che cosa consuma, che cosa da, e il bottone Fai.
-static func _riga_della_ricetta(partita: Partita, finestre: Finestre, ricetta: String, dopo: Callable,
-		avanti: Callable) -> PanelContainer:
-	var banco := partita.banco
-	var motivo := banco.motivo(partita, ricetta)
-	var stato := "si può fare" if motivo == "" else ("fatta" if banco.fatta_in_questa_run(partita)
-		and banco.ultima_ricetta == ricetta else "")
-	var p := Stile.riquadro(Nomi.voce(ricetta), stato, true)
-	Stile.riga(p, "Consuma: " + _consuma(partita, ricetta))
-	Stile.riga(p, "Dà: " + _da(partita, ricetta))
-	if motivo != "":
-		Stile.riga(p, motivo)
-	var fai := Stile.bottone("Fai", true)
-	fai.disabled = motivo != ""
-	fai.pressed.connect(func():
-		var esito := partita.fai_la_ricetta(ricetta)
-		if esito.is_empty():
-			return
-		finestre.chiudi()
-		_mostra_l_esplosione(esito, finestre, avanti)
-		dopo.call())
-	p.get_child(0).add_child(fai)
-	return p
-
-
-## Le copie che la ricetta consuma, con quelle disponibili: "2 copie di Brace di carbonio e ossigeno o Brace di
-## ossigeno, neon e magnesio, prima la prima (×3 e ×1)".
-static func _consuma(partita: Partita, ricetta: String) -> String:
+## Le voci dei due corpi che la ricetta mette sull'orbita: quelle che consumerebbe, nell'ordine in cui le usa. Se ne
+## consuma di piu, i due stanno per tutte.
+static func corpi(partita: Partita, ricetta: String) -> Array:
+	var voci := []
 	var resti := Banco.resti_della_ricetta(ricetta)
-	var parti := []
 	for v in resti:
-		parti.append("%s ×%d" % [Nomi.voce(v), partita.album.disponibili(v)])
-	if ricetta == Banco.IA:
-		return "%d nane bianche, prima quelle di carbonio e ossigeno. Ne hai: %s." % [Banco.COPIE_PER_RICETTA,
-			"; ".join(parti)]
-	if ricetta == Banco.ELLITTICA:
-		# Solo le galassie a disco del nodo di casa vanno al banco (R-COS-483).
-		return "%d copie di %s del nodo di casa. Ne hai %d." % [Banco.copie_della_ricetta(partita, ricetta),
-			Nomi.voce(resti[0]), Banco.disponibili_per(partita, ricetta)]
-	return "%d copie di %s. Ne hai %d." % [Banco.copie_della_ricetta(partita, ricetta), Nomi.voce(resti[0]),
-		partita.album.disponibili(resti[0])]
+		for i in mini(2 - voci.size(), partita.album.disponibili(v)):
+			voci.append(v)
+	while voci.size() < 2:
+		voci.append(resti[0])
+	return voci
 
 
-## Che cosa da la ricetta: gli elementi e la metallicita della Ia; per la kilonova la materia della cattura rapida,
-## il gruppo che apre la prossima e il plutonio-244.
-static func _da(partita: Partita, ricetta: String) -> String:
+## La riga sotto una ricetta della fila: se e pronta, se e fatta, o il conto di cio che manca.
+static func sotto_la_casella(partita: Partita, ricetta: String) -> String:
+	var manca := partita.banco.manca(partita, ricetta)
+	if manca.is_empty():
+		return "pronta"
+	match manca["tipo"]:
+		Banco.Manca.FATTA:
+			return "fatta" if ricetta == partita.banco.ultima_ricetta else "run dopo"
+		Banco.Manca.NODO:
+			return "manca il nodo"
+		Banco.Manca.CAPITOLO:
+			return "chiusa"
+	return "%d di %d" % [int(manca["ci_sono"]), int(manca["servono"])]
+
+
+## La barra di una ricetta che non si puo fare, da 0 a 1: quanto si ha di cio che manca, copie o metallicita. Senza il
+## nodo non si ha niente; fatta in questa run, si vedono le copie per la prossima.
+static func quota_di_cio_che_si_ha(partita: Partita, ricetta: String) -> float:
+	var manca := partita.banco.manca(partita, ricetta)
+	match manca.get("tipo", -1):
+		Banco.Manca.NODO, Banco.Manca.CAPITOLO:
+			return 0.0
+		Banco.Manca.METALLICITA, Banco.Manca.COPIE:
+			return float(manca["ci_sono"]) / float(manca["servono"])
+	return minf(1.0, float(Banco.disponibili_per(partita, ricetta)) / Banco.copie_della_ricetta(partita, ricetta))
+
+
+# ---------- cio che si legge ----------
+
+## La ricetta scelta, un pezzo per riga: il nome e che cosa da.
+static func dettaglio(partita: Partita, ricetta: String) -> Array:
+	var pezzi := [nome(ricetta)]
 	if ricetta == Banco.IA:
 		var elementi := Banco.elementi_della_ia(partita.effetti_tavola.get("quota_ia", {}))
 		var parti := []
 		for e in ["ferro", "nichel", "manganese", "cromo"]:
 			parti.append("%s %s" % [Nomi.numero(e), NumeroGrande.da(elementi[e]).testo()])
-		return "%s; metallicità totale e spendibile +%d." % [", ".join(parti), Banco.pacchetto_della_ia()]
-	if ricetta == Banco.BUCO_NERO_CENTRALE:
-		return "%s nell'album." % Nomi.voce(Banco.BUCO_NERO_CENTRALE)
+		pezzi.append(Stile.testo_centrato("   ".join(parti), "ForteDellaFine"))
+		pezzi.append(Stile.testo_centrato("Metallicità totale e spendibile +%d." % Banco.pacchetto_della_ia(), "NomeDelGuadagno"))
+	else:
+		pezzi.append(Stile.testo_centrato(da(partita, ricetta), "RigaDellaFine"))
+	return pezzi
+
+
+static func nome(ricetta: String) -> Control:
+	return Stile.testo_centrato(Nomi.voce(ricetta), "NomeDellaFine")
+
+
+## Le copie che la ricetta consuma, con quelle disponibili: "Consuma: 2 copie di Brace... Ne hai 3.".
+static func consuma(partita: Partita, ricetta: String) -> String:
+	var resti := Banco.resti_della_ricetta(ricetta)
+	var parti := []
+	for v in resti:
+		parti.append("%s ×%d" % [Nomi.voce(v), partita.album.disponibili(v)])
+	if ricetta == Banco.IA:
+		return "Consuma: %d nane bianche, prima quelle di carbonio e ossigeno. Ne hai: %s." % [Banco.COPIE_PER_RICETTA,
+			"; ".join(parti)]
 	if ricetta == Banco.ELLITTICA:
-		return "%s nell'album." % Nomi.voce(Banco.ELLITTICA)
+		# Solo le galassie a disco del nodo di casa vanno al banco (R-COS-483).
+		return "Consuma: %d copie di %s del nodo di casa. Ne hai %d." % [Banco.copie_della_ricetta(partita, ricetta),
+			Nomi.voce(resti[0]), Banco.disponibili_per(partita, ricetta)]
+	return "Consuma: %d copie di %s. Ne hai %d." % [Banco.copie_della_ricetta(partita, ricetta), Nomi.voce(resti[0]),
+		partita.album.disponibili(resti[0])]
+
+
+## Che cosa da una ricetta che non e la Ia: per la kilonova la materia della cattura rapida, il gruppo che apre la
+## prossima e il plutonio-244.
+static func da(partita: Partita, ricetta: String) -> String:
+	if ricetta == Banco.BUCO_NERO_CENTRALE or ricetta == Banco.ELLITTICA:
+		return "%s nell'album." % Nomi.voce(ricetta)
 	if ricetta == Banco.FUSIONE:
 		var run := "della run dopo" if partita.albero.run_della_spinta() == 1 else "delle due run dopo"
 		return "%s e %s nell'album; la spinta, ×%s alla produzione %s." % [Nomi.voce(Banco.FUSIONE),
@@ -104,25 +132,10 @@ static func _da(partita: Partita, ricetta: String) -> String:
 	return testo
 
 
-## Dopo Fai: l'esplosione, poi che cosa ha dato.
-static func _mostra_l_esplosione(esito: Dictionary, finestre: Finestre, avanti: Callable = Callable()) -> void:
+## Dopo la scena: che cosa ha dato la ricetta ("esito" di Banco.fai), un pezzo per riga.
+static func risultato(esito: Dictionary) -> Array:
 	var ricetta: String = esito["ricetta"]
-	var righe: Array = [Stile.testo(Nomi.voce(ricetta), "Titolo"), EsplosioneDelBanco.new(ricetta)]
-	var consumate := []
-	for v in esito["consumate"]:
-		consumate.append("%s ×%d" % [Nomi.voce(v), esito["consumate"][v]])
-	righe.append(Stile.testo("Consumate: %s." % "; ".join(consumate), "TestoPiccolo"))
-	if ricetta == Banco.IA:
-		var pacchetto := "Metallicità totale e spendibile +%d" % esito["pacchetto"]
-		pacchetto += ", al reset di questa run." if esito["pacchetto_al_reset"] else "."
-		righe.append(Stile.testo(pacchetto))
-	elif ricetta == Banco.FUSIONE:
-		righe.append(Stile.testo(testo_della_spinta(esito)))
-	elif ricetta == Banco.KILONOVA:
-		if not esito["gruppo"].is_empty():
-			righe.append(Stile.testo("Elementi nuovi: %s." % ", ".join(esito["gruppo"].map(func(e): return Nomi.elemento(e)))))
-		# Il Lampo gamma e onda gravitazionale della kilonova compare dopo, nella run (R-COS-340, R-COS-911).
-		righe.append(Stile.testo("Nella run arriva il suo lampo gamma, con l'onda gravitazionale: dura un istante, toccalo.", "TestoPiccolo"))
+	var pezzi := [nome(ricetta)]
 	var elementi: Dictionary = esito["elementi"]
 	if not elementi.is_empty():
 		# In ordine di protoni, come nella Tavola.
@@ -131,23 +144,34 @@ static func _mostra_l_esplosione(esito: Dictionary, finestre: Finestre, avanti: 
 		var parti := []
 		for e in in_ordine:
 			parti.append("%s +%s" % [Nomi.numero(e), elementi[e].testo()])
-		righe.append(Stile.testo("Nella Tavola: " + ", ".join(parti) + ".", "TestoPiccolo"))
-	righe.append(Stile.testo("Negli album: " + "; ".join(esito["voci"].map(func(v): return Nomi.voce(v))) + "."))
-	var chiudi := Stile.bottone("Continua" if avanti.is_valid() else "Chiudi")
-	chiudi.pressed.connect(func():
-		finestre.chiudi()
-		if avanti.is_valid():
-			avanti.call())
-	righe.append(chiudi)
-	finestre.apri(righe, true, 1)
+		pezzi.append(Stile.testo_centrato("Nella Tavola: " + ", ".join(parti) + ".", "RigaDellaFine"))
+	if ricetta == Banco.IA:
+		var pacchetto := "Metallicità totale e spendibile +%d" % esito["pacchetto"]
+		pacchetto += ", al reset di questa run." if esito["pacchetto_al_reset"] else "."
+		pezzi.append(Stile.testo_centrato(pacchetto, "NomeDelGuadagno"))
+	elif ricetta == Banco.FUSIONE:
+		pezzi.append(Stile.testo_centrato(testo_della_spinta(esito), "NomeDelGuadagno"))
+	elif ricetta == Banco.KILONOVA:
+		if not esito["gruppo"].is_empty():
+			pezzi.append(Stile.testo_centrato("Elementi nuovi: %s." % ", ".join(esito["gruppo"].map(func(e): return Nomi.elemento(e))),
+				"NomeDelGuadagno"))
+		# Il Lampo gamma e onda gravitazionale della kilonova compare dopo, nella run (R-COS-340, R-COS-911).
+		pezzi.append(Stile.testo_centrato("Nella run arriva il suo lampo gamma, con l'onda gravitazionale: dura un istante, toccalo.",
+			"RigaDellaFine"))
+	pezzi.append(Stile.testo_centrato("Negli album: " + "; ".join(esito["voci"].map(func(v): return Nomi.voce(v))) + ".",
+		"SottoLaFine"))
+	var consumate := []
+	for v in esito["consumate"]:
+		consumate.append("%s ×%d" % [Nomi.voce(v), esito["consumate"][v]])
+	pezzi.append(Stile.testo_centrato("Consumate: %s." % "; ".join(consumate), "SottoLaFine"))
+	return pezzi
 
 
-## Da quale run vale la spinta della Fusione appena fatta (R-COS-1317, R-COS-1323): fatta prima che la run parta, vale
+## Da quale run vale la spinta della Fusione appena fatta (R-COS-1317, R-COS-2130): fatta prima che la run parta, vale
 ## gia per lei.
 static func testo_della_spinta(esito: Dictionary) -> String:
 	var x := "×" + Stile.decimale(float(esito["spinta"]))
-	var da := "dalla run che sta per partire" if esito["spinta_da_questa_run"] else "dalla run dopo"
+	var da_quando := "dalla run che sta per partire" if esito["spinta_da_questa_run"] else "dalla run dopo"
 	if int(esito["run_della_spinta"]) > 1:
-		return "La spinta: tutti i generatori della stella producono %s per due run, %s." % [x, da]
-	return "La spinta: tutti i generatori della stella producono %s per una run, %s." % [x, da]
-
+		return "La spinta: tutti i generatori della stella producono %s per due run, %s." % [x, da_quando]
+	return "La spinta: tutti i generatori della stella producono %s per una run, %s." % [x, da_quando]

@@ -6,8 +6,12 @@ extends RefCounted
 
 ## Da dove arriva la luce finta: la stessa della stella, dall'alto, da sinistra e un po' da davanti.
 const LUCE := Vector3(-0.5, 0.8, 0.45)
+## Messo (set_meta) su un pezzo che per la sua regola esce dal riquadro (la scia di un raggio che entra da fuori,
+## R-COS-801; la coda dell'eliosfera, R-COS-1372; la stella del Grumo di gas, R-COS-1436): l'inquadratura non lo conta, e
+## il soggetto non si rimpicciolisce per farlo stare.
+const PUO_USCIRE := "puo_uscire"
 
-## Il carattere Morbido (R-COS-1675, prompt 104): le sfere lisce, con i vertici tutti alla stessa distanza dal centro,
+## Il carattere Morbido (R-COS-1675): le sfere lisce, con i vertici tutti alla stessa distanza dal centro,
 ## come la sfera dell'elemento nell'albero, invece che scabre. Lo accende ImmagineDellaVoce.modello solo mentre
 ## costruisce una voce di una famiglia Morbido, e lo rispegne subito: le altre famiglie restano come sono.
 static var morbido := false
@@ -44,16 +48,33 @@ static func metti_le_stelle(padre: Node3D, stelle: Array) -> void:
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 		sfera(st, Vector3.ZERO, 1.0, toni(gruppo[0][2]), 1, 11, 0.06)
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = chiudi(st)
-		mm.instance_count = gruppo.size()
-		for i in gruppo.size():
-			mm.set_instance_transform(i, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * float(gruppo[i][1])),
-				gruppo[i][0]))
-		var istanze := MultiMeshInstance3D.new()
-		istanze.multimesh = mm
-		padre.add_child(istanze)
+		_ripeti(padre, chiudi(st), gruppo, 1.0)
+
+
+## Il bordo di palline il cui colore sul fondo si legge poco, come quelle della materia oscura: dietro a ognuna una
+## pallina un poco piu grande, "di_quanto" volte, del colore del bordo, di cui si disegnano solo le facce che guardano
+## dall'altra parte: di lei si vede un filo attorno alla pallina.
+static func metti_il_bordo(padre: Node3D, palline: Array, colore: Color, di_quanto: float) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	sfera(st, Vector3.ZERO, 1.0, [colore], 1, 11, 0.06)
+	var mesh := chiudi(st)
+	(mesh.surface_get_material(0) as StandardMaterial3D).cull_mode = BaseMaterial3D.CULL_FRONT
+	_ripeti(padre, mesh, palline, di_quanto)
+
+
+## La stessa forma in tanti posti, ognuno con la sua misura, in una sola chiamata di disegno.
+static func _ripeti(padre: Node3D, mesh: Mesh, palline: Array, di_quanto: float) -> void:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = mesh
+	mm.instance_count = palline.size()
+	for i in palline.size():
+		mm.set_instance_transform(i, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * float(palline[i][1]) * di_quanto),
+			palline[i][0]))
+	var istanze := MultiMeshInstance3D.new()
+	istanze.multimesh = mm
+	padre.add_child(istanze)
 
 
 ## Sei toni di un colore, dal lato in ombra a quello in piena luce, come le tavolozze scritte a mano: il colore
@@ -111,9 +132,10 @@ static func sfera(st: SurfaceTool, centro: Vector3, raggio: float, colori: Array
 			st.add_vertex(v + centro)
 
 
-## Le facce di una sfera a facce piatte, ognuna [a, b, c, mezzo, normale], con i vertici nell'ordine del disegno.
-static func facce_della_sfera(raggio: float, volte: int, seme: int, scarto: float, giro: float = 0.0,
-		assi: Vector3 = Vector3.ONE) -> Array:
+## Il solido di partenza di tutte le sfere a facce in 3D, quello della nube, delle immagini, dell'albero e del prologo:
+## un icosaedro con ogni faccia divisa in quattro "volte" volte. Ritorna [punti, facce], nuovi a ogni chiamata: i punti
+## sono ancora da portare sulla sfera, ogni faccia ha i tre indici dei suoi punti nell'ordine del disegno.
+static func icosaedro(volte: int) -> Array:
 	var t := (1.0 + sqrt(5.0)) / 2.0
 	var punti := [Vector3(-1, t, 0), Vector3(1, t, 0), Vector3(-1, -t, 0), Vector3(1, -t, 0),
 		Vector3(0, -1, t), Vector3(0, 1, t), Vector3(0, -1, -t), Vector3(0, 1, -t),
@@ -121,6 +143,8 @@ static func facce_della_sfera(raggio: float, volte: int, seme: int, scarto: floa
 	var facce := [[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9],
 		[5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8], [3, 9, 4], [3, 4, 2], [3, 2, 6],
 		[3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]]
+	# Ogni triangolo si divide in quattro con i punti a meta dei lati. Il dizionario tiene il punto di meta di ogni lato,
+	# cosi due facce vicine usano lo stesso.
 	for _v in volte:
 		var meta := {}
 		var nuove := []
@@ -134,6 +158,15 @@ static func facce_della_sfera(raggio: float, volte: int, seme: int, scarto: floa
 				m.append(meta[chiave])
 			nuove += [[f[0], m[0], m[2]], [f[1], m[1], m[0]], [f[2], m[2], m[1]], [m[0], m[1], m[2]]]
 		facce = nuove
+	return [punti, facce]
+
+
+## Le facce di una sfera a facce piatte, ognuna [a, b, c, mezzo, normale], con i vertici nell'ordine del disegno.
+static func facce_della_sfera(raggio: float, volte: int, seme: int, scarto: float, giro: float = 0.0,
+		assi: Vector3 = Vector3.ONE) -> Array:
+	var solido := icosaedro(volte)
+	var punti: Array = solido[0]
+	var facce: Array = solido[1]
 	if morbido:
 		scarto = 0.0
 	var caso := RandomNumberGenerator.new()

@@ -1,8 +1,8 @@
 extends Control
 ## Il foglio di prova dei solidi dell'albero (prompt 102, passo 2; R-COS-1671): le sette forme di R-COS-1655 in ognuno
 ## dei caratteri di SolidiDellAlbero.CARATTERI, grandi e accanto alla misura che hanno sulla mappa, sul fondo della
-## galassia, con il colore dello stato aperto. Ogni solido e una MultiMesh di una copia con lo shader del gioco, quindi
-## si vede come nella mappa, movimento compreso. Non e parte del gioco: non entra negli export (exclude_filter in
+## galassia, con il colore dello stato aperto. Ogni solido e una MultiMesh di una copia con lo shader del gioco, visto di
+## fronte e fermo come nella discesa (R-COS-1928). Non e parte del gioco: non entra negli export (exclude_filter in
 ## export_presets.cfg), e si lancia da sola,
 ##   godot --path gioco --scene res://prova_a_mano/foglio_dei_solidi.tscn -- OPZIONI
 ## Opzioni: --foglio=FILE (salva il foglio in un PNG e chiude), --colore=STATO (aperto, comprabile o noto; di serie
@@ -10,8 +10,8 @@ extends Control
 ## accanto a un nodo aperto e a uno noto, per la misura).
 
 const GRANDE := 150
-## La misura sulla mappa: il raggio di un nodo a zoom 1 (Stile.RAGGIO_DEL_NODO_DELL_ALBERO), con un po' di margine.
-const PICCOLO := 44
+## La misura sulla discesa: un solido di raggio Stile.MISURA_DEI_SOLIDI_DELL_ALBERO, con un po' di margine.
+const PICCOLO := 72
 
 
 func _ready() -> void:
@@ -23,7 +23,7 @@ func _ready() -> void:
 		"noto": AlberoDisegnato.Stato.NOTO}.get(opzioni.get("colore", "aperto"), AlberoDisegnato.Stato.APERTO)
 	var colore := AlberoDisegnato.colore_dello_stato(stato)
 	var fondo := ColorRect.new()
-	fondo.color = Stile.C_FONDO_DELLA_GALASSIA
+	fondo.color = Stile.C_CAVITA_DELL_ALBERO
 	fondo.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(fondo)
 	var colonna := VBoxContainer.new()
@@ -82,8 +82,8 @@ func _foglio_del_punto(colonna: VBoxContainer) -> void:
 		cella.add_theme_constant_override("separation", 8)
 		cella.custom_minimum_size = Vector2(GRANDE + PICCOLO + 8, 0)
 		cella.alignment = BoxContainer.ALIGNMENT_CENTER
-		cella.add_child(_parti(SolidiDellAlbero.parti_del_punto(f), spento, GRANDE, f))
-		cella.add_child(_parti(SolidiDellAlbero.parti_del_punto(f), spento, PICCOLO, f))
+		cella.add_child(_parti(SolidiDellAlbero.parti_del_punto(f), spento, GRANDE))
+		cella.add_child(_parti(SolidiDellAlbero.parti_del_punto(f), spento, PICCOLO))
 		grandi.add_child(cella)
 		var accanto := HBoxContainer.new()
 		accanto.add_theme_constant_override("separation", 4)
@@ -91,7 +91,7 @@ func _foglio_del_punto(colonna: VBoxContainer) -> void:
 		accanto.alignment = BoxContainer.ALIGNMENT_CENTER
 		accanto.add_child(_solido("Elemento", "morbido", AlberoDisegnato.colore_dello_stato(AlberoDisegnato.Stato.APERTO),
 			PICCOLO * 2))
-		accanto.add_child(_parti(SolidiDellAlbero.parti_del_punto(f), spento, PICCOLO * 2, f))
+		accanto.add_child(_parti(SolidiDellAlbero.parti_del_punto(f), spento, PICCOLO * 2))
 		accanto.add_child(_solido("Potenziamento", "morbido",
 			AlberoDisegnato.colore_dello_stato(AlberoDisegnato.Stato.NOTO), PICCOLO * 2))
 		vicini.add_child(accanto)
@@ -99,15 +99,13 @@ func _foglio_del_punto(colonna: VBoxContainer) -> void:
 	colonna.add_child(vicini)
 
 
-## Un solido in una finestra 3D sua, con la camera dritta e la posa della mappa.
+## Un solido in una finestra 3D sua, con la camera dritta, come nella discesa.
 func _solido(tipo: String, quale: String, colore: Color, lato: int) -> SubViewportContainer:
-	return _parti([{"solido": SolidiDellAlbero.solido(tipo, quale), "velata": false, "scala": 1.0}], colore, lato,
-		tipo + quale)
+	return _parti([{"solido": SolidiDellAlbero.solido(tipo, quale), "velata": false, "scala": 1.0}], colore, lato)
 
 
-## Le parti di un solido (come SolidiDellAlbero.parti_del_punto) in una finestra 3D sua, con la camera dritta e la posa
-## della mappa.
-func _parti(parti: Array, colore: Color, lato: int, seme: String) -> SubViewportContainer:
+## Le parti di un solido (come SolidiDellAlbero.parti_del_punto) in una finestra 3D sua, con la camera dritta.
+func _parti(parti: Array, colore: Color, lato: int) -> SubViewportContainer:
 	var contenitore := SubViewportContainer.new()
 	contenitore.stretch = true
 	contenitore.custom_minimum_size = Vector2(lato, lato)
@@ -122,7 +120,6 @@ func _parti(parti: Array, colore: Color, lato: int, seme: String) -> SubViewport
 	camera.size = 2.6
 	camera.position = Vector3(0, 0, 10)
 	finestra.add_child(camera)
-	var posa := Basis(Vector3.UP, SolidiDellAlbero.POSA_DI_LATO) * Basis(Vector3.RIGHT, SolidiDellAlbero.POSA_IN_ALTO)
 	for parte in parti:
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -130,18 +127,16 @@ func _parti(parti: Array, colore: Color, lato: int, seme: String) -> SubViewport
 		mm.use_custom_data = true
 		mm.mesh = parte["solido"]
 		mm.instance_count = 1
-		mm.set_instance_transform(0, Transform3D(posa.scaled_local(Vector3.ONE * float(parte["scala"])), Vector3.ZERO))
+		mm.set_instance_transform(0, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * float(parte["scala"])), Vector3.ZERO))
 		var c := colore
 		if parte["velata"]:
 			c.a = SolidiDellAlbero.VELO
 		mm.set_instance_color(0, c)
-		# La fase del movimento, la misura 1 e nessun bagliore (lo shader).
-		mm.set_instance_custom_data(0, Color(float(hash(seme) % 1000) / 1000.0, 1.0, 0.0, 0.0))
+		# La misura 1 e nessun bagliore (lo shader).
+		mm.set_instance_custom_data(0, Color(0.0, 1.0, 0.0, 0.0))
 		var istanze := MultiMeshInstance3D.new()
 		istanze.multimesh = mm
-		var materiale := SolidiDellAlbero.materiale_dei_solidi(true, parte["velata"])
-		materiale.set_shader_parameter("modo", SolidiDellAlbero.MODI_DEL_MOTO.find(SolidiDellAlbero.modo_del_moto))
-		istanze.material_override = materiale
+		istanze.material_override = SolidiDellAlbero.materiale_dei_solidi(parte["velata"])
 		finestra.add_child(istanze)
 	return contenitore
 

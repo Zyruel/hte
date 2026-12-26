@@ -12,7 +12,7 @@ extends Control
 ## Il prologo e finito: l'ultimo tocco dopo il passo 5.
 signal finito
 
-## La scena va fluida, a ogni fotogramma (R-GEN-460); con le animazioni ridotte (R-GEN-458) a scatti, 15 passi al secondo,
+## La scena va fluida, a ogni fotogramma (R-GEN-535); con le animazioni ridotte (R-GEN-458) a scatti, 15 passi al secondo,
 ## come la nube dell'innesco.
 const PASSI_AL_SECONDO := 15.0
 ## Le frasi sotto la barra (R-GEN-424).
@@ -52,7 +52,7 @@ func _ready() -> void:
 	_velo.draw.connect(_disegna_il_velo)
 	add_child(_velo)
 	_colonna.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_colonna.add_theme_constant_override("separation", 14)
+	_colonna.add_theme_constant_override("separation", Stile.SPAZIO_NEL_PROLOGO)
 	for t: TestoConTasselli in [_nome, _testo, _contorno, _aiuto]:
 		t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		t.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -156,7 +156,7 @@ func _disponi() -> void:
 	var altezza_dell_aiuto := _aiuto.get_combined_minimum_size().y
 	_aiuto.position = Vector2(margine, size.y - margine - altezza_dell_aiuto)
 	_aiuto.size = Vector2(size.x - 2.0 * margine, altezza_dell_aiuto)
-	_barra.position = Vector2(margine, _aiuto.position.y - 14.0 - Stile.ALTEZZA_DELLA_BARRA_DELLA_TEMPERATURA)
+	_barra.position = Vector2(margine, _aiuto.position.y - Stile.SPAZIO_TRA_LA_BARRA_E_L_AIUTO_DEL_PROLOGO - Stile.ALTEZZA_DELLA_BARRA_DELLA_TEMPERATURA)
 	_barra.size = Vector2(size.x - 2.0 * margine, Stile.ALTEZZA_DELLA_BARRA_DELLA_TEMPERATURA)
 	_velo.queue_redraw()
 
@@ -177,9 +177,7 @@ func _disegna_il_velo() -> void:
 
 ## La barra a tacche: il fondo, la parte piena in arancio e una tacca a ogni frase (R-GEN-418).
 func _disegna_la_barra() -> void:
-	var tutta := Rect2(Vector2.ZERO, _barra.size)
-	_barra.draw_rect(tutta, Stile.C_TASSELLO)
-	_barra.draw_rect(Rect2(Vector2.ZERO, Vector2(_barra.size.x * prologo.quota(), _barra.size.y)), Stile.C_ACCENTO)
+	Stile.disegna_una_barra(_barra, Rect2(Vector2.ZERO, _barra.size), prologo.quota(), Stile.C_ACCENTO, Stile.C_TASSELLO)
 	var tratti := prologo.tratti()
 	for k in range(1, tratti):
 		var x := _barra.size.x * k / tratti

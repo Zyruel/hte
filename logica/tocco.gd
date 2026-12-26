@@ -1,11 +1,10 @@
 class_name Tocco
 extends RefCounted
-## Il tocco sulla stella accesa, con i tre nodi del Tocco dell'albero (prompt 65, Proposta del
-## 2026-11-22). Senza nodi un tocco sulla stella accesa non da niente: la cosa da toccare sono gli
-## eventi (R-COS-791). Con i nodi il dito rende in tre modi, ognuno con la sua causa fisica:
-## - Riserva di gas: ogni tocco fa cadere sulla stella un po' del gas che le sta intorno, l'idrogeno di
-##   3, 6 o 9 secondi di produzione, con il livello (R-COS-1011). La riserva ha 10 tocchi e si ricarica da sola: tenere
-##   premuto la svuota in pochi secondi, e poi rende quanto chi torna ogni tanto.
+## Il tocco sulla stella accesa, con i tre nodi del Tocco dell'albero (Proposta del 2026-11-22). Senza nodi un tocco
+## sulla stella accesa non da niente: la cosa da toccare sono gli eventi (R-COS-791). Con i nodi il dito rende in tre modi, ognuno con la sua causa fisica:
+## - Pioggia di gas: ogni tocco fa cadere sulla stella un po' del gas che le sta intorno,
+##   l'idrogeno di 3 secondi di produzione al livello 1, fino a 30 al livello 10 (R-COS-1876, R-COS-1878). Senza
+##   riserva e senza ricarica: i tocchi non finiscono, e tenere premuto ne fa 4 al secondo (R-COS-1877).
 ## - Compressione del nucleo: ogni tocco comprime e scalda il nucleo, e le fusioni vanno piu forte. Il
 ##   calore si perde da solo, perche la stella fa da termostato; troppo calore e la stella si gonfia e
 ##   per un po' il bonus sparisce. Tenere premuto porta al gonfiore: e la mossa sbagliata.
@@ -15,17 +14,14 @@ extends RefCounted
 ##   grazie ai metalli (il ferro), quindi il nodo si compra solo da una metallicita totale (albero.gd).
 ##
 ## E logica, senza schermo: la partita lo fa avanzare con il tempo della run e gli passa i tocchi; la
-## vista legge la riserva, il calore e la fase della pulsazione e li disegna. I numeri sono di gioco,
+## vista legge il calore e la fase della pulsazione e li disegna. I numeri sono di gioco,
 ## segnaposto da provare sull'APK, in docs/cosmo/03-bilanciamento.md.
 
-# --- Riserva di gas ---
-## Quanti tocchi tiene la riserva piena.
-const RISERVA_MASSIMA := 10.0
-## Ogni quanti secondi torna un tocco nella riserva.
-const RICARICA_SECONDI := 4.0
-## Quanti secondi di produzione d'idrogeno da un tocco della riserva, per livello del nodo (1, 2, 3).
-## Con la ritaratura il triplo di prima (R-COS-1011): 3, 6 e 9 secondi.
-const SECONDI_DI_GAS := [3.0, 6.0, 9.0]
+# --- Pioggia di gas ---
+## Quanti secondi di produzione d'idrogeno da un tocco attorno alla stella, per livello del nodo (da 1 a 10): 3 secondi
+## in piu a livello, 30 al decimo (R-COS-1878, segnaposto da provare). Sono gli stessi numeri del simulatore
+## (PARAMETRI['eventi']['tocco']['secondi_di_gas']), con la prova che li confronta.
+const SECONDI_DI_GAS := [3.0, 6.0, 9.0, 12.0, 15.0, 18.0, 21.0, 24.0, 27.0, 30.0]
 
 # --- Compressione del nucleo ---
 ## Il calore va da 0 a 100. Ogni tocco ne aggiunge CALORE_PER_TOCCO, e se ne perdono
@@ -52,8 +48,6 @@ var finestra := FINESTRA
 ## Quanti secondi di produzione delle fusioni da un tocco in tempo, per livello del nodo.
 const SECONDI_DI_PULSAZIONE := [0.5, 1.0, 1.5]
 
-## I tocchi che la riserva ha adesso (puo avere i decimali: si ricarica con continuita).
-var riserva := RISERVA_MASSIMA
 var calore := 0.0
 ## I secondi di gonfiore che restano; 0 se la stella non e gonfia.
 var gonfiore := 0.0
@@ -66,9 +60,8 @@ var pulsazione_usata := false
 var tocchi_tenuti := 0.0
 
 
-## A inizio run la riserva e piena, il nucleo freddo, la pulsazione all'inizio.
+## A inizio run il nucleo e freddo e la pulsazione all'inizio. Il gas non ha riserva: non c'e niente da riempire.
 func nuova_run() -> void:
-	riserva = RISERVA_MASSIMA
 	calore = 0.0
 	gonfiore = 0.0
 	fase_della_pulsazione = 0.0
@@ -76,13 +69,10 @@ func nuova_run() -> void:
 	tocchi_tenuti = 0.0
 
 
-## Passano "secondi" di run con la stella accesa: la riserva si ricarica, il calore si perde, il
-## gonfiore passa, la pulsazione va avanti.
+## Passano "secondi" di run con la stella accesa: il calore si perde, il gonfiore passa, la pulsazione va avanti.
 func avanza(secondi: float, albero: Albero) -> void:
 	if secondi <= 0.0:
 		return
-	if albero.livello("tocco_gas") > 0:
-		riserva = minf(RISERVA_MASSIMA, riserva + secondi / RICARICA_SECONDI)
 	# Il boro della stella dopo (R-COS-1760): il calore si perde piu piano.
 	calore = maxf(0.0, calore - CALORE_PERSO_AL_SECONDO * EffettiDegliElementi.fattore_della_perdita_di_calore(albero)
 		* secondi)
@@ -97,27 +87,36 @@ func avanza(secondi: float, albero: Albero) -> void:
 
 
 ## I due posti dove si tocca la scena con la stella accesa: il gas attorno alla stella e la stella.
-## Il dito tocca la cosa su cui agisce (scelta di design): attorno alla stella il gas della riserva, sulla
+## Il dito tocca la cosa su cui agisce (scelta di design): attorno alla stella il gas, sulla
 ## stella il calore del nucleo e la pulsazione. Cosi un tocco non agisce su due cose insieme.
 const GAS := "gas"
 const STELLA := "stella"
 
 
+## Quanti secondi di produzione d'idrogeno da adesso un tocco attorno alla stella: il livello della Pioggia di gas, per il
+## fluoro della stella dopo (R-COS-1761, R-COS-1875); 0 senza il nodo. Lo da il tocco e lo scrive la fascia a schermo
+## (R-COS-1881): la vista legge questo numero e non rifa il conto (R-GEN-327).
+static func secondi_di_gas_a_tocco(albero: Albero) -> float:
+	var l_gas := albero.livello("tocco_gas")
+	if l_gas <= 0:
+		return 0.0
+	return SECONDI_DI_GAS[l_gas - 1] * EffettiDegliElementi.fattore_del_gas(albero)
+
+
 ## Un tocco nella scena con la stella accesa, "dove" e GAS o STELLA. Dice che cosa ha fatto, perche la
 ## partita dia le ricompense e la vista le mostri:
-## {"secondi_di_gas": secondi di produzione d'idrogeno (0 se la riserva e vuota o senza nodo),
+## {"secondi_di_gas": secondi di produzione d'idrogeno (0 senza il nodo),
 ##  "calore": il calore dopo il tocco, "gonfia": vero se il tocco ha gonfiato la stella,
 ##  "pulsazione": "in tempo", "fuori tempo", "gia usata" o "" senza nodo,
 ##  "secondi_di_fusione": secondi di produzione delle fusioni dalla pulsazione}.
-func tocca(albero: Albero, dove: String = STELLA) -> Dictionary:
+## "fase", se data, e il momento della pulsazione in cui il dito e sceso: nella Run a due viste il tocco agisce
+## quando il dito si alza, se non ha trascinato, ma la Pulsazione si gioca sull'istante in cui e sceso (R-COS-1958).
+func tocca(albero: Albero, dove: String = STELLA, fase := -1.0) -> Dictionary:
 	var esito := {"secondi_di_gas": 0.0, "calore": calore, "gonfia": false, "pulsazione": "",
 		"secondi_di_fusione": 0.0, "dove": dove}
 	if dove == GAS:
-		var l_gas := albero.livello("tocco_gas")
-		if l_gas > 0 and riserva >= 1.0:
-			riserva -= 1.0
-			# Il fluoro della stella dopo (R-COS-1761): ogni tocco da piu gas.
-			esito["secondi_di_gas"] = SECONDI_DI_GAS[l_gas - 1] * EffettiDegliElementi.fattore_della_riserva(albero)
+		# Senza riserva: ogni tocco da il suo gas, con il fluoro della stella dopo.
+		esito["secondi_di_gas"] = secondi_di_gas_a_tocco(albero)
 		return esito
 	if albero.livello("tocco_calore") > 0 and gonfiore <= 0.0:
 		calore += CALORE_PER_TOCCO
@@ -133,7 +132,7 @@ func tocca(albero: Albero, dove: String = STELLA) -> Dictionary:
 			esito["pulsazione"] = "gia usata"
 		else:
 			pulsazione_usata = true
-			if in_tempo():
+			if in_tempo(fase):
 				esito["pulsazione"] = "in tempo"
 				esito["secondi_di_fusione"] = SECONDI_DI_PULSAZIONE[l_puls - 1]
 			else:
@@ -142,8 +141,8 @@ func tocca(albero: Albero, dove: String = STELLA) -> Dictionary:
 
 
 ## Vero se adesso la stella e abbastanza vicina alla massima compressione, a meta pulsazione.
-func in_tempo() -> bool:
-	return absf(fase_della_pulsazione - PERIODO / 2.0) <= finestra
+func in_tempo(fase := -1.0) -> bool:
+	return absf((fase_della_pulsazione if fase < 0.0 else fase) - PERIODO / 2.0) <= finestra
 
 
 ## Quanti secondi mancano al momento piu stretto della pulsazione, a meta: positivi prima, negativi dopo.
@@ -201,6 +200,12 @@ func fattore_medio_del_calore(secondi: float, albero: Albero) -> float:
 	return 1.0 + area / secondi
 
 
+## Il dito scende: il tenere premuto riparte da zero, cosi un tocco breve non eredita il resto di una pressione di
+## prima e non ne regala un altro.
+func nuova_pressione() -> void:
+	tocchi_tenuti = 0.0
+
+
 ## Tenere premuto la stella accesa: 4 tocchi al secondo (R-COS-751); restituisce quanti tocchi interi
 ## sono arrivati adesso, e la partita li tocca uno per uno.
 func tocchi_da_tenere(secondi: float, al_secondo: float) -> int:
@@ -213,13 +218,13 @@ func tocchi_da_tenere(secondi: float, al_secondo: float) -> int:
 # ---------- il salvataggio ----------
 
 func a_dizionario() -> Dictionary:
-	return {"riserva": riserva, "calore": calore, "gonfiore": gonfiore,
+	return {"calore": calore, "gonfiore": gonfiore,
 		"fase_della_pulsazione": fase_della_pulsazione, "pulsazione_usata": pulsazione_usata}
 
 
 static func da_dizionario(d: Dictionary) -> Tocco:
 	var t := Tocco.new()
-	t.riserva = float(d.get("riserva", RISERVA_MASSIMA))
+	# Un salvataggio di prima ha anche "riserva": non c'e piu, e si ignora (R-COS-1876).
 	t.calore = float(d.get("calore", 0.0))
 	t.gonfiore = float(d.get("gonfiore", 0.0))
 	t.fase_della_pulsazione = float(d.get("fase_della_pulsazione", 0.0))

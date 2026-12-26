@@ -197,21 +197,18 @@ func prove_del_tocco() -> void:
 	p.tocca()
 	controlla(p.quantita_prodotta("idrogeno").a_float() == idrogeno_prima, "anche tocca() sulla stella accesa, senza nodi, non da niente")
 
-	# Riserva di gas: ogni tocco da l'idrogeno di tre secondi di produzione al livello 1 (R-COS-1011), finche la
-	# riserva ha tocchi.
+	# Pioggia di gas: ogni tocco da l'idrogeno di tre secondi di produzione al livello 1 (R-COS-1878), e i tocchi non
+	# finiscono: non c'e riserva (R-COS-1876).
 	p = _stella_accesa_con({"tocco_gas": 1})
 	var al_secondo := p.produzione_al_secondo_di("idrogeno").a_float()
 	idrogeno_prima = p.quantita_prodotta("idrogeno").a_float()
 	esito = p.tocca_stella_accesa(Tocco.GAS)
 	controlla(vicini(p.quantita_prodotta("idrogeno").a_float() - idrogeno_prima, 3.0 * al_secondo) and vicini(esito["idrogeno"].a_float(), 3.0 * al_secondo),
-		"un tocco della riserva da l'idrogeno di tre secondi: %s" % (3.0 * al_secondo))
-	for i in 9:
+		"un tocco della Pioggia di gas da l'idrogeno di tre secondi: %s" % (3.0 * al_secondo))
+	for i in 99:
 		p.tocca_stella_accesa(Tocco.GAS)
-	controlla(p.tocco.riserva < 1.0, "dieci tocchi svuotano la riserva")
-	controlla(p.tocca_stella_accesa(Tocco.GAS)["secondi_di_gas"] == 0.0, "con la riserva vuota il tocco non da gas")
-	p.avanza(5.0)
-	controlla(vicini(p.tocco.riserva, 1.25), "la riserva ricarica un tocco ogni 4 secondi")
-	# Tenere premuto 100 secondi: 10 tocchi dalla riserva piena e 25 dalla ricarica, non di piu.
+	controlla(p.tocca_stella_accesa(Tocco.GAS)["secondi_di_gas"] == 3.0, "dopo cento tocchi di fila il tocco da ancora il suo gas: niente riserva")
+	# Tenere premuto 100 secondi: 4 tocchi al secondo, 400 in tutto, senza limite (R-COS-1877).
 	p = _stella_accesa_con({"tocco_gas": 1})
 	# Le lambda di GDScript copiano le variabili semplici: il conto sta in un Array, che si condivide.
 	var dati := [0]
@@ -219,12 +216,22 @@ func prove_del_tocco() -> void:
 	for passo in 1000:
 		p.tieni_premuto(0.1, Tocco.GAS)
 		p.avanza(0.1)
-	controlla(dati[0] >= 34 and dati[0] <= 36, "tenere premuto 100 s da 10 tocchi di riserva e 25 di ricarica: %d" % dati[0])
+	controlla(dati[0] >= 399 and dati[0] <= 401, "tenere premuto 100 s fa 400 tocchi di gas, non uno di meno: %d" % dati[0])
 	p = _stella_accesa_con({"tocco_gas": 3})
 	al_secondo = p.produzione_al_secondo_di("idrogeno").a_float()
 	controlla(vicini(p.tocca_stella_accesa(Tocco.GAS)["idrogeno"].a_float(), 9.0 * al_secondo), "al livello 3 un tocco da 9 secondi di gas")
-	p._nuova_run()
-	controlla(p.tocco.riserva == Tocco.RISERVA_MASSIMA, "la run nuova parte con la riserva piena")
+	# Il livello 10 da 30 secondi a tocco (R-COS-1878), e con il fluoro 1,5 volte tanto (R-COS-1875).
+	p = _stella_accesa_con({"tocco_gas": 10})
+	al_secondo = p.produzione_al_secondo_di("idrogeno").a_float()
+	controlla(vicini(p.tocca_stella_accesa(Tocco.GAS)["idrogeno"].a_float(), 30.0 * al_secondo), "al livello 10 un tocco da 30 secondi di gas")
+	p = _stella_accesa_con({"tocco_gas": 10})
+	# Le prove di sempre hanno gli effetti degli elementi spenti, come il simulatore: qui si accendono, per il fluoro.
+	p.albero.effetti_accesi = true
+	p.albero.livelli["fluoro"] = 1
+	controlla(vicini(p.tocca_stella_accesa(Tocco.GAS)["secondi_di_gas"], 60.0) and vicini(Tocco.secondi_di_gas_a_tocco(p.albero), 60.0),
+		"con il fluoro il livello 10 da 60 secondi a tocco")
+	p = _stella_accesa_con({})
+	controlla(Tocco.secondi_di_gas_a_tocco(p.albero) == 0.0, "senza il nodo il gas di un tocco e zero")
 
 	# Due zone: il gas si tocca attorno alla stella, il calore e la pulsazione sulla stella (scelta di design).
 	p = _stella_accesa_con({"tocco_gas": 1, "tocco_calore": 1, "tocco_pulsazione": 1})
@@ -232,8 +239,8 @@ func prove_del_tocco() -> void:
 	controlla(esito["secondi_di_gas"] > 0.0 and p.tocco.calore == 0.0 and not p.tocco.pulsazione_usata,
 		"un tocco sul gas da gas, e non scalda ne usa la pulsazione")
 	esito = p.tocca_stella_accesa(Tocco.STELLA)
-	controlla(esito["secondi_di_gas"] == 0.0 and vicini(p.tocco.riserva, Tocco.RISERVA_MASSIMA - 1.0) and vicini(p.tocco.calore, 6.0),
-		"un tocco sulla stella scalda, e non prende gas dalla riserva")
+	controlla(esito["secondi_di_gas"] == 0.0 and vicini(p.tocco.calore, 6.0),
+		"un tocco sulla stella scalda, e non da gas")
 
 	# Compressione del nucleo: 7 tocchi portano il calore a 42, sopra 40: bonus pieno sulle fusioni.
 	p = _stella_accesa_con({"tocco_calore": 2})
@@ -344,7 +351,7 @@ func prove_del_tocco() -> void:
 	p.compra_nodo("rotazione")
 	p.albero.livelli["tocco_gas"] = 1
 	_apri_i_fratelli_prima(p, "tocco_gas")
-	controlla(p.puo_comprare_nodo("tocco_gas"), "con 4 di metallicita il secondo livello della Riserva di gas, che costa 4, si compra")
+	controlla(p.puo_comprare_nodo("tocco_gas"), "con 4 di metallicita il secondo livello della Pioggia di gas, che costa 4, si compra")
 	var vecchia := NumeroGrande.da(14).meno(10)
 	var dal_salvataggio := Partita.da_dizionario({"metallicita_spendibile": vecchia.a_dizionario()})
 	controlla(vecchia.minore_di(4) and dal_salvataggio.metallicita_spendibile.confronta(4) == 0,
@@ -356,7 +363,11 @@ func prove_del_tocco() -> void:
 		p.tocca_stella_accesa()
 	p.avanza(1.3)
 	var riletta := Partita.da_dizionario(JSON.parse_string(JSON.stringify(p.a_dizionario(), "", false, true)))
-	controlla(vicini(riletta.tocco.riserva, p.tocco.riserva) and vicini(riletta.tocco.calore, p.tocco.calore)
+	controlla(vicini(riletta.tocco.calore, p.tocco.calore)
 		and vicini(riletta.tocco.fase_della_pulsazione, p.tocco.fase_della_pulsazione)
-		and riletta.tocco.pulsazione_usata == p.tocco.pulsazione_usata, "riserva, calore e pulsazione passano dal salvataggio")
-	controlla(Partita.da_dizionario({}).tocco.riserva == Tocco.RISERVA_MASSIMA, "un salvataggio di prima del tocco parte con la riserva piena")
+		and riletta.tocco.pulsazione_usata == p.tocco.pulsazione_usata, "calore e pulsazione passano dal salvataggio")
+	controlla(not p.tocco.a_dizionario().has("riserva"), "il salvataggio del tocco non ha piu la riserva")
+	# Un salvataggio di prima, con il campo "riserva", si legge e il campo si ignora (R-COS-1876).
+	var vecchio := Tocco.da_dizionario({"riserva": 3.5, "calore": 12.0, "gonfiore": 0.0})
+	controlla(vicini(vecchio.calore, 12.0) and not vecchio.a_dizionario().has("riserva"), "un salvataggio con la riserva si legge e la riserva sparisce")
+	controlla(Partita.da_dizionario({}).tocco.calore == 0.0, "un salvataggio di prima del tocco parte con il nucleo freddo")

@@ -71,10 +71,8 @@ const LUNE := {"Luna": "Terra", "Io": "Giove", "Europa": "Giove", "Ganimede": "G
 	"Encelado": "Saturno", "Tritone": "Nettuno"}
 const ANELLI_DEI_GIGANTI := {"Anelli di Giove": "Giove", "Anelli di Saturno": "Saturno", "Anelli di Urano": "Urano",
 	"Anelli di Nettuno": "Nettuno"}
-## I colori dei corpi: quelli del gioco, presi dai colori con cui si vedono (Licenza della scena).
-const COLORI_DEI_CORPI := {"Giove": Color("#d8b48a"), "Saturno": Color("#e6d29c"), "Urano": Color("#a9e0e6"),
-	"Nettuno": Color("#6f95e8"), "Terra": Color("#5b8fd6"), "Marte": Color("#c8643c"), "Venere": Color("#e8d6a8"),
-	"Mercurio": Color("#a89c90"), "Theia": Color("#9c8a7a")}
+## I colori dei corpi, gli stessi delle loro voci nell'album (R-GEN-520).
+const COLORI_DEI_CORPI := ColoriDegliOggetti.PIANETI
 
 var partita: Partita
 var eventi_a_schermo: EventiASchermo
@@ -121,6 +119,8 @@ func _gas_che_resta() -> float:
 func _process(_delta: float) -> void:
 	if not is_visible_in_tree():
 		return
+	# Entrando negli strati il disco svanisce, come il disco del gas.
+	self_modulate.a = 1.0 - smoothstep(0.0, 0.45, eventi_a_schermo.quanto_dentro if eventi_a_schermo.stella_in_3d else 0.0)
 	# Nella run del Sole la scena e viva: si ridisegna a ogni fotogramma, perche i corpi girano.
 	if _c_e() and _nel_sole():
 		queue_redraw()
@@ -147,7 +147,7 @@ func _draw() -> void:
 		return
 	var c := eventi_a_schermo.centro
 	var r := eventi_a_schermo.raggio
-	var rx := semiasse(r, size.x) if not _nel_sole() else size.x * 0.47
+	var rx := semiasse(r, size.x) if not _nel_sole() else semiasse_del_sole(size, r)
 	var ry := rx * _schiacciato()
 	var dentro_del_disco := r * BORDO_INTERNO
 	# Un raggio nel disco: f da 0 (il bordo interno) a 1 (il bordo esterno).
@@ -189,9 +189,16 @@ func _draw() -> void:
 
 
 ## Il semiasse grande del disco, in pixel, dal raggio della stella e dalla larghezza della scena: il disco circonda la
-## stella e resta nella scena, largo da quasi due a tre volte e mezza la stella.
+## stella e resta nella scena, largo fino a tre volte e mezza la stella. Con la stella grande della vista stella conta la
+## larghezza: il bordo esterno resta dentro lo schermo.
 static func semiasse(raggio_della_stella: float, larghezza: float) -> float:
-	return maxf(raggio_della_stella * 1.8, minf(larghezza * 0.47, raggio_della_stella * 3.5))
+	return minf(maxf(raggio_della_stella * 1.8, minf(larghezza * 0.47, raggio_della_stella * 3.5)), larghezza * 0.48)
+
+
+## Il semiasse grande nella run del Sole: largo quanto la scena permette, e basso abbastanza da starci anche in
+## altezza, con il foglio del disco alto e il testo grande; non dentro la stella.
+static func semiasse_del_sole(scena: Vector2, raggio_della_stella: float) -> float:
+	return maxf(minf(scena.x * 0.47, scena.y * 0.5 / SCHIACCIATO_NEL_SOLE), raggio_della_stella * 1.8)
 
 
 ## Un punto del disco nella scena: "f" da 0 (il bordo interno) a 1 (il bordo esterno), "angolo" sull'ellisse, da 0 a PI

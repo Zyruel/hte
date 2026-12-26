@@ -9,14 +9,14 @@ extends RefCounted
 ## dello strato 2 (docs/cosmo/02-fatti-strato-2-capitolo-7.md).
 
 ## Le galassie che scorrono nei filamenti e i nodi, come sulla mappa.
-const C_GALASSIE_DEI_FILI := Color("#a0e1dc")
-const C_NODO := Color("#fff0d2")
+const C_GALASSIE_DEI_FILI := ColoriDegliOggetti.GALASSIE_DEI_FILI
+const C_NODO := ColoriDegliOggetti.NODO_DEI_FILI
 ## Il gas dei filamenti: il velo della mappa, piu chiaro, e le galassie spente perche si veda il gas. Licenza: il gas tra
 ## le galassie non si vede a occhio, e brilla appena nei raggi X.
-const C_GAS_DEI_FILI := Color("#5fd0c4")
+const C_GAS_DEI_FILI := ColoriDegliOggetti.GAS_DEI_FILI
 ## Le frecce dei moti e la casa: l'arancio del filamento toccato sulla mappa, il bianco caldo della Galassia.
-const C_FRECCE := Color("#ffaa5a")
-const C_CASA := Color("#ffe6c8")
+const C_FRECCE := Stile.C_FILAMENTO_SCELTO[0]
+const C_CASA := ColoriDegliOggetti.BIANCO_DELLA_GALASSIA
 
 
 ## Il ponte di materia (R-COS-098): due nodi e il filamento che li unisce, un fiume di galassie lungo quanto il riquadro
@@ -131,7 +131,7 @@ static func laniakea() -> Node3D:
 
 ## I due nodi che si attraversano (R-COS-108), come l'ammasso in collisione 1E0657-558 e come lo Scontro tra ammassi a
 ## schermo (R-COS-1395): dopo l'incontro i due ammassi, uno grande a sinistra e uno piccolo a destra, sono andati avanti
-## con le loro galassie gialle e con la massa misurata dalle lenti, un alone azzurro attorno a ognuno; il gas caldo di
+## con le loro galassie gialle e con la massa misurata dalle lenti, un alone blu scuro attorno a ognuno; il gas caldo di
 ## tutti e due, rosa, e rimasto indietro tra loro, e davanti al gas del piccolo c'e l'arco dell'urto. La distanza tra i
 ## due ammassi e quella dei dati. I colori sono quelli delle immagini composte. Licenza: la materia oscura e il gas dei
 ## raggi X non si vedono a occhio.
@@ -141,8 +141,8 @@ static func ammasso_in_collisione() -> Node3D:
 
 ## Due ammassi che si attraversano, stesi in orizzontale sullo schermo: "dopo" e 0 al momento dell'incontro, quando i due
 ## ammassi sono quasi uno sull'altro e il gas si accende nel mezzo, con le scie da dove arrivano, e 1 quando sono lontani
-## quanto l'ammasso in collisione dei dati. La massa delle lenti e una nube di puntini azzurri, perche le galassie si
-## vedano dentro; il gas caldo e un grumo rosa a facce.
+## quanto l'ammasso in collisione dei dati. La massa delle lenti e una nube di puntini blu scuro (R-GEN-533), radi
+## perche le galassie si vedano dentro, con un bordo chiaro che li stacca dal fondo; il gas caldo e un grumo rosa a facce.
 static func due_ammassi(dopo: float) -> Node3D:
 	var m := FormeDelleVoci.MISURE_DELLA_RAGNATELA
 	var radice := Node3D.new()
@@ -152,6 +152,8 @@ static func due_ammassi(dopo: float) -> Node3D:
 	var caso := RandomNumberGenerator.new()
 	caso.seed = 108 if dopo > 0.5 else 649
 	var stelle := []
+	# La materia oscura sta a parte, perche solo le sue palline hanno il bordo.
+	var materia := []
 	# Nel riquadro la distanza tra i due centri della massa e 2,7 dopo l'incontro; gli aloni hanno la misura dei dati
 	# rispetto a quella distanza, e il piccolo e grande quanto dice "alone_piccolo_sul_grande".
 	var distanza := 2.7 * dopo + 0.5 * (1.0 - dopo)
@@ -163,7 +165,7 @@ static func due_ammassi(dopo: float) -> Node3D:
 	for c in [[grande, r_grande, 70, 320], [piccolo, r_piccolo, 30, 160]]:
 		for i in int(c[3]):
 			var p: Vector3 = c[0] + PezziDelleImmagini.direzione(caso) * float(c[1]) * pow(caso.randf(), 0.7)
-			stelle.append([p, caso.randf_range(0.025, 0.045), massa.darkened(caso.randf_range(0.1, 0.5))])
+			materia.append([p, caso.randf_range(0.025, 0.045), massa.darkened(snappedf(caso.randf_range(0.0, 0.15), 0.05))])
 		for i in int(c[2]):
 			var p: Vector3 = c[0] + PezziDelleImmagini.direzione(caso) * float(c[1]) * 0.6 * pow(caso.randf(), 1.3)
 			stelle.append([p, caso.randf_range(0.045, 0.08), EventiASchermo.C_GALASSIE_DELL_AMMASSO])
@@ -189,7 +191,7 @@ static func due_ammassi(dopo: float) -> Node3D:
 			for i in 26:
 				var t := float(i) / 25.0
 				var p: Vector3 = c[0] + avanti * float(c[1]) * (0.5 + 1.3 * t)
-				stelle.append([p, 0.05 * (1.0 - 0.6 * t), massa.lightened(0.2).darkened(0.6 * t)])
+				materia.append([p, 0.05 * (1.0 - 0.6 * t), massa.lightened(0.2).darkened(snappedf(0.6 * t, 0.15))])
 	# L'arco dell'urto, davanti al gas del piccolo, verso dove corre: un arco di puntini rosa chiaro.
 	var su := PezziDelleImmagini.sullo_schermo(0.0, 1.0, 0.0)
 	var r_arco := r_piccolo * (0.85 if dopo > 0.5 else 1.1)
@@ -198,6 +200,8 @@ static func due_ammassi(dopo: float) -> Node3D:
 		stelle.append([gas_piccolo + (avanti * cos(a) + su * sin(a)) * r_arco, 0.035, rosa.lightened(0.45)])
 	PezziDelleImmagini.aggiungi(gira, st)
 	PezziDelleImmagini.metti_le_stelle(gira, stelle)
+	PezziDelleImmagini.metti_le_stelle(gira, materia)
+	PezziDelleImmagini.metti_il_bordo(gira, materia, Stile.C_ORLO_DELLA_MATERIA_OSCURA, Stile.PALLINA_CON_IL_BORDO)
 	return radice
 
 

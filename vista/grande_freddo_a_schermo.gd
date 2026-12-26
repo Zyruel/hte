@@ -28,8 +28,7 @@ const NERO := [0.4, 0.72]
 const ULTIMO_LAMPO := [0.72, 1.0]
 ## La strada dei colori di un corpo che si raffredda: dal bianco al giallo, all'arancio, al rosso cupo, al nero. La
 ## stella si moltiplica per questi colori (modulate), quindi il bianco la lascia com'e.
-const COLORI_DEL_RAFFREDDAMENTO := [Color(1.0, 0.96, 0.88), Color(1.0, 0.81, 0.47), Color(1.0, 0.55, 0.24),
-	Color(0.75, 0.2, 0.08), Color(0.27, 0.05, 0.02), Color(0.0, 0.0, 0.0)]
+const COLORI_DEL_RAFFREDDAMENTO := ColoriDegliOggetti.RAFFREDDAMENTO
 
 ## Vero dal primo istante dello spegnimento alla fine del ritorno: intanto il tocco non arriva sotto.
 var attivo := false
@@ -141,7 +140,7 @@ func _draw() -> void:
 		raggio = 12.0 * luce
 	if luce <= 0.0:
 		return
-	var bianco_freddo := Color(0.86, 0.9, 1.0)
+	var bianco_freddo := ColoriDegliOggetti.EVAPORAZIONE
 	# Un alone largo e tenue, poi il punto: un lampo, non una stella.
 	draw_circle(centro, raggio * 3.0, Color(bianco_freddo, 0.18 * luce))
 	draw_circle(centro, raggio, Color(bianco_freddo, luce))

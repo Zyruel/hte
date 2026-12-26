@@ -252,39 +252,24 @@ func prova_del_salvataggio() -> void:
 		"un salvataggio vecchio e tutto di stelle massicce")
 
 
-# ---------- la sezione della molto massiccia ----------
+# ---------- gli strati della molto massiccia ferma ----------
 
-## Heger e Woosley 2010, 30 masse solari senza metalli: bordi a radice di 1,50, 1,76, 8,24 e 9,95 su 30. Il
-## silicio, sottile, si allarga allo spessore minimo di un ventesimo (Licenza di R-COS-777).
-func prova_della_sezione() -> void:
-	var r := SezioneDellaStella.raggi_finali("molto_massiccia")
-	controlla(vicini(r["ferro"], sqrt(1.50 / 30.0)), "il nucleo di ferro della molto massiccia: %f" % r["ferro"])
-	controlla(vicini(r["silicio"], r["ferro"] + SezioneDellaStella.SPESSORE_MINIMO), "il silicio allo spessore minimo")
-	controlla(vicini(r["ossigeno"], sqrt(8.24 / 30.0)) and vicini(r["elio"], sqrt(9.95 / 30.0)) and r["idrogeno"] == 1.0,
-		"ossigeno, elio e idrogeno come la massa racchiusa")
-	controlla(r["idrogeno"] - r["elio"] > 0.4, "l'inviluppo di idrogeno e grosso: due terzi della massa")
+## La molto massiccia all'avviso e ferma (R-COS-862): niente fronti e niente disco del gas. La massiccia brucia ancora.
+## La superficie segue la classe (R-GEN-539, R-COS-2093): la molto massiccia resta azzurra anche all'avviso.
+func prova_della_stella_ferma_negli_strati() -> void:
 	var p := _partita_di_oggi()
 	p.classe = Classi.MOLTO_MASSICCIA
 	_gioca_fino_all_avviso(p)
-	controlla(SezioneDellaStella.stato(p)["fronti"].is_empty(), "la stella ferma non ha fronti accesi")
+	var ferma := StratiDellaRun.stato_del_disegno(p)
+	var fronti: Array = ferma["strati"].map(func(riga): return riga["fronte"])
+	controlla(ferma["ferma"] and not ferma["gas"] and fronti.max() == 0.0 and ferma["accrescimento"]["fronte"] == 0.0,
+		"la stella ferma non ha fronti accesi ne disco: %s" % [fronti])
 	var m := _partita_di_oggi()
 	_gioca_fino_all_avviso(m)
-	controlla(not SezioneDellaStella.stato(m)["fronti"].is_empty(), "la massiccia all'avviso brucia ancora")
-	# La pelle della stella (R-COS-890, Proposta): azzurra la molto massiccia, supergigante blu senza
-	# rotazione a [Fe/H] circa -3 (F-COS-895); arancioni le altre.
-	controlla(SezioneDellaStella.stato(p)["superficie"] == "azzurra", "la molto massiccia ha la superficie azzurra")
-	controlla(SezioneDellaStella.stato(m)["superficie"] == "arancione", "la massiccia resta arancione")
-	var i := _partita_di_oggi()
-	i.classe = Classi.INTERMEDIA
-	controlla(SezioneDellaStella.stato(i)["superficie"] == "arancione", "l'intermedia resta arancione")
-	# Il disco dell'Accrescimento (Proposta, sessione 4b): c'e finche l'Accrescimento produce, con una forza da
-	# 0,15 a 1 come i fronti; la stella ferma all'avviso non accresce piu.
-	var forza_m: float = SezioneDellaStella.stato(m)["accrescimento"]
-	controlla(forza_m >= 0.15 and forza_m <= 1.0, "la massiccia all'avviso accresce ancora: forza %f" % forza_m)
-	controlla(SezioneDellaStella.stato(p)["accrescimento"] == 0.0, "la stella ferma non ha il disco")
-	var nuova := _partita_di_oggi()
-	nuova.livelli[0] = 0
-	controlla(SezioneDellaStella.forza_dell_accrescimento(nuova) == 0.0, "senza livelli dell'Accrescimento niente disco")
+	controlla(not StratiDellaRun.stato(m)["ferma"] and StratiDellaRun.stato(m)["gas"], "la massiccia all'avviso brucia ancora")
+	var colore := ColoriDegliOggetti.colore_della_superficie(ferma["superficie"]).to_html(false)
+	controlla(colore == "9cbdff", "la molto massiccia ha la superficie azzurra: %s" % colore)
+	controlla(ferma["spessori"]["strati"].size() == ferma["strati"].size(), "uno spessore per ogni strato")
 
 
 # ---------- la nube troppo piccola (R-COS-224, scelta di design del 2026-11-23) ----------

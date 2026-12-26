@@ -1,10 +1,10 @@
 class_name EsplosioneDelBanco
 extends Control
-## L'esplosione di una ricetta del banco (R-COS-261), disegnata nella finestra del banco quando si preme Fai: la
-## supernova di tipo Ia o la kilonova, in pochi secondi. E vista: la ricetta la fa la logica (logica/banco.gd), qui si
-## disegna (R-GEN-327).
+## L'esplosione di una ricetta del banco (R-COS-261), disegnata al centro del Banco al posto dei due corpi, senza un
+## fondo suo (R-COS-2129), quando si toccano: la supernova di tipo Ia o la kilonova, in pochi secondi. E vista: la ricetta
+## la fa la logica (logica/banco.gd), qui si disegna (R-GEN-327).
 ##
-## Come appaiono, dalle fonti (docs/cosmo/02-fatti-capitolo-3.md, verifica del 2026-11-25, prompt 78, sessione B):
+## Come appaiono, dalle fonti (docs/cosmo/02-fatti-capitolo-3.md, verifica del 2026-11-25):
 ## - la Ia: due nane bianche girano a spirale e si avvicinano; la piu leggera si sfalda sulla piu massiccia e la
 ##   detonazione brucia la stella in pochi secondi, senza lasciare niente. La luce sale in circa 18-20 giorni e cala di
 ##   circa 3 magnitudini nel primo mese; al massimo e blu (B-V circa 0), un mese dopo molto piu rossa (B-V circa 1,1).
@@ -15,15 +15,8 @@ extends Control
 ##   E circa 20 volte piu debole di una Ia (Deduzione dalle due luminosita).
 ## Licenze: il gioco stringe in pochi secondi la spirale (anni), la luce (giorni e settimane) e il resto (secoli); i
 ## colori a occhio sono una resa degli indici di colore, e il rosso della kilonova e in gran parte infrarosso,
-## invisibile. Il lampo gamma della kilonova arriva con l'evento del capitolo, nella sessione C del prompt 78.
-## Dalla versione 2.3.2 (prompt 78, sessione C) disegna anche la Supernova magnetorotazionale, nel riepilogo del reset
-## che la da (R-COS-264): una stella che gira molto veloce collassa, due getti escono lungo l'asse di rotazione, la
-## materia si allarga piu lungo l'asse che di lato, e al centro resta una magnetar, con le linee del suo campo. Dalle
-## fonti: nei modelli la protostella di neutroni ruota in poco piu di un millesimo di secondo, costruisce un campo
-## ordinato da magnetar ed e coerente con getti bipolari (Mosta e altri 2015, F-COS-270, Ipotesi); le magnetar sono
-## stelle di neutroni con campi oltre 10^14 gauss (F-COS-133). Licenze: il campo magnetico non si vede, e il gioco lo
-## disegna con le linee di un dipolo; i colori sono una scelta del gioco; tutto e stretto in pochi secondi (R-COS-954).
-## Dalla versione 2.7.0 (sessione 9b-3) disegna anche le due ricette del capitolo 4, che non esplodono (R-COS-1324):
+## invisibile. Il lampo gamma della kilonova arriva con l'evento del capitolo.
+## E disegna le due ricette del capitolo 4, che non esplodono (R-COS-1324):
 ## - il buco nero supermassiccio centrale: i semi, piccoli buchi neri con un anello di luce piegata, girano verso il
 ##   centro e si fondono, come i semi leggeri (R-COS-651, F-COS-282); poi cade il gas, a spirale, e l'ombra cresce piu
 ##   per il gas che per i semi, perche i buchi neri centrali sono cresciuti soprattutto accrescendo gas (F-COS-1222); si
@@ -42,49 +35,43 @@ const SALITA_DEL_LAMPO := 0.15
 const DURATA := 4.2
 
 ## Le nane bianche, caldissime: bianche azzurre, come al posto del compagno.
-const C_NANA_BIANCA := Color("#e4ecff")
+const C_NANA_BIANCA := ColoriDegliOggetti.NANA_BIANCA
 ## Le stelle di neutroni: piu piccole, azzurre.
-const C_STELLA_DI_NEUTRONI := Color("#bcd7ff")
+const C_STELLA_DI_NEUTRONI := ColoriDegliOggetti.STELLA_DI_NEUTRONI
 ## La Ia dal massimo a un mese dopo: bianca azzurra, poi gialla, poi arancione (resa degli indici di colore).
-const C_IA := [Color("#eef4ff"), Color("#fff1c2"), Color("#ffb062"), Color("#e2723c")]
+const C_IA := ColoriDegliOggetti.SUPERNOVA_IA
 ## Il bordo sottile del resto (Tycho e SN 1006 ai raggi X) e i suoi grumi.
-const C_BORDO_DEL_RESTO := Color("#8fd0ff")
-const C_GRUMI_DEL_RESTO := Color("#ffcf8a")
+const C_BORDO_DEL_RESTO := ColoriDegliOggetti.BORDO_DEL_RESTO
+const C_GRUMI_DEL_RESTO := ColoriDegliOggetti.GRUMI_DEL_RESTO
 ## La kilonova: la parte blu verso i poli, la rossa nel piano dell'orbita, che si fa cupa.
-const C_KILONOVA_BLU := Color("#7fb6ff")
-const C_KILONOVA_ROSSA := Color("#d2453a")
-const C_KILONOVA_CUPA := Color("#5a1620")
-## La Supernova magnetorotazionale: la stella massiccia arancione che gira, i getti bianchi azzurri, la materia che si
-## allarga, la magnetar e le linee del suo campo (colori del gioco: il campo non si vede).
-const MAGNETOROTAZIONALE := "Supernova magnetorotazionale"
-const C_STELLA_CHE_GIRA := Color("#ffb86b")
-const C_GETTO := Color("#d6ecff")
-const C_MATERIA := Color("#ffc887")
-const C_CAMPO := Color("#c39bff")
-## Quando collassa la stella che gira, in secondi.
-const FINE_DEL_GIRO := 1.0
+const C_KILONOVA_BLU := ColoriDegliOggetti.KILONOVA_BLU
+const C_KILONOVA_ROSSA := ColoriDegliOggetti.KILONOVA_ROSSA
+const C_KILONOVA_CUPA := ColoriDegliOggetti.KILONOVA_CUPA
 ## Il buco nero centrale: l'ombra, l'anello di luce piegata, il gas che cade, il disco caldo, i brillamenti rossi.
-const C_OMBRA_DEL_BUCO := Color("#05070d")
-const C_ANELLO_DI_LUCE := Color("#ffb04f")
-const C_GAS_CHE_CADE := Color("#ffbe78")
-const C_DISCO_CALDO := Color("#ffd696")
-const C_BRILLAMENTO := Color("#ff5a3c")
+const C_OMBRA_DEL_BUCO := ColoriDegliOggetti.BUCO_NERO
+const C_ANELLO_DI_LUCE := ColoriDegliOggetti.ANELLO_DEL_BUCO_NERO
+const C_GAS_CHE_CADE := ColoriDegliOggetti.GAS_DEL_BUCO_NERO[3]
+const C_DISCO_CALDO := ColoriDegliOggetti.GAS_DEL_BUCO_NERO[4]
+const C_BRILLAMENTO := ColoriDegliOggetti.BRILLAMENTO_DEL_BUCO_NERO
 ## I semi che si fondono, e quando arriva l'ultimo; da quando a quando cade il gas.
 const SEMI := 10
 const ARRIVO_DELL_ULTIMO_SEME := 2.0
 const INIZIO_DEL_GAS := 1.0
 const FINE_DEL_GAS := 3.4
 ## La Fusione: la luce della galassia di taglio, le stelle vecchie della nana, le stelle nuove azzurre e rosa.
-const C_GALASSIA := Color("#ffe6c8")
-const C_STELLE_VECCHIE := Color("#ffd58a")
-const C_STELLE_GIOVANI := Color("#aacdff")
-const C_NUBI_ROSA := Color("#ff8fb0")
-const C_POLVERE := Color("#070a14")
+const C_GALASSIA := ColoriDegliOggetti.BIANCO_DELLA_GALASSIA
+const C_STELLE_VECCHIE := ColoriDegliOggetti.STELLE_VECCHIE
+const C_STELLE_GIOVANI := ColoriDegliOggetti.STELLE_GIOVANI
+const C_NUBI_ROSA := ColoriDegliOggetti.NUBI_ROSA
+const C_POLVERE := ColoriDegliOggetti.POLVERE_NEL_BANCO
 ## Quando la nana arriva nella galassia, e quando si accendono le stelle nuove.
 const FINE_DELLA_CADUTA := 1.6
 const INIZIO_DELLE_STELLE_NUOVE := 2.4
 
-## "Supernova di tipo Ia", "Kilonova" (Banco.IA, Banco.KILONOVA) o "Supernova magnetorotazionale".
+## La scena e finita, e resta ferma.
+signal conclusa
+
+## Il nome della ricetta, uno di quelli di Banco (Banco.IA, Banco.KILONOVA...).
 var ricetta := ""
 var _eta := 0.0
 var _dal_fotogramma := 0.0
@@ -94,8 +81,8 @@ var _grumi: Array = []
 
 func _init(quale: String) -> void:
 	ricetta = quale
-	# Alta quasi quanto e larga la finestra: la Ia la riempie. Nel riepilogo la magnetorotazionale e piu bassa.
-	custom_minimum_size = Vector2(0, 460 if quale == MAGNETOROTAZIONALE else 620)
+	# Alta quasi quanto e largo il banco: la Ia lo riempie.
+	custom_minimum_size = Vector2(0, Stile.ALTEZZA_DELL_ESPLOSIONE)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var caso := RandomNumberGenerator.new()
 	caso.seed = 1572 if quale == Banco.IA else 170817
@@ -103,7 +90,7 @@ func _init(quale: String) -> void:
 		_grumi.append([caso.randf() * TAU, 0.55 + caso.randf() * 0.42, 0.6 + caso.randf() * 0.8])
 
 
-## Vero quando l'animazione e finita: la finestra mostra il resto fermo.
+## Vero quando l'animazione e finita: resta il resto fermo.
 func finita() -> bool:
 	return _eta >= DURATA
 
@@ -116,13 +103,14 @@ func _process(delta: float) -> void:
 	if _dal_fotogramma >= 1.0 / FOTOGRAMMI_AL_SECONDO or finita():
 		_dal_fotogramma = 0.0
 		queue_redraw()
+	if finita():
+		set_process(false)
+		conclusa.emit()
 
 
 func _draw() -> void:
 	var centro := size / 2.0
 	var lato := minf(size.x, size.y) * 0.5
-	# Il fondo della scena: il cielo della Run.
-	draw_rect(Rect2(Vector2.ZERO, size), Stile.C_FONDO)
 	if ricetta == Banco.IA:
 		_disegna_la_ia(centro, lato)
 	elif ricetta == Banco.BUCO_NERO_CENTRALE:
@@ -131,8 +119,6 @@ func _draw() -> void:
 		_disegna_la_fusione(centro, lato)
 	elif ricetta == Banco.ELLITTICA:
 		_disegna_l_ellittica(centro, lato)
-	elif ricetta == MAGNETOROTAZIONALE:
-		_disegna_la_magnetorotazionale(centro, lato)
 	else:
 		_disegna_la_kilonova(centro, lato)
 
@@ -298,7 +284,7 @@ func _disegna_la_fusione(centro: Vector2, lato: float) -> void:
 		draw_circle(p + Vector2(lato * 0.02, lato * 0.01), lato * 0.022, Color(C_NUBI_ROSA, 0.4 * forza))
 
 
-## La galassia ellittica (R-COS-439, sessione 9b-12): due galassie a disco, una di faccia e una inclinata, che si
+## La galassia ellittica (R-COS-439): due galassie a disco, una di faccia e una inclinata, che si
 ## avvicinano girando piano, si toccano e si mescolano; resta una galassia ovale, liscia, di stelle vecchie e gialle,
 ## senza bracci e senza polvere (F-COS-188, F-COS-1338).
 func _disegna_l_ellittica(centro: Vector2, lato: float) -> void:
@@ -323,59 +309,6 @@ func _disegna_l_ellittica(centro: Vector2, lato: float) -> void:
 		for k in 6:
 			_disegna_ellisse(centro, Vector2(lato * (0.62 - 0.1 * k), lato * (0.44 - 0.07 * k)) * (0.6 + 0.4 * unione),
 				Color(C_STELLE_VECCHIE, (0.08 + 0.07 * k) * unione))
-
-
-## La Supernova magnetorotazionale: la stella che gira veloce e collassa; poi i due getti lungo l'asse, la materia
-## allungata lungo l'asse, e al centro la magnetar con le linee del suo campo.
-func _disegna_la_magnetorotazionale(centro: Vector2, lato: float) -> void:
-	if _eta < FINE_DEL_GIRO:
-		var t := _eta / FINE_DEL_GIRO
-		# La stella si stringe sempre piu in fretta, e le sue bande girano sempre piu veloci.
-		var raggio := lato * 0.32 * (1.0 - 0.85 * t * t * t)
-		draw_circle(centro, raggio * 1.25, Color(C_STELLA_CHE_GIRA, 0.15))
-		draw_circle(centro, raggio, C_STELLA_CHE_GIRA)
-		var giro := 3.0 * TAU * t * t + 2.0 * t
-		for k in 3:
-			var y := raggio * (k - 1) * 0.45
-			var mezza := sqrt(maxf(raggio * raggio - y * y, 0.0))
-			var x := fmod(giro / TAU + k * 0.37, 1.0) * 2.0 - 1.0
-			draw_line(centro + Vector2(-mezza, y), centro + Vector2(mezza, y), Color(C_STELLA_CHE_GIRA.darkened(0.25), 0.6), 2.0)
-			draw_circle(centro + Vector2(x * mezza, y), 3.0, Color(Color.WHITE, 0.7))
-		return
-	var dopo := _eta - FINE_DEL_GIRO
-	var resto := DURATA - FINE_DEL_GIRO
-	var quota := clampf(dopo / resto, 0.0, 1.0)
-	var lampo := clampf(dopo / SALITA_DEL_LAMPO, 0.0, 1.0) if dopo < SALITA_DEL_LAMPO 		else maxf(0.0, 1.0 - (dopo - SALITA_DEL_LAMPO) / 0.8)
-	draw_circle(centro, lato * 0.14, Color(Color.WHITE, 0.7 * lampo))
-	# La materia si allarga piu lungo l'asse che di lato, e si spegne piano.
-	var allargo := lato * (0.1 + 0.75 * (1.0 - pow(1.0 - quota, 2.0)))
-	_disegna_ellisse(centro, Vector2(allargo * 0.5, allargo), Color(C_MATERIA, 0.32 * (1.0 - quota * 0.7)))
-	_disegna_ellisse(centro, Vector2(allargo * 0.32, allargo * 0.75), Color(C_MATERIA, 0.25 * (1.0 - quota * 0.7)))
-	# I due getti, stretti, lungo l'asse di rotazione: escono subito e arrivano oltre la materia.
-	var lunghezza := lato * (0.15 + 0.85 * clampf(dopo / 1.2, 0.0, 1.0))
-	var forza := 1.0 - quota * 0.6
-	for verso in [-1.0, 1.0]:
-		var punta := centro + Vector2(0.0, verso * lunghezza)
-		var base := lato * 0.035
-		draw_colored_polygon(PackedVector2Array([centro + Vector2(-base, 0.0), punta, centro + Vector2(base, 0.0)]),
-			Color(C_GETTO, 0.75 * forza))
-		draw_circle(punta, 5.0, Color(C_GETTO, forza))
-	# La magnetar: un punto azzurro, e le linee chiuse del campo di un dipolo, che pulsano piano.
-	var campo := clampf((dopo - 0.3) / 0.6, 0.0, 1.0) * (0.55 + 0.25 * sin(_eta * 6.0))
-	for grandezza in [0.12, 0.2, 0.3]:
-		for lato_x in [-1.0, 1.0]:
-			_disegna_linea_del_campo(centro, lato * grandezza, lato_x, Color(C_CAMPO, campo))
-	draw_circle(centro, 4.5, C_STELLA_DI_NEUTRONI)
-
-
-## Una linea del campo di un dipolo con l'asse in verticale: r = L sen²θ, da un polo all'altro, da un lato.
-func _disegna_linea_del_campo(centro: Vector2, l: float, verso_x: float, colore: Color) -> void:
-	var punti := PackedVector2Array()
-	for i in 25:
-		var theta := lerpf(0.12, PI - 0.12, i / 24.0)
-		var r := l * sin(theta) * sin(theta)
-		punti.append(centro + Vector2(verso_x * r * sin(theta), -r * cos(theta)))
-	draw_polyline(punti, colore, 1.5, true)
 
 
 ## Un'ellisse piena, con i semiassi "semiassi".

@@ -26,8 +26,9 @@ func _init(principale) -> void:
 ## una prova si chiama senza quel prefisso (per esempio con il trattino basso davanti, "_partita_con").
 func esegui() -> void:
 	for nome in funzioni_di_prova():
-		# call chiama una funzione dell'oggetto dato il suo nome.
-		call(nome)
+		# call chiama una funzione dell'oggetto dato il suo nome. await aspetta la fine di una prova che a sua volta
+		# aspetta dei fotogrammi (prove_delle_schermate_impaginate.gd); le altre vanno avanti subito.
+		await call(nome)
 
 
 ## I nomi delle prove del file. get_script() e lo script del file di prove, e get_script_method_list() le sue
@@ -94,6 +95,21 @@ func interi(numeri: Dictionary) -> Dictionary:
 	for chiave in numeri:
 		risultato[chiave] = int(numeri[chiave])
 	return risultato
+
+
+## Tutte le scritte che un nodo e i suoi figli mostrano.
+func _scritte(nodo: Node) -> String:
+	var parti := PackedStringArray()
+	for n in [nodo] + nodo.find_children("*", "Control", true, false):
+		if "text" in n:
+			parti.append(String(n.text))
+	return "\n".join(parti)
+
+
+## Lascia passare dei fotogrammi: la prova si ferma finche il motore non li ha fatti.
+func _aspetta(quanti: int = 3) -> void:
+	for i in quanti:
+		await prove.process_frame
 
 
 # ---------- il giocatore simulato, come quello del simulatore ----------

@@ -8,6 +8,39 @@ extends "res://prove/base_delle_prove.gd"
 ## chiamate del simulatore che li danno sono in tools/cosmo/casi_di_prova/contro_il_simulatore.py.
 
 
+# ---------- il giocatore simulato, con la produzione contata una volta a passo ----------
+
+## La produzione al secondo di ogni generatore nel passo di adesso, per _entrata.
+var _al_secondo := []
+
+
+## Il prossimo evento e quello di base_delle_prove.gd ("super" chiama la funzione di la). Qui cambia solo chi conta
+## la produzione: la base la richiede per ogni fusione a tutti i generatori, e con i 16.000 passi della run con i
+## Grumi erano la meta del tempo di questo file. Tra una fusione e l'altra la partita non cambia: si conta una volta.
+func _prossimo_evento(p: Partita) -> float:
+	_al_secondo.clear()
+	for j in R.GENERATORI.size():
+		_al_secondo.append(p.produzione_al_secondo(j).a_float())
+	return super(p)
+
+
+## Come _entrata di base_delle_prove.gd, con le stesse somme nello stesso ordine, sui numeri contati qui sopra. La
+## chiama solo _prossimo_evento, che li ha appena riempiti.
+func _entrata(p: Partita, k: int) -> float:
+	if k < 2:
+		return _al_secondo[0] * p.idrogeno_libero() * 0.5
+	var elemento: String = R.GENERATORI[k]["paga"]
+	if not AlberoDegliElementi.elemento_aperto(p.albero, elemento):
+		return 0.0
+	var somma := 0.0
+	for j in R.GENERATORI.size():
+		var g: Dictionary = R.GENERATORI[j]
+		if g["produce"] == elemento:
+			somma += _al_secondo[j]
+		somma += _al_secondo[j] * g["in_piu"].get(elemento, 0.0)
+	return somma
+
+
 # ---------- la prima run, contro il simulatore ----------
 
 ## Il giocatore simulato del simulatore: divide l'idrogeno a meta tra accrescimento e fusione

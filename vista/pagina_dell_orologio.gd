@@ -5,7 +5,7 @@ extends ColorRect
 ## su un velo scuro. Si apre dopo il riepilogo del reset in cui l'orologio entra nell'era, e dalla schermata Futuro per
 ## rileggerla; si chiude con un tocco. I testi stanno in testi_del_finale.gd.
 ##
-## Dalla sessione 9b-16 mostra anche le due pagine del Grande Freddo: l'era oscura, sul nero dello spegnimento, e la
+## Mostra anche le due pagine del Grande Freddo: l'era oscura, sul nero dello spegnimento, e la
 ## pagina finale (R-COS-1266), con i numeri della partita tra il testo e la riga di contorno.
 
 ## Mandato quando la pagina si chiude, con il suo nome: il momento del Grande Freddo passa alla pagina dopo.
@@ -32,12 +32,12 @@ func _ready() -> void:
 	var margini := MarginContainer.new()
 	margini.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	for lato in ["margin_left", "margin_right"]:
-		margini.add_theme_constant_override(lato, 56)
+		margini.add_theme_constant_override(lato, Stile.MARGINE_DELLA_PAGINA_DELL_OROLOGIO)
 	margini.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(margini)
 	var colonna := VBoxContainer.new()
 	colonna.alignment = BoxContainer.ALIGNMENT_CENTER
-	colonna.add_theme_constant_override("separation", 22)
+	colonna.add_theme_constant_override("separation", Stile.SPAZIO_NELLA_PAGINA_DELL_OROLOGIO)
 	colonna.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	margini.add_child(colonna)
 	var tema := Stile.tema()
@@ -52,8 +52,8 @@ func _ready() -> void:
 	_testo.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	colonna.add_child(_testo)
 	_numeri.columns = 2
-	_numeri.add_theme_constant_override("h_separation", 24)
-	_numeri.add_theme_constant_override("v_separation", 6)
+	_numeri.add_theme_constant_override("h_separation", Stile.SPAZIO_TRA_I_NUMERI_DELL_OROLOGIO)
+	_numeri.add_theme_constant_override("v_separation", Stile.SPAZIO_TRA_LE_RIGHE_DELL_OROLOGIO)
 	_numeri.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	colonna.add_child(_numeri)
 	for l in [_contorno, _tocca]:

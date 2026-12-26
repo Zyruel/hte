@@ -103,20 +103,20 @@ static func collisione() -> Node3D:
 		var s := pow(caso.randf(), 1.6)
 		var p := dove + verso * s * 0.55 + Vector3(caso.randfn(0.0, 0.05 + 0.12 * s), caso.randfn(0.0, 0.03 + 0.05 * s),
 			caso.randfn(0.0, 0.05 + 0.12 * s))
-		nube.append([p, lerpf(0.06, 0.025, s), Color("#eef4ff")])
+		nube.append([p, lerpf(0.06, 0.025, s), ColoriDegliOggetti.POLVERE_ILLUMINATA])
 	PezziDelleImmagini.metti_le_stelle(gira, nube)
 	return radice
 
 
 ## I colori della cometa: il nucleo scuro (schiarito, perche si veda), la chioma, la coda di polvere che riflette la luce
 ## del Sole, la coda di ioni azzurra (i fatti delle immagini del Sistema Solare).
-const C_NUCLEO_DELLA_COMETA := Color("#54493f")
-const C_CHIOMA := Color("#e4ecee")
-const C_CODA_DI_POLVERE := Color("#f2e4c4")
-const C_CODA_DI_IONI := Color("#80b2ff")
+const C_NUCLEO_DELLA_COMETA := ColoriDegliOggetti.NUCLEO_DELLA_COMETA
+const C_CHIOMA := ColoriDegliOggetti.CHIOMA
+const C_CODA_DI_POLVERE := ColoriDegliOggetti.CODA_DI_POLVERE
+const C_CODA_DI_IONI := ColoriDegliOggetti.CODA_DI_IONI
 ## Le scie dello Sciame di meteore: la testa bianca e la coda appena calda, come a schermo (R-COS-1367).
-const C_TESTA_DELLA_SCIA := Color("#ffffff")
-const C_CODA_DELLA_SCIA := Color("#ffd9a8")
+const C_TESTA_DELLA_SCIA := Color.WHITE
+const C_CODA_DELLA_SCIA := ColoriDegliOggetti.CODA_DELLA_SCIA
 
 
 ## Disegno proprio: le Comete (R-COS-1374). Il nucleo, due lobi scuri di ghiaccio sporco, nella chioma, e le due code dalla parte opposta
@@ -197,8 +197,8 @@ static func sciame_di_meteore(forma: Dictionary) -> Node3D:
 
 ## Il Raggio cosmico e la scia dei pezzi, del colore del raggio a schermo (EventiASchermo.C_RAGGIO); il punto dell'urto
 ## della luce del lampo di Berillio-8 (EventiASchermo.C_LAMPO).
-const C_RAGGIO := Color("#5fd0c4")
-const C_URTO := Color("#fff1b8")
+const C_RAGGIO := ColoriDegliOggetti.RAGGIO_DELL_EVENTO
+const C_URTO := ColoriDegliOggetti.LAMPO_DELL_EVENTO
 ## Quanto sono ingranditi i nuclei dell'urto rispetto a quelli delle voci, dove il plutonio-244 riempie il riquadro.
 const NUCLEI_DELL_URTO := 1.0
 
@@ -223,12 +223,16 @@ static func raggio_cosmico(forma: Dictionary) -> Node3D:
 		PezziDelleImmagini.sfera(sfere, PezziDelleImmagini.sullo_schermo(testa.x, testa.y, -0.2), 0.17,
 			PezziDelleImmagini.toni(C_URTO), 1, 643, 0.04)
 		PezziDelleImmagini.aggiungi(radice, sfere)
-		PezziDelleImmagini.aggiungi(radice, st)
+		# La scia arriva da fuori del riquadro.
+		PezziDelleImmagini.aggiungi(radice, st).set_meta(PezziDelleImmagini.PUO_USCIRE, true)
 		return radice
 	var urto := Vector2(-0.6, 0.2)
-	# Il protone che arriva, con la scia lunga, appena prima del punto dell'urto.
+	# Il protone che arriva, con la scia lunga, appena prima del punto dell'urto. La scia arriva da fuori del riquadro.
 	var arriva := urto + Vector2(-0.75, 0.2)
-	_scia(st, Vector2(-3.6, 0.95), arriva, 0.1, C_RAGGIO)
+	var da_fuori := SurfaceTool.new()
+	da_fuori.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_scia(da_fuori, Vector2(-3.6, 0.95), arriva, 0.1, C_RAGGIO)
+	PezziDelleImmagini.aggiungi(radice, da_fuori).set_meta(PezziDelleImmagini.PUO_USCIRE, true)
 	var protone := ImmaginiDeiNuclei.nucleo(1, 0)
 	protone.scale = Vector3.ONE * NUCLEI_DELL_URTO
 	protone.position = PezziDelleImmagini.sullo_schermo(arriva.x, arriva.y, 0.0)
@@ -277,8 +281,8 @@ static func _scia(st: SurfaceTool, coda: Vector2, testa: Vector2, largo: float, 
 
 ## I colori del Lampo, come a schermo: l'onda gravitazionale (EventiASchermo.C_ONDA), il lampo gamma bianco viola
 ## (EventiASchermo.C_GAMMA).
-const C_ONDA := Color("#9fb7ff")
-const C_GAMMA := Color("#efe4ff")
+const C_ONDA := ColoriDegliOggetti.ONDA_GRAVITAZIONALE
+const C_GAMMA := ColoriDegliOggetti.LAMPO_GAMMA
 
 
 ## Disegno proprio: il Lampo gamma e onda gravitazionale (R-COS-645, sessione 9b-17), come a schermo (R-COS-955). Con

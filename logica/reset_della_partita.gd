@@ -2,13 +2,12 @@ class_name ResetDellaPartita
 extends RefCounted
 ## Il reset della stella e i suoi conti: il fattore di resa, la metallicita della formula e dei venti, gli elementi
 ## dell'esplosione e della nebulosa planetaria, i traguardi di metallicita e la supernova (fai_reset), con il suo
-## riepilogo. Spostato da partita.gd il 2026-11-27 (sessione 9b-3 della scaletta), quando partita.gd stava per
-## superare gli 80 KB (R-GEN-365, A-GEN-099, scelta di design: "Spazio per i capitoli"): il testo delle funzioni e
-## quello di prima, con "p." davanti a cio che e della partita.
+## riepilogo. Sta in un file suo perche partita.gd non superi gli 80 KB (R-GEN-365, A-GEN-099, scelta di design:
+## "Spazio per i capitoli"): qui le funzioni mettono "p." davanti a cio che e della partita.
 ##
-## Sono funzioni "static", come quelle di offline.gd: non hanno uno stato loro. La partita tiene le funzioni con i
-## nomi di prima (fai_reset, fattore_di_resa, metallicita_della_formula, venti_della_run, metallicita_del_reset,
-## filo_del_neon_acceso), che chiamano queste: la vista e le prove non cambiano. Da qui si chiamano anche alcune
+## Sono funzioni "static", come quelle di offline.gd: non hanno uno stato loro. La partita ha le sue funzioni
+## (fai_reset, fattore_di_resa, metallicita_della_formula, venti_della_run, metallicita_del_reset,
+## filo_del_neon_acceso), che chiamano queste: la vista e le prove passano di li. Da qui si chiamano anche alcune
 ## funzioni della partita con il trattino basso davanti (_nuova_run, _aggiungi_al_totale, _segna_dalle_righe,
 ## _apri_il_capitolo_3, _intera): in GDScript il trattino dice "di uso interno", non chiude la funzione, e restano
 ## nella partita perche le usa anche la run.
@@ -47,8 +46,7 @@ static func _ossigeno_alla_massa(massa: float) -> float:
 
 ## La metallicita della formula, con l'albero degli elementi (R-COS-1448, R-COS-1631, R-COS-1632): la radice quarta della
 ## somma dei metalli della run per il coefficiente dei metalli e per il fattore di resa, per la quota della classe, per
-## difetto (R-COS-550; la molto massiccia rende meta, R-COS-363). Prima dell'albero era la radice quarta del ferro, o del
-## carbonio per l'intermedia (R-COS-359).
+## difetto (R-COS-550; la molto massiccia rende meta, R-COS-363).
 static func metallicita_della_formula(p: Partita) -> NumeroGrande:
 	var metalli := AlberoDegliElementi.metalli_della_run(p)
 	if metalli.e_zero():
@@ -57,6 +55,8 @@ static func metallicita_della_formula(p: Partita) -> NumeroGrande:
 	# Gli elementi della polvere della stella dopo alzano la quota dell'intermedia (R-COS-1719 e seguenti, R-COS-1765).
 	if p.classe == Classi.INTERMEDIA:
 		quota *= EffettiDegliElementi.quota_della_polvere(p.albero)
+	# Esplosioni ricche e Gas riciclato: il fattore entra nella quota, prima del per difetto (A-COS-244).
+	quota *= p.albero.fattore_della_resa_dei_nodi(p.metallicita_totale.a_float())
 	return metalli.per(AlberoDegliElementi.COEFFICIENTE_DEI_METALLI * fattore_di_resa(p)) \
 		.potenza(R.ESPONENTE_DELLA_METALLICITA).per(quota).piu(R.MARGINE).per_difetto()
 
@@ -164,10 +164,42 @@ static func traguardi_della_metallicita(p: Partita) -> Array:
 
 ## La supernova: la metallicita va nei due contatori, gli elementi della run (per il fattore di
 ## resa) e quelli dell'esplosione nei contatori permanenti, e la run ricomincia. Restituisce cio
-## che serve al riepilogo (R-COS-738).
+## che serve al riepilogo (R-COS-738). L'ordine dei passi conta: ognuno legge cio che hanno scritto quelli prima.
 static func fai_reset(p: Partita) -> Dictionary:
 	if not p.puo_fare_reset():
 		return {}
+	var capitolo_prima := p.capitolo()
+	var intermedia := Classi.finale(p.classe) == Classi.CATTURA_LENTA
+	var riepilogo := _conta_la_run(p)
+	var guadagno: NumeroGrande = riepilogo["metallicita_guadagnata"]
+	var traguardi := _incassa_la_metallicita(p, riepilogo, guadagno)
+	_conta_i_semi(p, riepilogo, intermedia)
+	# I totali di prima di questa run: i semi della cattura rapida si danno piu sotto, quando si sa se e arrivata la
+	# Supernova magnetorotazionale, ma si contano su questi.
+	var totali_prima := p.elementi_totali.duplicate()
+	var kilonova_della_run := p.banco.kilonova_in_questa_run(p)
+	_incassa_gli_elementi(p, riepilogo, intermedia)
+	# Il resto della classe arriva solo con il suo nodo (R-COS-1651): vale per le voci e per i resti nello sfondo.
+	var resto: String = Classi.profilo(p.classe)["resto"]
+	var lasciato := AlberoDegliElementi.resto_lasciato(p.albero, resto)
+	var dal_reset := _assegna_le_voci(p, riepilogo, intermedia, traguardi, lasciato)
+	if kilonova_della_run or riepilogo.has("elementi_della_magnetorotazionale"):
+		_dai_i_semi_rapidi(p, riepilogo, totali_prima)
+	_nomina_il_collasso(riepilogo, dal_reset)
+	if lasciato:
+		p.resti.append(resto)
+	_passa_per_i_capitoli(p, riepilogo)
+	_ricorda_la_durata(p)
+	var scorta_dopo := _assegna_gli_achievement(p, riepilogo, guadagno)
+	_segna_lo_sblocco(p, riepilogo, totali_prima)
+	_prepara_lo_strato_delle_prime_stelle(p, riepilogo)
+	_comincia_la_run_dopo(p, riepilogo, capitolo_prima, scorta_dopo)
+	return riepilogo
+
+
+## I conti della run che finisce, prima di toccare i contatori: e l'inizio del riepilogo. Tiene anche i decimali dei
+## venti rimasti per la run dopo.
+static func _conta_la_run(p: Partita) -> Dictionary:
 	var fattore := fattore_di_resa(p)
 	var formula := metallicita_della_formula(p)
 	var venti := venti_della_run(p)
@@ -199,8 +231,7 @@ static func fai_reset(p: Partita) -> Dictionary:
 		righe_della_run[elemento] = p.dalle_righe[elemento].per(fattore)
 	if azoto > 0.0 and AlberoDegliElementi.elemento_aperto(p.albero, "azoto"):
 		della_run["azoto"] = NumeroGrande.da(azoto).per(fattore)
-	var capitolo_prima := p.capitolo()
-	var riepilogo := {
+	return {
 		"nome": p.nome_del_reset(),
 		"classe": p.classe,
 		"numero_run": p.numero_run,
@@ -223,6 +254,10 @@ static func fai_reset(p: Partita) -> Dictionary:
 		"novae": p.compagno.novae_della_run,
 		"litio_delle_novae": p.compagno.litio_della_run,
 	}
+
+
+## La metallicita guadagnata e il pacchetto della Ia entrano nei due contatori. Restituisce le voci dei traguardi.
+static func _incassa_la_metallicita(p: Partita, riepilogo: Dictionary, guadagno: NumeroGrande) -> Array:
 	p.metallicita_totale = Partita._intera(p.metallicita_totale.piu(guadagno))
 	p.metallicita_spendibile = Partita._intera(p.metallicita_spendibile.piu(guadagno))
 	# Il pacchetto della Ia fatta al banco a run partita entra adesso (banco.gd), con la ricetta della run.
@@ -231,20 +266,23 @@ static func fai_reset(p: Partita) -> Dictionary:
 	if riepilogo["pacchetto_della_ia"] > 0:
 		p.metallicita_totale = Partita._intera(p.metallicita_totale.piu(riepilogo["pacchetto_della_ia"]))
 		p.metallicita_spendibile = Partita._intera(p.metallicita_spendibile.piu(riepilogo["pacchetto_della_ia"]))
-	var traguardi := traguardi_della_metallicita(p)
+	return traguardi_della_metallicita(p)
+
+
+static func _conta_i_semi(p: Partita, riepilogo: Dictionary, intermedia: bool) -> void:
 	# I semi della stella dopo (R-COS-1713, R-COS-1758): la cattura lenta dell'intermedia, se e partita, e la riga del
 	# neon della stella massiccia partono con una parte di quanto la partita ha gia prodotto dei semi aperti. Si contano
 	# sui totali di prima della run, senza il fattore di resa, e solo gli elementi aperti, come nel simulatore.
 	riepilogo["semi"] = AlberoDegliElementi.solo_aperti(p.albero, EffettiDegliElementi.semi(p.albero, p.elementi_totali,
 		intermedia and p.livelli[CL.INDICE] >= 1, not intermedia and filo_del_neon_acceso(p)))
-	# I totali di prima di questa run: i semi della cattura rapida si danno piu sotto, quando si sa se e arrivata la
-	# Supernova magnetorotazionale, ma si contano su questi.
-	var totali_prima := p.elementi_totali.duplicate()
-	var kilonova_della_run := p.banco.kilonova_in_questa_run(p)
-	for elemento in della_run:
-		p._aggiungi_al_totale(elemento, della_run[elemento])
-	for elemento in esplosione:
-		p._aggiungi_al_totale(elemento, esplosione[elemento])
+
+
+## Gli elementi della run, dell'esplosione e dei semi nei contatori permanenti, e cio che arriva con loro.
+static func _incassa_gli_elementi(p: Partita, riepilogo: Dictionary, intermedia: bool) -> void:
+	for elemento in riepilogo["elementi_della_run"]:
+		p._aggiungi_al_totale(elemento, riepilogo["elementi_della_run"][elemento])
+	for elemento in riepilogo["elementi_dell_esplosione"]:
+		p._aggiungi_al_totale(elemento, riepilogo["elementi_dell_esplosione"][elemento])
 	for elemento in riepilogo["semi"]:
 		p._aggiungi_al_totale(elemento, riepilogo["semi"][elemento])
 	# La cattura lenta della galassia, dalla prima run che parte a capitolo 4 aperto, se la run non e di intermedia
@@ -265,6 +303,11 @@ static func fai_reset(p: Partita) -> Dictionary:
 	# di questa run, prima che l'album lo chiuda.
 	for elemento in p.elementi_totali:
 		p.album.elemento_nuovo(elemento)
+
+
+## Le voci degli album che il reset da. "lasciato" dice se il nodo del resto della classe e aperto. Restituisce quelle
+## di album.al_reset.
+static func _assegna_le_voci(p: Partita, riepilogo: Dictionary, intermedia: bool, traguardi: Array, lasciato: bool) -> Array:
 	# Le voci dell'intermedia che arrivano al reset per una condizione della run: la nana bianca, quella rara se il
 	# nucleo e cresciuto abbastanza (R-COS-253); il tecnezio-99 se la cattura lenta e partita (R-COS-258). Il
 	# carbonio-13 e gia arrivato durante la run, con la produzione della cattura lenta (R-COS-016).
@@ -278,7 +321,7 @@ static func fai_reset(p: Partita) -> Dictionary:
 				cattura[e] = p.quantita_prodotta(e)
 		riepilogo["cattura_lenta"] = cattura
 		# La nana bianca arriva solo con il suo nodo (R-COS-1651, R-COS-1652).
-		if AlberoDegliElementi.resto_lasciato(p.albero, Classi.profilo(p.classe)["resto"]):
+		if lasciato:
 			condizioni.append(p.nana_bianca())
 		if p.livelli[CL.INDICE] >= 1:
 			condizioni.append("Tecnezio-99")
@@ -287,31 +330,41 @@ static func fai_reset(p: Partita) -> Dictionary:
 		condizioni.append("Neon-22")
 	# La binaria a raggi X e la Supernova magnetorotazionale del capitolo 3 (esplosioni_del_capitolo_3.gd).
 	condizioni.append_array(EsplosioniDelCapitolo3.condizioni_del_reset(p))
-	# La quarta run delle prime stelle esplode davvero: da le voci della supernova (R-COS-028, prompt 93).
+	# La quarta run delle prime stelle esplode davvero: da le voci della supernova (R-COS-028).
 	if p.e_la_prima_supernova():
 		condizioni.append(Album.PRIMA_SUPERNOVA)
-	# Il resto della run aspetta il suo nodo (R-COS-1651): senza, la voce del resto non arriva.
-	var resto: String = Classi.profilo(p.classe)["resto"]
-	var lasciato := AlberoDegliElementi.resto_lasciato(p.albero, resto)
+	# Senza il nodo del resto, la voce del resto non arriva.
 	var senza := [] if lasciato else [Classi.profilo(p.classe)["voce_del_resto"]]
 	var dal_reset := p.album.al_reset(p.classe, condizioni, senza)
 	riepilogo["voci"] = p.voci_dei_venti.map(func(v): return v + " (dai venti)") + dal_reset + traguardi
 	EsplosioniDelCapitolo3.dopo_il_reset(p, dal_reset, riepilogo)
-	# I semi della cattura rapida (prompt 113): una kilonova al banco o una Supernova magnetorotazionale in questa run,
-	# e gli elementi della cattura rapida aperti partono con una parte di quanto la partita ne ha gia prodotto. Senza il
-	# fattore di resa, come i semi di sopra, e solo gli elementi aperti.
-	if kilonova_della_run or riepilogo.has("elementi_della_magnetorotazionale"):
-		var semi_rapidi := AlberoDegliElementi.solo_aperti(p.albero,
-			EffettiDegliElementi.semi(p.albero, totali_prima, false, false, true))
-		for elemento in semi_rapidi:
-			p._aggiungi_al_totale(elemento, semi_rapidi[elemento])
-			riepilogo["semi"][elemento] = riepilogo["semi"].get(elemento, NumeroGrande.zero()).piu(semi_rapidi[elemento])
-	# L'esito raro della molto massiccia: il collasso diretto da il buco nero e la metallicita normale, e il
-	# riepilogo prende il suo nome (R-COS-257, R-COS-738).
+	return dal_reset
+
+
+## I semi della cattura rapida: una kilonova al banco o una Supernova magnetorotazionale in questa run,
+## e gli elementi della cattura rapida aperti partono con una parte di quanto la partita ne ha gia prodotto. Senza il
+## fattore di resa, come i semi della stella dopo, e solo gli elementi aperti.
+static func _dai_i_semi_rapidi(p: Partita, riepilogo: Dictionary, totali_prima: Dictionary) -> void:
+	var semi_rapidi := AlberoDegliElementi.solo_aperti(p.albero,
+		EffettiDegliElementi.semi(p.albero, totali_prima, false, false, true))
+	for elemento in semi_rapidi:
+		p._aggiungi_al_totale(elemento, semi_rapidi[elemento])
+		riepilogo["semi"][elemento] = riepilogo["semi"].get(elemento, NumeroGrande.zero()).piu(semi_rapidi[elemento])
+
+
+## L'esito raro della molto massiccia: il collasso diretto da il buco nero e la metallicita normale, e il riepilogo
+## prende il suo nome (R-COS-257, R-COS-738).
+static func _nomina_il_collasso(riepilogo: Dictionary, dal_reset: Array) -> void:
 	if "Collasso diretto, senza supernova" in dal_reset:
 		riepilogo["nome"] = "Collasso diretto"
-	if lasciato:
-		p.resti.append(resto)
+
+
+## Quanti minuti e durata la run di questa classe, fino all'avviso se c'e stato.
+static func _ricorda_la_durata(p: Partita) -> void:
+	p.ultime_durate[p.classe] = (p.secondi_all_avviso if p.avviso else p.secondi_di_run) / 60.0
+
+
+static func _passa_per_i_capitoli(p: Partita, riepilogo: Dictionary) -> void:
 	# Il capitolo 4: il censimento, l'apertura, le voci dell'album Galassia e il bonus della run dopo (capitolo_4.gd).
 	Capitolo4.al_reset(p, riepilogo)
 	# Il capitolo 5: i pianeti del disco, le voci rare del disco, l'apertura e il disco protoplanetario (capitolo_5.gd).
@@ -321,7 +374,10 @@ static func fai_reset(p: Partita) -> Dictionary:
 	# Il capitolo 7: la mappa scorre con la massa che la stella ha portato al censimento (R-COS-481), poi l'apertura
 	# (capitolo_7.gd, ragnatela.gd). Prima degli achievement, come nel simulatore.
 	Capitolo7.al_reset(p, riepilogo, float((riepilogo.get("censimento", {}) as Dictionary).get("massa", 0.0)))
-	p.ultime_durate[p.classe] = (p.secondi_all_avviso if p.avviso else p.secondi_di_run) / 60.0
+
+
+## Gli achievement e gli strati 2 che vengono dai totali. Restituisce la scorta per la run dopo.
+static func _assegna_gli_achievement(p: Partita, riepilogo: Dictionary, guadagno: NumeroGrande) -> Dictionary:
 	# Gli achievement (R-COS-548), dopo i contatori e gli album, come nel simulatore.
 	var arrivati := p.achievement.al_reset(p.numero_run, guadagno, p.album,
 		func(e): return Tavola.livello(p.elementi_totali.get(e, NumeroGrande.zero()), Tavola.soglia(e)),
@@ -350,8 +406,26 @@ static func fai_reset(p: Partita) -> Dictionary:
 	# (A-COS-166): anche questo dopo gli achievement, come nel simulatore.
 	riepilogo["voci"] += Capitolo6.isotopi_verso_lo_strato_2(p)
 	riepilogo["achievement"] = p.achievement_della_run + arrivati
+	return scorta_dopo
+
+
+static func _segna_lo_sblocco(p: Partita, riepilogo: Dictionary, totali_prima: Dictionary) -> void:
+	# Il segno dello sblocco (R-COS-1892): gli elementi aperti prodotti per la prima volta in questa run, e i
+	# processi che si sono completati dall'ultima volta che il riepilogo ne ha parlato.
+	var nuovi := []
+	for e in p.elementi_totali:
+		var prima: NumeroGrande = totali_prima.get(e, NumeroGrande.zero())
+		if prima.e_zero() and not (p.elementi_totali[e] as NumeroGrande).e_zero():
+			nuovi.append(e)
+	riepilogo["elementi_nuovi"] = nuovi
+	var completi := EffettiDegliElementi.processi_completi(p.albero)
+	riepilogo["processi_completati"] = completi.filter(func(x): return not p.processi_annunciati.has(x))
+	p.processi_annunciati = completi
 	riepilogo["totale_dopo"] = p.metallicita_totale
 	riepilogo["spendibile_dopo"] = p.metallicita_spendibile
+
+
+static func _prepara_lo_strato_delle_prime_stelle(p: Partita, riepilogo: Dictionary) -> void:
 	# La supernova debole di una run delle prime stelle rende pronto lo strato dopo (R-COS-1677): l'ossigeno, poi il neon
 	# e il magnesio, il silicio, e con la quarta il ferro e la supernova da collasso. Il giocatore lo prende con un tocco
 	# nel riepilogo (Partita.prendi_il_tronco).
@@ -361,8 +435,12 @@ static func fai_reset(p: Partita) -> Dictionary:
 		var stadio := AlberoDegliElementi.stadio_delle_prime_stelle(p.albero)
 		if stadio > 0:
 			riepilogo["strato_aperto"] = AlberoDegliElementi.rendi_pronto_lo_strato(p.albero, stadio)
-			# Quale delle quattro: il riepilogo ha il suo riquadro (prompt 93).
+			# Quale delle quattro: il riepilogo ha il suo riquadro.
 			riepilogo["prima_stella"] = stadio
+
+
+static func _comincia_la_run_dopo(p: Partita, riepilogo: Dictionary, capitolo_prima: int,
+		scorta_dopo: Dictionary) -> void:
 	p._apri_il_capitolo_3()
 	# Il capitolo che questo reset apre, se ne apre uno: il riepilogo lo annuncia (R-COS-744).
 	riepilogo["capitolo_nuovo"] = p.capitolo() if p.capitolo() > capitolo_prima else 0
@@ -375,4 +453,5 @@ static func fai_reset(p: Partita) -> Dictionary:
 	p.al_reset = true
 	# La spinta della Fusione che aspetta la run nuova: il riepilogo la dice (R-COS-1323).
 	riepilogo["spinta_in_attesa"] = p.banco.spinta_in_attesa
-	return riepilogo
+	# I livelli saliti con il reset e gli elementi arrivati: l'ultimo cambiato della Tavola (R-COS-2065).
+	Tavola.segna_i_cambiamenti(p)

@@ -78,6 +78,21 @@ func prova_dei_numeri_del_simulatore() -> void:
 	_uguali_al_simulatore(l5, quinta["elementi"], "il Lampo dopo la quinta kilonova, con l'oro fuori dai totali")
 
 
+## Il riepilogo della Supernova magnetorotazionale dice solo cio che entra nei totali: un elemento chiuso nell'albero non
+## arriva (R-COS-1440), e senza nessun elemento aperto la frase non ha un elenco vuoto.
+func prova_della_magnetorotazionale_con_elementi_chiusi() -> void:
+	var p := _al_capitolo_3(60.0, {}, {})
+	p.albero.livelli["europio"] = 0
+	var riepilogo := {}
+	E3.dopo_il_reset(p, [E3.MAGNETOROTAZIONALE], riepilogo)
+	var detti: Dictionary = riepilogo["elementi_della_magnetorotazionale"]
+	controlla(not detti.has("europio") and detti.has("oro"), "il riepilogo dice solo gli elementi entrati: %s" % [detti.keys()])
+	var senza := Nomi.senza_segni(PaginaDellaFine.frase_della_magnetorotazionale({}))
+	controlla(senza.ends_with("magnetar."), "senza elementi la frase non ha l'elenco: %s" % senza)
+	var con := Nomi.senza_segni(PaginaDellaFine.frase_della_magnetorotazionale(detti))
+	controlla(con.begins_with(senza) and " Nella Tavola: " in con, "con gli elementi li dice dopo: %s" % con)
+
+
 func prova_della_binaria() -> void:
 	# La stella di neutroni si mette al posto dalla 2.3.2.
 	var p := _al_capitolo_3(60.0, {}, {NEUTRONI: 1, "Buco nero stellare": 1})

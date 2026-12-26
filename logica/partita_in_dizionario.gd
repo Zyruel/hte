@@ -1,13 +1,12 @@
 class_name PartitaInDizionario
 extends RefCounted
 ## La partita come dizionario di numeri e testi, da scrivere in JSON, e la partita riletta da un dizionario: il
-## salvataggio (salvataggio.gd) e il codice della partita (codice_della_partita.gd) passano da qui. Spostato da
-## partita.gd il 2026-11-27 (sessione 9b-3 della scaletta), quando partita.gd stava per superare gli 80 KB (R-GEN-365,
-## A-GEN-099, scelta di design: "Spazio per i capitoli"): il testo delle funzioni e quello di prima, con "p." davanti a
-## cio che e della partita.
+## salvataggio (salvataggio.gd) e il codice della partita (codice_della_partita.gd) passano da qui. Sta in un
+## file suo perche partita.gd non superi gli 80 KB (R-GEN-365, A-GEN-099, scelta di design: "Spazio per i capitoli"):
+## qui le funzioni mettono "p." davanti a cio che e della partita.
 ##
-## Sono funzioni "static", come quelle di offline.gd: non hanno uno stato loro. La partita tiene a_dizionario e
-## da_dizionario con i nomi di prima, che chiamano queste: la vista e le prove non cambiano.
+## Sono funzioni "static", come quelle di offline.gd: non hanno uno stato loro. La partita ha a_dizionario e
+## da_dizionario, che chiamano queste: la vista e le prove passano di li.
 ## Da qui si chiamano anche _intera e _apri_il_capitolo_3 della partita: in GDScript il trattino basso dice "di uso
 ## interno", non chiude la funzione, e restano nella partita perche le usa anche la run.
 
@@ -32,17 +31,23 @@ static func a_dizionario(p: Partita) -> Dictionary:
 		"avviso": p.avviso,
 		"secondi_di_run": p.secondi_di_run,
 		"numero_run": p.numero_run,
+		"vista_della_run": p.vista_della_run,
+		"gesto_insegnato": p.gesto_insegnato,
 		"metallicita_totale": p.metallicita_totale.a_dizionario(),
 		"metallicita_spendibile": p.metallicita_spendibile.a_dizionario(),
 		"prodotto": _dizionario_di_numeri(p.prodotto),
 		"speso": _dizionario_di_numeri(p.speso),
 		"speso_dal_generatore": p.speso_dal_generatore.map(func(x): return x.a_dizionario()),
 		"elementi_totali": _dizionario_di_numeri(p.elementi_totali),
+		"elementi_spesi": _dizionario_di_numeri(p.elementi_spesi),
 		"barra": p.barra.a_dizionario(),
 		"album": p.album.a_dizionario(),
 		"albero": p.albero.a_dizionario(),
 		"al_reset": p.al_reset,
+		"fine_della_run": p.fine_della_run.duplicate(true),
+		"morte_rossa_detta": p.morte_rossa_detta,
 		"secondi_all_accensione": p.secondi_all_accensione,
+		"metallicita_all_accensione": p.metallicita_all_accensione.a_dizionario(),
 		"resto_venti": p.resto_venti,
 		"dalle_righe": _dizionario_di_numeri(p.dalle_righe),
 		"achievement": p.achievement.a_dizionario(),
@@ -60,6 +65,8 @@ static func a_dizionario(p: Partita) -> Dictionary:
 		"resti": p.resti.duplicate(),
 		"compagno": p.compagno.a_dizionario(),
 		"capitolo_aperto": p.capitolo_aperto,
+		"processi_annunciati": p.processi_annunciati.duplicate(),
+		"passaggi_visti": p.passaggi_visti.duplicate(),
 		"banco": p.banco.a_dizionario(),
 		"prologo": p.prologo.a_dizionario(),
 		"censimento": p.censimento.a_dizionario(),
@@ -78,12 +85,25 @@ static func a_dizionario(p: Partita) -> Dictionary:
 		"isotopi_del_sole_all_arrivo": p.isotopi_del_sole_all_arrivo.duplicate(),
 		"polvere_della_chiusura_del_sole": p.polvere_della_chiusura_del_sole,
 		"polvere_dal_sole": p.polvere_dal_sole,
+		"tavola": {"vista": p.tavola_vista.duplicate(), "ultimo": p.tavola_ultimo},
 	}
 	return d
 
 
+## L'ordine dei passi conta: alcuni leggono cio che i passi prima hanno gia messo nella partita.
 static func da_dizionario(d: Dictionary) -> Partita:
 	var p := Partita.new()
+	_leggi_la_run(p, d)
+	_leggi_album_e_achievement(p, d)
+	_leggi_scorte_e_classe(p, d)
+	_leggi_i_capitoli(p, d)
+	_leggi_il_sole(p, d)
+	_completa_il_caricamento(p, d)
+	return p
+
+
+## La run di adesso e i contatori: livelli, metallicita, elementi.
+static func _leggi_la_run(p: Partita, d: Dictionary) -> void:
 	p.fase = int(d.get("fase", 0)) as Partita.Fase
 	p.idrogeno_dei_tap = float(d.get("idrogeno_dei_tap", 0.0))
 	var salvati: Array = d.get("livelli", [])
@@ -92,19 +112,36 @@ static func da_dizionario(d: Dictionary) -> Partita:
 	p.avviso = bool(d.get("avviso", false))
 	p.secondi_di_run = float(d.get("secondi_di_run", 0.0))
 	p.numero_run = int(d.get("numero_run", 1))
+	# La Run a due viste (R-COS-1979): un salvataggio di prima si apre sulla vista stella, e con almeno un reset il gesto
+	# conta come imparato, perche chi ha gia giocato non va portato negli strati da solo (R-COS-1978).
+	p.vista_della_run = int(d.get("vista_della_run", 0))
+	p.gesto_insegnato = bool(d.get("gesto_insegnato", p.numero_run > 1))
 	# Un salvataggio di prima della 1.1.5 puo avere 3,9999999999999996 al posto di 4: si riporta all'intero.
 	p.metallicita_totale = Partita._intera(NumeroGrande.da_dizionario(d.get("metallicita_totale", {})))
 	p.metallicita_spendibile = Partita._intera(NumeroGrande.da_dizionario(d.get("metallicita_spendibile", {})))
+	# Un salvataggio di prima non ha la metallicita dell'accensione: a stella accesa vale il totale che ha.
+	if d.has("metallicita_all_accensione"):
+		p.metallicita_all_accensione = NumeroGrande.da_dizionario(d["metallicita_all_accensione"])
+	elif p.fase == Partita.Fase.ACCESA:
+		p.metallicita_all_accensione = p.metallicita_totale
 	p.prodotto = _numeri_da_dizionario(d.get("prodotto", {}))
 	p.speso = _numeri_da_dizionario(d.get("speso", {}))
 	var spese: Array = d.get("speso_dal_generatore", [])
 	for k in mini(spese.size(), p.speso_dal_generatore.size()):
 		p.speso_dal_generatore[k] = NumeroGrande.da_dizionario(spese[k])
 	p.elementi_totali = _numeri_da_dizionario(d.get("elementi_totali", {}))
+	# Un salvataggio di prima dei consumi non li ha: nessun elemento speso (R-COS-1894).
+	p.elementi_spesi = _numeri_da_dizionario(d.get("elementi_spesi", {}))
+
+
+## La barra, gli album, l'albero, gli achievement, gli eventi e il tocco.
+static func _leggi_album_e_achievement(p: Partita, d: Dictionary) -> void:
 	p.barra = VociDellaBarra.da_dizionario(d.get("barra", {}))
 	p.album = Album.da_dizionario(d.get("album", {}))
 	p.albero = Albero.da_dizionario(d.get("albero", {}))
 	p.al_reset = bool(d.get("al_reset", false))
+	p.fine_della_run = PaginaDellaFine.aggiornata((d.get("fine_della_run", {}) as Dictionary).duplicate(true))
+	p.morte_rossa_detta = bool(d.get("morte_rossa_detta", false))
 	p.secondi_all_accensione = float(d.get("secondi_all_accensione", 0.0))
 	p.resto_venti = float(d.get("resto_venti", 0.0))
 	p.dalle_righe = _numeri_da_dizionario(d.get("dalle_righe", {}))
@@ -129,6 +166,10 @@ static func da_dizionario(d: Dictionary) -> Partita:
 		for elemento in p.elementi_totali.keys() + p.prodotto.keys():
 			if not elemento in p.album.elementi_visti:
 				p.album.elementi_visti.append(elemento)
+
+
+## Le scorte per la run, la classe, le durate e i resti delle stelle chiuse.
+static func _leggi_scorte_e_classe(p: Partita, d: Dictionary) -> void:
 	p.scorta = _numeri_da_dizionario(d.get("scorta", {}))
 	# Un salvataggio di prima della 1.1.7 non ha la scorta del litio: zero.
 	if d.has("elio_dal_litio"):
@@ -149,10 +190,22 @@ static func da_dizionario(d: Dictionary) -> Partita:
 	else:
 		for i in p.numero_run - 1:
 			p.resti.append("stella di neutroni")
-	# Il capitolo 3 (prompt 78): una partita di prima della 2.3.0 che ha gia i tre resti e la soglia lo apre qui.
+
+
+## I capitoli dal 3 in poi e cio che vive con loro, piu il prologo, il banco e cio che il giocatore ha gia visto.
+static func _leggi_i_capitoli(p: Partita, d: Dictionary) -> void:
+	# Il capitolo 3: una partita di prima della 2.3.0 che ha gia i tre resti e la soglia lo apre qui.
 	if d.has("compagno"):
 		p.compagno = Compagno.da_dizionario(d["compagno"])
 	p.capitolo_aperto = capitolo_aperto_del_salvataggio(d)
+	# I processi gia annunciati (R-COS-1892): un salvataggio di prima non ha la chiave, e i processi che ha gia completi non si
+	# annunciano come nuovi.
+	p.processi_annunciati = (d["processi_annunciati"] as Array).duplicate() if d.has("processi_annunciati") \
+		else EffettiDegliElementi.processi_completi(p.albero)
+	# I passaggi della discesa gia visti (R-COS-1940): un salvataggio di prima non ha la chiave, e le zone che ha gia accese
+	# non si animano tutte insieme.
+	p.passaggi_visti = (d["passaggi_visti"] as Array).duplicate() if d.has("passaggi_visti") \
+		else AlberoDegliElementi.passaggi_aperti(p.albero)
 	p.banco = Banco.da_dizionario(d.get("banco", {}))
 	# Il prologo (R-GEN-422): un salvataggio di una versione senza prologo non ha la sua chiave. Quella partita il
 	# prologo lo ha gia fatto, e una finestra chiedera una volta se guardarlo.
@@ -172,6 +225,10 @@ static func da_dizionario(d: Dictionary) -> Partita:
 	# sono le condizioni.
 	p.ragnatela = Ragnatela.da_dizionario(d.get("ragnatela", {}))
 	p.finale = Finale.da_dizionario(d.get("finale", {}))
+
+
+## La run del Sole, la pagina fissa e la polvere.
+static func _leggi_il_sole(p: Partita, d: Dictionary) -> void:
 	p.e_la_run_del_sole = bool(d.get("e_la_run_del_sole", false))
 	p.sole_fatto = bool(d.get("sole_fatto", false))
 	p.classe_prima_del_sole = String(d.get("classe_prima_del_sole", Classi.MASSICCIA))
@@ -190,14 +247,26 @@ static func da_dizionario(d: Dictionary) -> Partita:
 		p.isotopi_del_sole_all_arrivo[v] = float(arrivo[v])
 	p.polvere_della_chiusura_del_sole = float(d.get("polvere_della_chiusura_del_sole", -1.0))
 	p.polvere_dal_sole = float(d.get("polvere_dal_sole", 0.0))
+
+
+## Cio che si ricava da quanto si e appena letto.
+static func _completa_il_caricamento(p: Partita, d: Dictionary) -> void:
 	# I livelli della tavola vengono dai totali appena letti.
 	p.aggiorna_righe()
+	# La Tavola vista l'ultima volta (R-COS-2065): un salvataggio di prima non la ha, e quella di adesso vale come vista.
+	if d.has("tavola"):
+		var tavola: Dictionary = d["tavola"]
+		p.tavola_vista = {}
+		for elemento in tavola.get("vista", {}):
+			p.tavola_vista[elemento] = int(tavola["vista"][elemento])
+		p.tavola_ultimo = String(tavola.get("ultimo", "idrogeno"))
+	else:
+		Tavola.ricorda_la_tavola(p)
 	# Un salvataggio che ha gia passato la soglia della nana rossa senza averla (di prima della 2.2.2).
 	ResetDellaPartita.traguardi_della_metallicita(p)
-	return p
 
 
-## Il capitolo aperto di un salvataggio. Dal prompt 81 e un numero, "capitolo_aperto"; un salvataggio di prima ha i
+## Il capitolo aperto di un salvataggio. E un numero, "capitolo_aperto"; un salvataggio di prima ha i
 ## quattro booleani "capitolo_3_aperto" ... "capitolo_6_aperto", e il capitolo aperto e il piu avanti che dice vero.
 ## Uno di prima della 2.3.0 non ha nemmeno quelli: parte da 0, e il capitolo 3 lo apre poi _apri_il_capitolo_3.
 static func capitolo_aperto_del_salvataggio(d: Dictionary) -> int:

@@ -1,9 +1,9 @@
 class_name ToccoASchermo
 extends Control
-## Il tocco sulla stella accesa, a schermo, con i nodi del Tocco (logica/tocco.gd): in una fascia in
-## fondo alla scena della stella la riserva di gas (dieci pallini) e la barra del calore del nucleo; sopra
-## la stella le scritte di cio che il tocco ha dato; con la Pulsazione, attorno alla stella, l'anello che si
-## chiude nel momento in tempo. La stella che pulsa e si gonfia la disegna stella.gd. E vista: i numeri li dice la logica, qui si disegnano (R-GEN-327).
+## Il tocco sulla stella accesa, a schermo, con i nodi del Tocco (logica/tocco.gd): sopra la stella le scritte di cio che
+## il tocco ha dato; con la Compressione del nucleo il calore ad arco al bordo del cuore, che e la cosa che si
+## scalda (R-COS-1976); con la Pulsazione, attorno alla stella, l'anello che si chiude nel momento in tempo. La stella che
+## pulsa e si gonfia la disegna stella_solida.gd. E vista: i numeri li dice la logica, qui si disegnano (R-GEN-327).
 ##
 ## Non prende i tocchi (MOUSE_FILTER_IGNORE): il dito arriva all'area della stella sotto, che chiama
 ## Partita.tocca. Si ridisegna solo quando cambia qualcosa che si vede (R-GEN-320).
@@ -11,7 +11,6 @@ extends Control
 ## Le scritte del gas si sommano: tocchi piu vicini di questi secondi fanno una scritta sola.
 const SOMMA_DEL_GAS := 0.6
 const C_VUOTO := Color("#33456f")
-const C_GAS := Color("#8d9bbd")
 const C_CALDO := Color("#ff9a3c")
 ## Verde quando il calore da il bonus pieno: la zona giusta.
 const C_PIENO := Color("#7fd36b")
@@ -23,10 +22,20 @@ const C_ANELLO := Color("#c9d6ff")
 const ANTICIPO_DELL_ANELLO := 1.5
 ## Quanto e largo l'anello quando compare, in raggi della stella stretta.
 const LARGHEZZA_DI_PARTENZA := 1.8
+## L'arco del calore: quanto e spesso, quanto e lungo nella vista stella e nella vista strati, in punti del disegno.
+const SPESSORE_DELL_ARCO := 14.0
+const LUNGHEZZA_DELL_ARCO := [280.0, 500.0]
+## Senza la stella in 3D (la run del Sole) il cuore non si vede: l'arco sta dentro il disco, a questa parte del raggio.
+const ARCO_SENZA_IL_CUORE := 0.6
 
 var partita: Partita
 ## Le scritte salgono dal disegno degli eventi, che sa gia farle (EventiASchermo.scritta).
 var eventi_a_schermo: EventiASchermo
+## L'arco del calore con la stella in 3D, in pixel della scena: centro, raggio e lunghezza li scrive la Run
+## (run_a_due_viste.gd), che li muove con la camera.
+var centro_dell_arco := Vector2.ZERO
+var raggio_dell_arco := 0.0
+var lunghezza_dell_arco: float = LUNGHEZZA_DELL_ARCO[0]
 ## Quello che si vede adesso: se cambia, si ridisegna.
 var _visto := []
 ## Il gas dei tocchi vicini, sommato in una scritta, e da quanto e arrivato l'ultimo.
@@ -52,10 +61,11 @@ func _attivo() -> bool:
 func _process(delta: float) -> void:
 	_dall_ultimo_gas += delta
 	var t := partita.tocco
-	# La riserva si vede a tocchi interi; il calore a passi di 1 su 100: basta all'occhio.
+	# Il gas di un tocco cambia solo con il livello o con il fluoro; il calore a passi di 1 su 100: basta all'occhio.
 	# L'anello si muove a ogni fotogramma: conta il suo raggio a pixel interi, e se e in tempo.
-	var adesso := [_attivo(), floori(t.riserva), roundi(t.calore), t.gonfiore > 0.0,
-		roundi(_raggio_dell_anello()), t.in_tempo()]
+	# Il gonfiore a passi di un decimo di secondo, perche l'arco si svuoti; l'arco segue la camera.
+	var adesso := [_attivo(), roundi(t.calore), ceili(t.gonfiore * 10.0), roundi(_raggio_dell_anello()), t.in_tempo(),
+		roundi(_centro_dell_arco().y), roundi(_raggio_dell_arco()), roundi(eventi_a_schermo.quanto_dentro * 100.0)]
 	if adesso != _visto:
 		_visto = adesso
 		queue_redraw()
@@ -89,31 +99,12 @@ func _mostra_esito(esito: Dictionary) -> void:
 
 # ---------- il disegno ----------
 
-## L'altezza della fascia in fondo alla scena della stella (R-COS-835).
-const ALTEZZA_DELLA_FASCIA := 64.0
-
-
-## La fascia scura in fondo alla scena, larga quanto lo schermo, con la riserva di gas e la barra del
-## calore (R-COS-835): niente disegnato sopra la stella.
 func _draw() -> void:
 	if not _attivo():
 		return
-	var t := partita.tocco
 	_disegna_anello()
-	var font := get_theme_default_font()
-	var cima := size.y - ALTEZZA_DELLA_FASCIA
-	draw_rect(Rect2(0.0, cima, size.x, ALTEZZA_DELLA_FASCIA), Color(Stile.C_BARRA, 0.88))
-	var mezzo := cima + ALTEZZA_DELLA_FASCIA / 2.0
-	var x := 20.0
-	if partita.albero.livello("tocco_gas") > 0:
-		x = _scrivi(font, "Gas", x, mezzo, Stile.C_SPENTO) + 12.0
-		# Dieci pallini: pieni i tocchi della riserva.
-		for i in int(Tocco.RISERVA_MASSIMA):
-			var c := C_GAS if i < floori(t.riserva) else C_VUOTO
-			draw_circle(Vector2(x + 8.0 + i * 21.0, mezzo), 8.0, c)
-		x += 21.0 * Tocco.RISERVA_MASSIMA + 20.0
 	if partita.albero.livello("tocco_calore") > 0:
-		_disegna_calore(font, x, mezzo)
+		_disegna_il_calore()
 
 
 ## Il raggio dell'anello della Pulsazione, in pixel della scena; 0 se non si vede. L'anello compare
@@ -133,45 +124,61 @@ func _raggio_dell_anello() -> float:
 
 
 ## L'anello che si chiude attorno alla stella, con la Pulsazione: sottile e chiaro mentre arriva, piu
-## spesso e verde quando il tocco e in tempo.
+## spesso e verde quando il tocco e in tempo. Segue il bordo della stella, e svanisce entrando negli strati, dove la
+## stella non si vede intera.
 func _disegna_anello() -> void:
 	var raggio := _raggio_dell_anello()
-	if raggio <= 0.0:
+	var si_vede := 1.0 - smoothstep(0.0, 0.45, eventi_a_schermo.quanto_dentro if eventi_a_schermo.stella_in_3d else 0.0)
+	if raggio <= 0.0 or si_vede <= 0.0:
 		return
 	var in_tempo := partita.tocco.in_tempo()
-	draw_arc(eventi_a_schermo.centro, raggio, 0.0, TAU, 72, C_PIENO if in_tempo else Color(C_ANELLO, 0.85),
-		6.0 if in_tempo else 3.0, true)
+	var colore := C_PIENO if in_tempo else Color(C_ANELLO, 0.85)
+	colore.a *= si_vede
+	draw_arc(eventi_a_schermo.centro, raggio, 0.0, TAU, 72, colore, 6.0 if in_tempo else 3.0, true)
 
 
-## Scrive un testo piccolo centrato in altezza su "mezzo"; restituisce dove finisce.
-func _scrivi(font: Font, testo: String, x: float, mezzo: float, colore: Color) -> float:
-	var misura := font.get_string_size(testo, HORIZONTAL_ALIGNMENT_LEFT, -1, Stile.CARATTERE_PICCOLO)
-	draw_string(font, Vector2(x, mezzo + misura.y * 0.3), testo, HORIZONTAL_ALIGNMENT_LEFT, -1,
-		Stile.CARATTERE_PICCOLO, colore)
-	return x + misura.x
+func _centro_dell_arco() -> Vector2:
+	return centro_dell_arco if eventi_a_schermo.stella_in_3d else eventi_a_schermo.centro
 
 
-## La barra del calore: piena da sinistra, con un segno dove il bonus diventa pieno; rossa e vuota
-## mentre la stella e gonfia. A destra il bonus di adesso, "+8%" (R-COS-835).
-func _disegna_calore(font: Font, x: float, mezzo: float) -> void:
+func _raggio_dell_arco() -> float:
+	return raggio_dell_arco if eventi_a_schermo.stella_in_3d else eventi_a_schermo.raggio * ARCO_SENZA_IL_CUORE
+
+
+## Il calore del nucleo, un arco al bordo del cuore (R-COS-1976): fuori nella vista stella, dentro negli strati. Arancio sotto il segno dove il bonus
+## diventa pieno, verde sopra, con la fine rossa; accanto il bonus di adesso ("+8%"). Con la stella gonfia e rosso, dice
+## "Gonfia" e si svuota fino alla fine del gonfiore.
+func _disegna_il_calore() -> void:
+	var raggio := _raggio_dell_arco()
+	if raggio <= 0.0:
+		return
 	var t := partita.tocco
 	var gonfia := t.gonfiore > 0.0
-	x = _scrivi(font, "Gonfia" if gonfia else "Calore", x, mezzo, C_GONFIO if gonfia else Stile.C_SPENTO) + 12.0
-	# Il bonus: il fattore del calore che la logica da alle fusioni, scritto in per cento.
-	var bonus := "+%d%%" % roundi((t.fattore_del_calore(partita.albero) - 1.0) * 100.0)
-	var larga_bonus := font.get_string_size("+30%", HORIZONTAL_ALIGNMENT_LEFT, -1, Stile.CARATTERE_PICCOLO).x
-	var larga := maxf(size.x - x - larga_bonus - 36.0, 40.0)
-	var alta := 16.0
-	var dove := Vector2(x, mezzo - alta / 2.0)
-	draw_rect(Rect2(dove, Vector2(larga, alta)), C_VUOTO)
+	var centro := _centro_dell_arco()
+	var lunghezza: float = lunghezza_dell_arco if eventi_a_schermo.stella_in_3d else LUNGHEZZA_DELL_ARCO[0]
+	# Con la scala grande lo schermo e piu stretto: l'arco si accorcia, perche la scritta del bonus ci stia accanto.
+	lunghezza = minf(lunghezza, get_viewport_rect().size.x - 180.0)
+	var ampiezza := minf(lunghezza / raggio, PI)
+	var da := -PI / 2.0 - ampiezza / 2.0
+	var a := da + ampiezza
+	draw_arc(centro, raggio, da, a, 48, Stile.C_OMBRA, SPESSORE_DELL_ARCO + 6.0, true)
+	draw_arc(centro, raggio, da, a, 48, C_VUOTO, SPESSORE_DELL_ARCO, true)
 	if gonfia:
-		# Mentre e gonfia la barra si svuota in rosso: quanto manca alla fine del gonfiore.
-		draw_rect(Rect2(dove, Vector2(larga * t.gonfiore / Tocco.SECONDI_DI_GONFIORE, alta)), C_GONFIO)
+		draw_arc(centro, raggio, da, da + ampiezza * t.gonfiore / Tocco.SECONDI_DI_GONFIORE, 48, C_GONFIO,
+			SPESSORE_DELL_ARCO, true)
 	else:
 		var quota := t.calore / Tocco.CALORE_MASSIMO
-		draw_rect(Rect2(dove, Vector2(larga * quota, alta)), C_PIENO if t.calore >= Tocco.CALORE_PIENO else C_CALDO)
+		if quota > 0.0:
+			draw_arc(centro, raggio, da, da + ampiezza * quota, 48,
+				C_PIENO if t.calore >= Tocco.CALORE_PIENO else C_CALDO, SPESSORE_DELL_ARCO, true)
 		# Il segno del bonus pieno e la fine rossa: oltre, la stella si gonfia.
-		var segno := larga * Tocco.CALORE_PIENO / Tocco.CALORE_MASSIMO
-		draw_line(dove + Vector2(segno, -3.0), dove + Vector2(segno, alta + 3.0), Stile.C_INCHIOSTRO, 2.0)
-		draw_rect(Rect2(dove + Vector2(larga - 6.0, 0.0), Vector2(6.0, alta)), C_GONFIO)
-	_scrivi(font, bonus, x + larga + 14.0, mezzo, Stile.C_INCHIOSTRO)
+		var segno := Vector2.from_angle(da + ampiezza * Tocco.CALORE_PIENO / Tocco.CALORE_MASSIMO)
+		draw_line(centro + segno * (raggio - SPESSORE_DELL_ARCO), centro + segno * (raggio + SPESSORE_DELL_ARCO),
+			Stile.C_INCHIOSTRO, 3.0, true)
+		draw_arc(centro, raggio, a - 8.0 / raggio, a, 6, C_GONFIO, SPESSORE_DELL_ARCO, true)
+	var scritta := "Gonfia" if gonfia else "+%d%%" % roundi((t.fattore_del_calore(partita.albero) - 1.0) * 100.0)
+	var font := get_theme_default_font()
+	var dove := centro + Vector2.from_angle(a) * raggio + Vector2(14.0, 8.0)
+	draw_string_outline(font, dove, scritta, HORIZONTAL_ALIGNMENT_LEFT, -1, Stile.CARATTERE_PICCOLO, 8, Stile.C_OMBRA)
+	draw_string(font, dove, scritta, HORIZONTAL_ALIGNMENT_LEFT, -1, Stile.CARATTERE_PICCOLO,
+		C_GONFIO if gonfia else Stile.C_INCHIOSTRO)

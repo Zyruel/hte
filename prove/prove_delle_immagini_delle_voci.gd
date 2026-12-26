@@ -108,10 +108,32 @@ func prova_del_modello_del_nucleo() -> void:
 	for c in m.get_node("gira").get_children():
 		conti.append((c as MultiMeshInstance3D).multimesh.instance_count)
 	controlla(conti == [92, 146], "L'uranio ha 92 protoni e 146 neutroni (%s)" % [conti])
+	# Ogni pallina ha il suo orlo scuro: il rosso dei protoni sulla fascia rossa degli album si legge con quello.
+	for c in m.get_node("gira").get_children():
+		var orli := c.find_children("*", "MultiMeshInstance3D", true, false)
+		var palline := (c as MultiMeshInstance3D).multimesh.instance_count
+		controlla(orli.size() == 1 and (orli[0] as MultiMeshInstance3D).multimesh.instance_count == palline,
+			"Ogni pallina del nucleo ha il suo orlo")
+		for orlo: MultiMeshInstance3D in orli:
+			var colori: PackedColorArray = orlo.multimesh.mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
+			controlla(colori[0].to_html(false) == Stile.C_ORLO_DEI_NUCLEONI.to_html(false),
+				"L'orlo ha il colore dell'orlo dei nucleoni (#%s)" % colori[0].to_html(false))
+	# Si guarda la costante, non la misura delle istanze, che senza schermo non si legge. Le due sfere hanno i vertici
+	# spostati a caso, di 0,05 la pallina e di 0,06 l'orlo: oltre il loro rapporto l'orlo esce tutto attorno.
+	controlla(Stile.PALLINA_DEL_NUCLEO_CON_L_ORLO > 1.05 / 0.94, "L'orlo e piu grande della pallina che cerchia")
+	controlla(_contrasto(Stile.C_ORLO_DEI_NUCLEONI, Stile.C_DELL_ALBUM["Isotopi"]) > 1.5,
+		"L'orlo dei nucleoni si vede sulla fascia degli Isotopi")
 	m.free()
 	var h := ImmagineDellaVoce.modello(FormeDelleVoci.dell_elemento("idrogeno"))
 	controlla(h.get_node("gira").get_child_count() == 1, "L'idrogeno ha un protone e nessun neutrone")
 	h.free()
+
+
+## Quanto due colori pieni si staccano: il rapporto tra le loro luminanze, da 1 (uguali) a 21 (nero e bianco).
+func _contrasto(uno: Color, altro: Color) -> float:
+	var a := uno.srgb_to_linear().get_luminance()
+	var b := altro.srgb_to_linear().get_luminance()
+	return (maxf(a, b) + 0.05) / (minf(a, b) + 0.05)
 
 
 ## Il raggio del nucleo cresce con la radice cubica dei nucleoni, come nei nuclei veri (scelta di design): dal

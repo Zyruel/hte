@@ -68,8 +68,9 @@ static func condizioni(p: Partita) -> Dictionary:
 			and p.album.copie_di(TERRA) > 0,
 		# Il capitolo 7: nelle run che cominciano con almeno un nodo ammasso sulla mappa, sulla stella accesa di ogni
 		# classe, fino alla chiusura (R-COS-897). La mappa cambia solo al reset, quindi gli ammassi di adesso sono quelli
-		# dell'inizio della run. Dalla decade 11 dell'orologio la mappa e ferma e lo Scontro non compare piu (R-COS-658).
-		SCONTRO: p.fase == Partita.Fase.ACCESA and p.aperto_il_capitolo(7) and not p.finale.mappa_ferma() 			and not p.ragnatela.ammassi(Capitolo7.livelli_dei_nodi(p)).is_empty(),
+		# dell'inizio della run. Dalla decade 11 i filamenti sono fermi, ma lo Scontro torna sulla mappa che ha un
+		# ammasso e spinge gli ammassi con il flusso della run (R-COS-1837, prompt 117).
+		SCONTRO: p.fase == Partita.Fase.ACCESA and p.aperto_il_capitolo(7) 			and not p.ragnatela.ammassi(Capitolo7.livelli_dei_nodi(p)).is_empty(),
 	}
 	# Un evento il cui nodo non e comprato non compare (R-COS-1451).
 	for nome in condizioni:
@@ -229,6 +230,8 @@ static func _frammenti_del_raggio(p: Partita) -> Array:
 		if figlio != "" and p.album.caso.randf() < _probabilita_della_riga(p, elemento):
 			p.album.copia_dell_elemento(figlio)
 			arrivati.append(figlio)
+	# Le copie nuove cambiano la Tavola (R-COS-2065).
+	Tavola.segna_i_cambiamenti(p)
 	return arrivati
 
 

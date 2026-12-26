@@ -35,6 +35,10 @@ func prova_dei_numeri_della_mappa() -> void:
 	controlla(Capitolo7.VOCI_DEL_CENSIMENTO == n["voci_del_censimento"], "le voci uniche")
 	controlla(vicini(Ragnatela.PASSO_DEI_NODI, n["passo_dei_nodi"]), "il passo dei nodi")
 	controlla(vicini(Ragnatela.SPINTA_DELLO_SCONTRO, n["spinta_dello_scontro_in_flussi"]), "la spinta dello scontro")
+	# La mappa spinta dall'albero (prompt 117): accesa di base, con l'attrazione a mappa ferma.
+	controlla(n["mappa_spinta"] and n["attrazione_a_mappa_ferma"], "il simulatore ha la mappa spinta accesa di base")
+	controlla(vicini(Ragnatela.PASSO_DEI_NODI, n["passo_dell_attrazione"]), "il passo di Alone in crescita")
+	controlla(vicini(Albero.COSTO_DAL_QUARTO, n["costo_dal_quarto"]), "il costo dal quarto livello")
 	# Le voci dell'album sono quelle del simulatore, con lo Scontro tra ammassi.
 	var nell_album: Array = DatiDegliAlbum.VOCI.filter(func(v): return v["album"] == "Ragnatela cosmica").map(func(v): return v["nome"])
 	for v in n["voci"]:
@@ -48,13 +52,28 @@ func prova_della_partita_del_frettoloso() -> void:
 	var run: Array = caso("capitolo_7/partita_del_frettoloso")
 	controlla(run.size() > 20, "il frettoloso gioca il capitolo 7: %d reset" % run.size())
 	controlla(run[0]["si_apre_il_capitolo_7"], "il primo reset apre il capitolo")
-	controlla(run[-1]["si_apre_il_finale"], "l'ultimo da Laniakea")
+	controlla(run.any(func(x): return x["si_apre_il_finale"]), "un reset da Laniakea")
+	# La partita va oltre Laniakea, fino a qualche reset a mappa ferma (prompt 117, R-COS-1840): la mappa ferma dalla
+	# decade 11, e i nodi accesi continuano a cadere.
+	controlla(run[-1]["mappa_ferma"], "la partita arriva alla mappa ferma")
+	controlla(run.filter(func(x): return x["mappa_ferma"]).size() >= 5, "almeno cinque reset a mappa ferma")
 	var r := Ragnatela.new()
+	var finale_aperto := false
+	var ferma_con_attrazione := 0
 	for k in range(1, run.size()):
 		var x: Dictionary = run[k]
 		var dove := "run %d" % int(x["run"])
 		r.filamento_scelto = -1 if x["filamento"] == null else int(x["filamento"])
-		var esito := r.al_reset(float(x["flusso"]), x["livelli"], int(x["scontri"]))
+		# Il flusso della run e la massa che la stella porta al censimento, anche a mappa ferma: il simulatore la mette a 0
+		# solo nel flusso dei filamenti.
+		var flusso := float(x["massa_al_censimento"])
+		controlla(x["mappa_ferma"] or vicini(flusso, float(x["flusso"]), 1e-9), "%s, il flusso e la massa della stella" % dove)
+		var esito := r.al_reset(flusso, x["livelli"], int(x["scontri"]), bool(x["mappa_ferma"]))
+		if x["mappa_ferma"]:
+			controlla(vicini(r.ultimo_flusso, 0.0) and vicini(float(x["flusso"]), 0.0), "%s, a mappa ferma i filamenti non portano massa" % dove)
+			for n in x["massa_da_fuori"]:
+				if float(x["massa_da_fuori"][n]) > 0.0:
+					ferma_con_attrazione += 1
 		for nodo in Ragnatela.NODI:
 			controlla(vicini(r.massa_dei_nodi[nodo], float(x["massa_dei_nodi"][nodo]), 1e-9),
 				"%s, massa del %s: %s invece di %s" % [dove, nodo, r.massa_dei_nodi[nodo], x["massa_dei_nodi"][nodo]])
@@ -71,8 +90,12 @@ func prova_della_partita_del_frettoloso() -> void:
 		var attese: Array = x["voci_date"]
 		var mie: Array = esito["voci_date"]
 		controlla(attese.slice(0, mie.size()) == mie, "%s, voci della mappa %s invece di %s" % [dove, mie, attese])
-		for v in attese.slice(mie.size()):
-			controlla(v in FUORI_DALLA_MAPPA, "%s, la voce %s viene da fuori la mappa" % [dove, v])
+		# Dopo il reset che apre il finale arrivano anche le voci dell'orologio: non sono della mappa.
+		if not finale_aperto:
+			for v in attese.slice(mie.size()):
+				controlla(v in FUORI_DALLA_MAPPA, "%s, la voce %s viene da fuori la mappa" % [dove, v])
+		if bool(x["si_apre_il_finale"]):
+			finale_aperto = true
 		controlla(esito["laniakea"] == bool(x["si_apre_il_finale"]), "%s, Laniakea" % dove)
 		# La galassia ellittica al banco, come il giocatore simulato: due galassie a disco del nodo di casa.
 		if x["ellittica"]:
@@ -80,6 +103,115 @@ func prova_della_partita_del_frettoloso() -> void:
 			r.dischi_di_casa_consumati += Ragnatela.COPIE_PER_L_ELLITTICA
 		controlla(vicini(Capitolo7.bonus_dell_album(int(x["strati_ragnatela"])), float(x["bonus_prossima"])), "%s, il bonus" % dove)
 	controlla(r.laniakea, "alla fine Laniakea")
+	controlla(ferma_con_attrazione > 0, "a mappa ferma un nodo acceso attira ancora massa da fuori (R-COS-1840)")
+
+
+# ---------- la mappa spinta dall'albero (prompt 117, R-COS-1836 - R-COS-1840) ----------
+
+## Che cosa fanno i sei livelli, contro le funzioni del simulatore: la quota del filamento toccato, le soglie e la galassia
+## a disco, l'attrazione da fuori la mappa con Alone in crescita.
+func prova_dei_sei_livelli() -> void:
+	var righe: Array = caso("capitolo_7/effetti_dei_livelli")
+	controlla(righe.size() == 7, "i livelli vanno da 0 a 6")
+	for x in righe:
+		var l := int(x["livello"])
+		var dove := "livello %d" % l
+		controlla(vicini(Ragnatela.quota_del_filamento({"flusso_guidato": l}), float(x["quota_del_filamento"])), "%s, la quota del filamento" % dove)
+		var soglie := Ragnatela.soglie_dei_nodi({"pozzi_di_materia_oscura": l})
+		controlla(vicini(float(soglie[0]) / Ragnatela.SOGLIA_DI_GRUPPO, float(x["soglie"])), "%s, la soglia di gruppo" % dove)
+		controlla(vicini(float(soglie[1]) / Ragnatela.SOGLIA_DI_AMMASSO, float(x["soglie"])), "%s, la soglia di ammasso" % dove)
+		controlla(vicini(Ragnatela.cala(l), float(x["disco"])), "%s, la galassia a disco" % dove)
+		controlla(vicini(Ragnatela.attrazione_per_i_livelli({"alone_in_crescita": l}), float(x["attrazione"])), "%s, l'attrazione" % dove)
+	# I livelli sono sei, per i tre nodi e per il nodo nuovo, e costano come dice il simulatore (R-COS-1838).
+	for id in ["flusso_guidato", "pozzi_di_materia_oscura", "galassie_che_cadono", "alone_in_crescita"]:
+		controlla(Albero.livello_massimo(id) == 6, "%s ha sei livelli" % id)
+		controlla(Albero.costi_del_nodo(id) == [52, 103, 207, 311, 467, 701], "%s costa 52, 103, 207, 311, 467 e 701: %s" % [id, Albero.costi_del_nodo(id)])
+	# La B del capitolo 7 non cambia con i livelli in piu e con il nodo nuovo (R-COS-1838): i primi tre costi sono quelli di prima.
+	var parti := 0
+	for p in [1, 2, 4]:
+		parti += p
+	var base := Albero.base_dei_costi(7)
+	controlla(Albero.costi_del_nodo("flusso_guidato").slice(0, 3) == [int(floorf(base + 0.5)), int(floorf(2.0 * base + 0.5)),
+		int(floorf(4.0 * base + 0.5))], "i primi tre costi sono 1, 2 e 4 volte la B (%s)" % base)
+
+
+## Alone in crescita al reset: l'attrazione da fuori la mappa per 1,25 a livello, entro la soglia di ammasso.
+func prova_di_alone_in_crescita() -> void:
+	var senza := Ragnatela.new()
+	senza.massa_dei_nodi["vicino"] = 5000.0
+	senza.nodi_accesi = ["vicino"]
+	var con := Ragnatela.new()
+	con.massa_dei_nodi["vicino"] = 5000.0
+	con.nodi_accesi = ["vicino"]
+	var a := senza.al_reset(500.0)
+	var b := con.al_reset(500.0, {"alone_in_crescita": 2})
+	var da_fuori_a := float(a["massa_da_fuori"]["vicino"])
+	var da_fuori_b := float(b["massa_da_fuori"]["vicino"])
+	controlla(da_fuori_a > 0.0 and vicini(da_fuori_b, da_fuori_a * 1.5625), "a livello 2 attira 1,25 al quadrato volte di piu: %s e %s" % [da_fuori_a, da_fuori_b])
+	# Non oltre la soglia di ammasso.
+	var vicino_alla_soglia := Ragnatela.new()
+	vicino_alla_soglia.massa_dei_nodi["lontano"] = Ragnatela.SOGLIA_DI_AMMASSO - 10.0
+	vicino_alla_soglia.nodi_accesi = ["lontano"]
+	vicino_alla_soglia.al_reset(1.0e6, {"alone_in_crescita": 6}, 0, true)
+	controlla(vicini(vicino_alla_soglia.ultima_massa_da_fuori["lontano"], 10.0), "l'attrazione si ferma alla soglia di ammasso")
+	# Il nodo di casa non attira, con o senza il nodo.
+	var casa := Ragnatela.new()
+	casa.massa_dei_nodi["casa"] = 5000.0
+	casa.nodi_accesi = ["casa"]
+	casa.al_reset(500.0, {"alone_in_crescita": 3})
+	controlla(not casa.ultima_massa_da_fuori.has("casa"), "il nodo di casa non attira massa da fuori")
+
+
+## Dalla decade 11 (R-COS-1837, R-COS-1840): i filamenti non portano massa e la materia non scorre, ma un nodo acceso
+## continua ad attirare da fuori la mappa, e lo Scontro tra ammassi spinge ancora gli ammassi.
+func prova_della_mappa_ferma() -> void:
+	var r := Ragnatela.new()
+	r.massa_dei_nodi["vicino"] = 5000.0
+	r.massa_dei_nodi["lontano"] = 8000.0
+	r.nodi_accesi = ["vicino", "lontano"]
+	var prima := r.massa_dei_nodi.duplicate()
+	var esito := r.al_reset(500.0, {}, 0, true)
+	controlla(vicini(r.materia_scorsa, 0.0), "a mappa ferma non scorre materia")
+	controlla(vicini(r.ultimo_flusso, 0.0), "a mappa ferma i filamenti non portano massa")
+	for n in ["vicino", "lontano"]:
+		controlla(float(esito["massa_da_fuori"][n]) > 0.0 and vicini(r.massa_dei_nodi[n], float(prima[n]) + float(esito["massa_da_fuori"][n])),
+			"%s: solo la massa da fuori" % n)
+	controlla(vicini(r.massa_dei_nodi["casa"], 0.0) and vicini(r.massa_dei_nodi["convergenza"], 0.0), "i nodi non accesi non ricevono niente")
+	# Lo Scontro spinge gli ammassi con il flusso della run, anche a mappa ferma.
+	var scontro := Ragnatela.new()
+	scontro.massa_dei_nodi["vicino"] = Ragnatela.SOGLIA_DI_AMMASSO
+	var dopo := scontro.al_reset(100.0, {}, 2, true)
+	controlla(vicini(scontro.massa_dei_nodi["vicino"], Ragnatela.SOGLIA_DI_AMMASSO + 200.0 * Ragnatela.SPINTA_DELLO_SCONTRO), "lo Scontro spinge l'ammasso di 2 flussi")
+	controlla(Ragnatela.SCONTRO in dopo["voci_date"], "le voci dello Scontro arrivano")
+	# Nel capitolo 7 della partita, con la decade 11 il reset fa comunque il suo conto.
+	var p := _partita_con_il_sole()
+	p.apri_il_capitolo(7)
+	p.finale.aperto = true
+	p.finale.decade = Finale.MAPPA_FERMA_DALLA
+	controlla(p.finale.mappa_ferma(), "dalla decade 11 la mappa e ferma")
+	p.ragnatela.massa_dei_nodi["vicino"] = 5000.0
+	p.ragnatela.nodi_accesi = ["vicino"]
+	p.ragnatela.filamento_scelto = 1
+	var riepilogo := {"voci": []}
+	Capitolo7.al_reset(p, riepilogo, 300.0)
+	controlla(riepilogo.has("ragnatela") and float(riepilogo["ragnatela"]["massa_da_fuori"]["vicino"]) > 0.0, "il reset del capitolo 7 c'e anche a mappa ferma")
+	controlla(vicini(p.ragnatela.materia_scorsa, 0.0), "e non fa scorrere materia")
+	# La pagina della fine dice solo cio che succede: niente materia scorsa e niente filamento, anche se uno era stato
+	# toccato prima (R-COS-1837, R-COS-1859).
+	var riga := PaginaDellaFine.riga_della_ragnatela(riepilogo["ragnatela"])
+	controlla(not "scorse" in riga and not "sul filamento" in riga and "i filamenti sono fermi" in riga
+		and "sui nodi già accesi" in riga.to_lower(), "a mappa ferma la riga della mappa: %s" % riga)
+	var senza_nodi := PaginaDellaFine.riga_della_ragnatela({"mappa_ferma": true, "flusso": 300.0, "filamento": 1,
+		"voci": [], "massa_da_fuori": {}})
+	controlla(senza_nodi == "La ragnatela: i filamenti sono fermi.", "senza nodi che attirano: %s" % senza_nodi)
+	var futuro := " ".join(PaginaDellaFine.righe_del_capitolo(Finale.CAPITOLO))
+	controlla(not "mappa della Ragnatela è ferma" in futuro and "i filamenti della Ragnatela sono fermi" in futuro,
+		"la pagina di Futuro dice che si fermano i filamenti, non la mappa: %s" % futuro)
+	# E lo Scontro compare ancora sulla mappa che ha un ammasso.
+	var q := _partita_del_capitolo_7(true)
+	q.finale.aperto = true
+	q.finale.decade = Finale.MAPPA_FERMA_DALLA
+	controlla(q.condizioni_degli_eventi()[Ragnatela.SCONTRO], "dalla decade 11 lo Scontro compare, con un ammasso (R-COS-1837)")
 
 
 # ---------- l'apertura e il reset nella partita ----------
@@ -294,6 +426,102 @@ func prova_degli_effetti_dei_nodi_del_capitolo_7() -> void:
 	var p := _partita_del_capitolo_7(false)
 	p.albero.livelli["galassie_che_cadono"] = 2
 	controlla(Capitolo7.livelli_dei_nodi(p)["galassie_che_cadono"] == 2, "i livelli vengono dall'albero")
+
+
+## La fascia della Ragnatela dice tutto cio che diceva la finestra del nodo, per ogni nodo in ogni stato (R-COS-2087),
+## con le soglie dell'albero: "Pozzi di materia oscura" le abbassa anche a schermo.
+func prova_della_fascia_dei_nodi() -> void:
+	for livello in [0, 3]:
+		var p := _partita_del_capitolo_7(true)
+		p.albero.livelli["pozzi_di_materia_oscura"] = livello
+		var r := p.ragnatela
+		r.nodi_accesi = ["casa", "vicino", "lontano"]
+		r.massa_dei_nodi["lontano"] = 3000.0
+		r.ultima_massa_da_fuori = {"lontano": 632.0}
+		r.dischi_dei_nodi["lontano"] = 2
+		var livelli := Capitolo7.livelli_dei_nodi(p)
+		var soglie := Ragnatela.soglie_dei_nodi(livelli)
+		for n in Ragnatela.NODI:
+			var fascia := SchermataRagnatela.fascia_di(p, n)
+			controlla(String(fascia["titolo"]).begins_with(Ragnatela.NOMI_DEI_NODI[n]), "%s: il titolo e il nodo" % n)
+			# La massa arrivata, le galassie a disco e, con una soglia davanti, quale e quanto manca.
+			var tutto := " ".join([fascia["sotto"], fascia["sinistra"], fascia["destra"]] + fascia["righe"])
+			var massa: float = r.massa_dei_nodi[n]
+			var detti := [NumeroGrande.da(massa).testo(), "a disco arrivate qui: %d" % r.dischi_dei_nodi[n]]
+			if fascia["barra"] >= 0.0:
+				var soglia := float(soglie[1 if n in r.nodi_accesi else 0])
+				detti += [NumeroGrande.da(soglia).testo(), "ne mancano %s" % NumeroGrande.da(soglia - massa).testo()]
+			if n == "casa":
+				detti += ["galassia ellittica", "resta un gruppo"]
+			elif n == "lontano":
+				detti.append("632")
+			for parte in detti:
+				controlla(parte in tutto, "%s, livello %d: la fascia dice \"%s\": %s" % [n, livello, parte, tutto])
+		var lontano := SchermataRagnatela.fascia_di(p, "lontano")
+		controlla(lontano["titolo"] == "Nodo lontano, un gruppo" and "ammasso" in lontano["sotto"]
+			and vicini(lontano["barra"], 3000.0 / float(soglie[1])), "livello %d: la barra va verso la soglia di ammasso" % livello)
+		var convergenza := SchermataRagnatela.fascia_di(p, "convergenza")
+		controlla(convergenza["sotto"].begins_with("Si accende a %s" % NumeroGrande.da(float(soglie[0])).testo()),
+			"livello %d: un nodo spento va verso la soglia di gruppo" % livello)
+		controlla(SchermataRagnatela.fascia_di(p, "casa")["barra"] < 0.0, "la casa accesa non ha una soglia dopo")
+		var ammasso := SchermataRagnatela.fascia_di(p, "vicino")
+		controlla(ammasso["barra"] < 0.0 and "raggi X" in ammasso["righe"].back(), "l'ammasso dice il suo gas caldo")
+
+
+## La fascia del filamento (R-COS-2088): senza scelta dice di toccarne uno; scelto, i due nodi e quanto ha dato; a mappa
+## ferma il testo di R-COS-1860, e il nodo si legge ancora. La testa dice quanti filamenti e il finale.
+func prova_della_fascia_del_filamento() -> void:
+	var p := _partita_del_capitolo_7(false)
+	var r := p.ragnatela
+	controlla("Tocca un filamento" in SchermataRagnatela.fascia_di(p, "")["sotto"], "senza scelta dice di toccarne uno")
+	controlla(SchermataRagnatela.testa(p)["finale"] == "Con tutti e cinque si apre il finale", "la testa dice del finale")
+	r.tocca(0)
+	r.al_reset(600.0)
+	var fascia := SchermataRagnatela.fascia_di(p, "")
+	controlla(fascia["titolo"] == "Tra casa e vicino" and "metà" in fascia["sotto"], "il filamento scelto, con la sua quota")
+	controlla(fascia["flussi"].size() == 2 and fascia["flussi"][0][1] == "a casa" and fascia["flussi"][1][1] == "al vicino",
+		"quanto ha dato a uno e all'altro: %s" % [fascia["flussi"]])
+	# Flusso guidato alza la parte del filamento scelto, e la fascia la dice.
+	p.albero.livelli["flusso_guidato"] = 1
+	controlla("Porta il 60%" in SchermataRagnatela.fascia_di(p, "")["sotto"], "con Flusso guidato la quota e il 60 per cento")
+	p.albero.livelli["flusso_guidato"] = 4
+	controlla("Porta l'80%" in SchermataRagnatela.fascia_di(p, "")["sotto"], "davanti a 80 l'articolo si apostrofa")
+	p.albero.livelli.erase("flusso_guidato")
+	controlla(SchermataRagnatela.testa(p)["flusso"] == NumeroGrande.da(r.ultimo_flusso).testo(), "la testa dice il flusso")
+	r.laniakea = true
+	controlla("Futuro" in SchermataRagnatela.testa(p)["finale"], "con tutti e cinque il finale e in Futuro")
+	p.finale.aperto = true
+	p.finale.decade = Finale.MAPPA_FERMA_DALLA
+	controlla(SchermataRagnatela.testa(p)["finale"] == "", "dalla decade 11 la testa non parla del finale")
+	controlla(SchermataRagnatela.testa(p)["flusso"] == "", "a mappa ferma la testa non dice un flusso")
+	controlla(SchermataRagnatela.fascia_di(p, "")["righe"][0] == SchermataRagnatela.TESTO_A_MAPPA_FERMA,
+		"dalla decade 11 la fascia dice che i filamenti sono fermi")
+	controlla(SchermataRagnatela.fascia_di(p, "vicino")["titolo"].begins_with("Nodo vicino"), "a mappa ferma il nodo si legge ancora")
+
+
+## Il tocco sulla mappa cerca prima un nodo e poi un filamento; il gesto indietro torna dal nodo al filamento.
+func prova_del_tocco_sulla_mappa() -> void:
+	var p := _partita_del_capitolo_7(false)
+	var s := SchermataRagnatela.new(p)
+	# Nella scena la schermata si costruisce da se.
+	prove.root.add_child(s)
+	var mappa := s._mappa
+	mappa.size = Vector2(720.0, 1000.0)
+	var nodi := []
+	var filamenti := []
+	mappa.nodo_toccato.connect(func(n): nodi.append(n))
+	mappa.filamento_toccato.connect(func(i): filamenti.append(i))
+	for dove in [mappa.punto("vicino") + Vector2(30, 0), mappa.punto("casa").lerp(mappa.punto("lontano"), 0.5)]:
+		var clic := InputEventMouseButton.new()
+		clic.button_index = MOUSE_BUTTON_LEFT
+		clic.pressed = true
+		clic.position = dove
+		mappa._gui_input(clic)
+	controlla(nodi == ["vicino"] and filamenti == [1], "il nodo vicino, poi il filamento tra casa e lontano: %s %s" % [nodi, filamenti])
+	controlla(s.nodo_scelto == "" and p.ragnatela.filamento_scelto == 1, "toccato il filamento la fascia torna a lui")
+	s.scegli_il_nodo("lontano")
+	controlla(s.indietro() and s.nodo_scelto == "" and not s.indietro(), "indietro torna al filamento, poi niente")
+	s.free()
 
 
 ## Lo strato 2 delle 14 voci della Ragnatela cosmica (R-COS-1396, sessione scaletta-passo-9b-14): i quattro campi

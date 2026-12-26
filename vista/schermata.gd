@@ -23,15 +23,17 @@ func _init(la_partita: Partita) -> void:
 
 func _ready() -> void:
 	theme = Stile.tema()
-	add_theme_stylebox_override("panel", Stile.lastra(Stile.C_FONDO, Stile.C_FONDO, 0))
+	var fondo := Stile.cielo(Stile.C_FONDO)
+	fondo.set_content_margin_all(Stile.MARGINE_DELLA_LASTRA)
+	add_theme_stylebox_override("panel", fondo)
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	offset_bottom = -Barra.ALTEZZA
 	# Sotto la fascia della barra di stato e della fotocamera (R-GEN-337); di nuovo quando cambia la
-	# scala del gioco (R-GEN-348), che cambia quanti punti la fascia copre.
+	# scala del gioco (R-GEN-495), che cambia quanti punti la fascia copre.
 	offset_top = Stile.margine_alto(get_viewport())
 	get_viewport().size_changed.connect(func(): offset_top = Stile.margine_alto(get_viewport()))
 	var colonna := VBoxContainer.new()
-	colonna.add_theme_constant_override("separation", 14)
+	colonna.add_theme_constant_override("separation", Stile.SPAZIO_NELLA_SCHERMATA)
 	add_child(colonna)
 	var riga := HBoxContainer.new()
 	titolo.theme_type_variation = "Titolo"
@@ -43,7 +45,7 @@ func _ready() -> void:
 	_scorri.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_scorri.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	corpo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	corpo.add_theme_constant_override("separation", 12)
+	corpo.add_theme_constant_override("separation", Stile.SPAZIO_NEL_CORPO_DELLA_SCHERMATA)
 	_scorri.add_child(corpo)
 	colonna.add_child(_scorri)
 	costruisci()
@@ -63,3 +65,8 @@ func aggiorna() -> void:
 ## Riporta il corpo in cima: serve quando si apre la schermata.
 func torna_in_cima() -> void:
 	_scorri.scroll_vertical = 0
+
+
+## Scorre il corpo fino a quei punti: per le prove a mano (--scorri-schermata).
+func scorri_a(pixel: int) -> void:
+	_scorri.scroll_vertical = pixel

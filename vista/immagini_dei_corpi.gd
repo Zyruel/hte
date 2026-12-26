@@ -5,64 +5,33 @@ extends RefCounted
 ## (R-COS-1345); dalla sessione voci-destini-1-3 la nana bruna e la nana rossa con Giove accanto (R-COS-1434), la
 ## magnetar con le linee del campo e il brillamento di nana rossa (R-COS-1435).
 
-## Le tavolozze dei corpi: sei toni dal lato in ombra a quello in piena luce, come quelle della stella.
+## Le tavolozze dei corpi: sei toni dal lato in ombra a quello in piena luce, come quelle della stella. I colori, con i
+## loro fatti, stanno in colori_degli_oggetti.gd. Dentro le nane bianche, nello spicchio tolto, il carbonio e
+## l'ossigeno o il neon (R-COS-871, R-COS-2092); dentro le nane rossa e bruna, tutte rimescolate, l'idrogeno. La Nana
+## bianca di elio e la Nana nera sono quelle del finale; la nana bruna fredda resta per confrontare nella galleria, con
+## "pelle" "nana_bruna_fredda".
 const TAVOLOZZE := {
-	# La nana bianca giovane e calda: #98B4FF a 100.000 K (F-COS-1219), sulle facce in piena luce.
-	"nana_bianca": [Color("#46578a"), Color("#6378b8"), Color("#7f98e6"), Color("#98b4ff"),
-		Color("#bccfff"), Color("#e3ebff")],
-	# La stella di neutroni: lo stesso azzurro, perche e ancora piu calda (F-COS-1359, R-COS-1303).
-	"stella_di_neutroni": [Color("#46578a"), Color("#6378b8"), Color("#7f98e6"), Color("#98b4ff"),
-		Color("#bccfff"), Color("#e3ebff")],
-	# Dentro le nane bianche, nello spicchio tolto: il colore del nucleo di carbonio e ossigeno della stella
-	# intermedia in sezione (R-COS-871, lo strato ricco di ossigeno di R-COS-783) e il rosa del neon (R-COS-783).
-	"carbonio_e_ossigeno": [Color("#7a4a14"), Color("#a8661c"), Color("#d68a2e"), Color("#ffb44c"),
-		Color("#ffc977"), Color("#ffdea6")],
-	"ossigeno_neon_magnesio": [Color("#6e1f42"), Color("#9a2c5c"), Color("#cc4078"), Color("#ff5f9e"),
-		Color("#ff8cb9"), Color("#ffb8d4")],
-	# La Nana bianca di elio, quella che lascia una nana rossa piccola alla fine: quando nasce la stella e arrivata al
-	# massimo a circa 5800 K, come il Sole (Laughlin, Bodenheimer e Adams 1997); il bianco caldo e una Deduzione dalla
-	# temperatura (docs/cosmo/02-fatti-strato-2-capitolo-7.md, i fatti delle voci del finale).
-	"nana_di_elio": [Color("#61584c"), Color("#8a7d6c"), Color("#b8a790"), Color("#ffe8c8"), Color("#ffedd3"),
-		Color("#fff2df")],
-	# Dentro la Nana bianca di elio: il colore dell'elio della stella in sezione (stella.gd, COLORI_DEGLI_ELEMENTI).
-	"elio": [Color("#5a2c13"), Color("#7f3f1b"), Color("#aa5424"), Color("#ec7432"), Color("#f0905b"), Color("#f4ae88")],
-	# La Nana nera: non manda piu luce che si veda (fatti in docs/cosmo/02-fatti-strato-2.md). Licenza della sua regola
-	# (sessione 9b-17): il gioco la disegna appena illuminata, come da una luce lontana, perche si veda la sua forma sulla lastra; dentro il
-	# carbonio e l'ossigeno della nana bianca da cui viene, spenti.
-	"nana_nera": [Color("#0b0a0c"), Color("#121014"), Color("#19161b"), Color("#221e25"), Color("#2c2730"),
-		Color("#38313c")],
-	"carbonio_e_ossigeno_freddo": [Color("#331f08"), Color("#472b0c"), Color("#5a3a13"), Color("#6b4c20"),
-		Color("#6b5432"), Color("#6b5d46")],
-	# Le nane dei capitoli 1-3 (sessione voci-destini-1-3). La nana rossa: una stella di circa 3000 K come Proxima
-	# Centauri, #FFA349 nella tabella 5 di Harre e Heller 2021, in RGB lineare, che in sRGB e #FFC482, arancione
-	# chiaro (F-COS-1830, in docs/cosmo/02-fatti-capitolo-2.md).
-	"nana_rossa": [Color("#644b2f"), Color("#8c6a44"), Color("#b98d5c"), Color("#ffc482"), Color("#ffcc99"),
-		Color("#ffd8b4")],
-	# La nana bruna giovane, che brucia il deuterio a 2000-3000 K: l'arancione della nube troppo piccola a schermo
-	# (R-COS-887, stella.gd, COLORI_DEL_BAGLIORE; F-COS-904, F-COS-905, F-COS-1830).
-	"nana_bruna": [Color("#563b23"), Color("#7e5937"), Color("#ae7b4f"), Color("#d79a63"), Color("#ffb777"),
-		Color("#ffc9a0")],
-	# La nana bruna fredda, dopo miliardi di anni: il magenta scuro dei modelli, per il sodio e il potassio che
-	# assorbono il verde (Ipotesi). Resta per confrontare nella galleria, con "pelle" "nana_bruna_fredda".
-	"nana_bruna_fredda": [Color("#34162c"), Color("#4b1f3f"), Color("#632a54"), Color("#8a3a74"), Color("#a16190"),
-		Color("#bb8dae")],
-	# Dentro le nane rossa e bruna, che sono tutte rimescolate: l'idrogeno della stella in sezione
-	# (stella.gd, COLORI_DEGLI_ELEMENTI).
-	"idrogeno": [Color("#461810"), Color("#632317"), Color("#842e1e"), Color("#b8402a"), Color("#c66655"),
-		Color("#d69083")],
-	# L'ombra del buco nero: quasi nera, con le facce appena distinte.
-	"ombra": [Color("#020306"), Color("#04060b"), Color("#070a12"), Color("#0a0e19"),
-		Color("#0d1220"), Color("#111827")],
+	"nana_bianca": ColoriDegliOggetti.TAVOLOZZA_DELLA_NANA_BIANCA,
+	# La stella di neutroni: lo stesso azzurro (R-COS-1303).
+	"stella_di_neutroni": ColoriDegliOggetti.TAVOLOZZA_DELLA_NANA_BIANCA,
+	"carbonio_e_ossigeno": ColoriDegliOggetti.TAVOLOZZA_DEL_CARBONIO_E_OSSIGENO,
+	"ossigeno_neon_magnesio": ColoriDegliOggetti.TAVOLOZZA_DELL_OSSIGENO_NEON_MAGNESIO,
+	"nana_di_elio": ColoriDegliOggetti.TAVOLOZZA_DELLA_NANA_DI_ELIO,
+	"elio": ColoriDegliOggetti.TAVOLOZZA_DELL_ELIO,
+	"nana_nera": ColoriDegliOggetti.TAVOLOZZA_DELLA_NANA_NERA,
+	"carbonio_e_ossigeno_freddo": ColoriDegliOggetti.TAVOLOZZA_DEL_CARBONIO_E_OSSIGENO_FREDDO,
+	"nana_rossa": ColoriDegliOggetti.TAVOLOZZA_DELLA_NANA_ROSSA,
+	"nana_bruna": ColoriDegliOggetti.STELLA_NANA_BRUNA,
+	"nana_bruna_fredda": ColoriDegliOggetti.TAVOLOZZA_DELLA_NANA_BRUNA_FREDDA,
+	"idrogeno": ColoriDegliOggetti.TAVOLOZZA_DELL_IDROGENO,
+	"ombra": ColoriDegliOggetti.TAVOLOZZA_DELL_OMBRA,
 }
-## Il viola delle linee del campo della magnetar, lo stesso della scena della Supernova magnetorotazionale
-## (esplosione_del_banco.gd, C_CAMPO): un colore del gioco, perche il campo non si vede (R-COS-954).
-const C_CAMPO := Color("#c39bff")
-## La luce del brillamento, come l'evento a schermo (eventi_a_schermo.gd, C_BRILLAMENTO): a 9000-14.000 K,
-## #849FFF in Harre e Heller 2021, in RGB lineare, che in sRGB e #B5CDFF (F-COS-908, F-COS-1830).
-const C_BRILLAMENTO := Color("#b5cdff")
-## I fasci della pulsar. Licenza di R-COS-1303: si vedono soprattutto nelle onde radio (F-COS-1360); il gioco li
-## disegna come luce.
-const FASCIO := Color("#b9cff0")
+## Le linee del campo della magnetar, del colore di onde, campo e fasci (R-GEN-524).
+const C_CAMPO := ColoriDegliOggetti.CAMPO_MAGNETICO
+## La luce del brillamento, come l'evento a schermo.
+const C_BRILLAMENTO := ColoriDegliOggetti.BRILLAMENTO_DI_NANA_ROSSA
+## I fasci della pulsar (R-COS-1303).
+const FASCIO := ColoriDegliOggetti.FASCIO_DELLA_PULSAR
 
 
 ## Un corpo: una sfera a facce piatte. Con "dentro", lo spicchio che guarda la camera e tolto e dentro si vede la
@@ -132,8 +101,7 @@ static func _con_giove_accanto(corpo: Node3D, raggio: float, raggio_in_giovi: fl
 
 ## Le linee del campo della magnetar: quelle di un dipolo, r = L sen²θ, chiuse da un polo all'altro, in sei piani attorno
 ## all'asse magnetico, che e storto rispetto a quello di rotazione come nella pulsar. "grandezze" sono le L, in raggi del
-## corpo. Licenza (R-COS-954): il campo non si vede, e il gioco lo disegna con le linee di un dipolo, del viola della
-## scena della Supernova magnetorotazionale (esplosione_del_banco.gd).
+## corpo. Licenza (R-COS-954): il campo non si vede, e il gioco lo disegna con le linee di un dipolo, in viola.
 static func linee_del_campo(padre: Node3D, raggio: float, asse: Vector3, grandezze: Array) -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -185,82 +153,18 @@ static func _brillamento(radice: Node3D, raggio: float, scarto: float) -> void:
 		PezziDelleImmagini.linea(st, punti, 0.07 - 0.015 * k, C_BRILLAMENTO.lerp(Color.WHITE, 0.25 * k))
 	PezziDelleImmagini.aggiungi(radice, st)
 
-## La pelle dei pianeti: i colori delle facce in piena luce, a macchie, o con "fasce" dal polo all'equatore.
-## Licenza: degli esopianeti il colore non si vede, tranne pochi casi; il gioco usa i pianeti del Sistema Solare
-## che gli somigliano (F-COS-1538, F-COS-1539); i Giove caldi sono scuri, come dicono le misure (F-COS-1540).
-const PELLI := {
-	"roccia": [Color("#9a8b7c"), Color("#8c7d70"), Color("#a69684"), Color("#7f7266")],
-	"roccia_scura": [Color("#7a6a5e"), Color("#6c5e54"), Color("#86766a"), Color("#5f544c")],
-	"roccia_grigia": [Color("#8d8d94"), Color("#7e7e86"), Color("#9a9aa0")],
-	"mini_nettuno": [Color("#bcd6e8"), Color("#c9dfee"), Color("#b0cde2")],
-	"nettuniano": [Color("#9ccfdc"), Color("#8fc6d6"), Color("#a8d6e2")],
-	"gigante": [Color("#a89a86"), Color("#d8c4a2"), Color("#b5825c"), Color("#eadbc0"), Color("#c08f66"),
-		Color("#f0e4cc"), Color("#c99a70")],
-	"saturniano": [Color("#c9b78f"), Color("#dccb9f"), Color("#cbb382"), Color("#e6d7ae"), Color("#d4c08f")],
-	# I Giove caldi riflettono poco: di solito sono scuri (WASP-12b quasi nero).
-	"giove_caldo": [Color("#3d3634"), Color("#4c403a"), Color("#342d2c"), Color("#584840"), Color("#433834")],
-	"oceano": [Color("#235f9c"), Color("#2b6dac"), Color("#1d548c"), Color("#2b6dac"), Color("#dfe7ef")],
-	"errante": [Color("#46505f"), Color("#3e4756"), Color("#4e5868")],
-	"terra": [Color("#2f6fb6"), Color("#2f6fb6"), Color("#3b7dc4"), Color("#2f6fb6"), Color("#6d8a52"), Color("#dfe6ee")],
-	# I corpi del Sistema Solare (sessione 9b-11), con i colori con cui si vedono: i fatti delle immagini del Sistema
-	# Solare, in docs/cosmo/02-fatti-strato-2-capitolo-6.md. Un colore che si ripete pesa di piu nelle macchie.
-	"mercurio": [Color("#8f8478"), Color("#7d7268"), Color("#9c9186"), Color("#857a70")],
-	"venere": [Color("#efe6d2"), Color("#e2cfa6"), Color("#e8dcc0"), Color("#d9b77e"), Color("#e6d2aa"), Color("#efe2c6")],
-	"marte": [Color("#b5583a"), Color("#a04a30"), Color("#c4734a"), Color("#8a4a34"), Color("#c99a6a"), Color("#b5583a")],
-	"urano": [Color("#b4dde2"), Color("#a9d6dc"), Color("#bfe3e6")],
-	"nettuno": [Color("#9fc4dc"), Color("#94bcd8"), Color("#a8cce2")],
-	"luna": [Color("#9a9a96"), Color("#8c8c88"), Color("#a6a6a2"), Color("#6f6f6c"), Color("#9a9a96")],
-	"cerere": [Color("#5e5c5a"), Color("#56534f"), Color("#666462")],
-	"plutone": [Color("#c9a789"), Color("#a97b5b"), Color("#8a5a40"), Color("#bf9a7c")],
-	"haumea": [Color("#d8d8dc"), Color("#cfd0d6"), Color("#e2e2e6")],
-	"makemake": [Color("#b88a6a"), Color("#a87a5c"), Color("#c49a7a")],
-	"eris": [Color("#e6e6e8"), Color("#dcdce0"), Color("#efeff1")],
-	"ganimede": [Color("#7f7468"), Color("#8a7f74"), Color("#b4a898"), Color("#c2b8aa"), Color("#b4a898")],
-	"titano": [Color("#d9a050"), Color("#cf9446"), Color("#e0aa5c")],
-	"encelado": [Color("#f2f4f6"), Color("#e8ecf0"), Color("#f6f8fa")],
-	"europa": [Color("#e6dccc"), Color("#dcd0be"), Color("#e9e0d2"), Color("#b07a56"), Color("#e6dccc")],
-	"io": [Color("#e8d060"), Color("#e8d060"), Color("#d8a040"), Color("#c06030"), Color("#f0ecd0"), Color("#3a3028")],
-	"tritone": [Color("#e0cfc8"), Color("#d4c0b8"), Color("#c9b0a6"), Color("#e8dcd6")],
-}
-## Le macchie che si riconoscono: la calotta del polo nord di Marte, il sale chiaro di Cerere, il cuore chiaro di Plutone.
-const PELLI_DELLE_ZONE := {
-	"ghiaccio_bianco": [Color("#f0f0ee"), Color("#e6e8ea")],
-	"sale": [Color("#e8e8e6")],
-	"cuore": [Color("#ece2d4"), Color("#e4d8c8")],
-}
-## I granelli dei getti di Encelado: ghiaccio, appena azzurro.
-const C_GETTI := Color("#dfeaf4")
-## Gli strati nello spicchio tolto. Gli elementi hanno il colore della stella in sezione (stella.gd): il ferro del
-## nucleo, il silicio della roccia, l'idrogeno e l'elio del gas; i ghiacci e l'acqua quello del ghiaccio del disco.
-const STRATI := {
-	"mantello": Color("#e8c98a"), # la roccia di silicati: il silicio con l'ossigeno e il magnesio
-	"magma": Color("#ff7a2e"),
-	"nucleo_liquido": Color("#8f9bb6"), # il ferro fuso
-	"nucleo_di_ferro": Color("#b8c2d8"),
-	"idrogeno_ed_elio": Color("#d05a2e"),
-	"idrogeno_metallico": Color("#9a3a22"),
-	"nucleo_diluito": Color("#c99070"),
-	"ghiacci_fluidi": Color("#7fc0e8"),
-	"ghiaccio_caldo": Color("#a9dcff"),
-	"acqua": Color("#3f86c8"),
-	# Il Sole: la zona convettiva e la radiativa sono di idrogeno, come lo strato di fuori della stella in sezione;
-	# il nucleo, dove l'idrogeno fonde in elio, ha il colore dell'elio (stella.gd, COLORI_DEGLI_ELEMENTI).
-	"zona_convettiva": Color("#d05a2e"),
-	"zona_radiativa": Color("#b8402a"),
-	"nucleo_del_sole": Color("#ec7432"),
-	# Il ghiaccio dei pianeti nani e delle lune, e la crosta di ghiaccio e sali di Cerere.
-	"ghiaccio": Color("#cfe6f8"),
-	"ghiaccio_e_sali": Color("#b9c4cc"),
-}
-## Il magma che brilla da se sul lato della stella (F-COS-1543, una Deduzione: il colore lo sceglie il gioco), e la
-## stella piccola e rossa della coppia.
-const C_LAVA := Color("#ff7a2e")
-const STELLA_ROSSA := [Color("#5a1c12"), Color("#7c2616"), Color("#a6361e"), Color("#d04c28"), Color("#e86c3e"),
-	Color("#f59c6e")]
+## La pelle dei pianeti, le macchie che si riconoscono, gli strati dentro e gli altri colori dei corpi (R-GEN-512):
+## stanno con i loro fatti in colori_degli_oggetti.gd.
+const PELLI := ColoriDegliOggetti.PELLI
+const PELLI_DELLE_ZONE := ColoriDegliOggetti.PELLI_DELLE_ZONE
+const C_GETTI := ColoriDegliOggetti.GETTI_DI_ENCELADO
+const STRATI := ColoriDegliOggetti.INTERNI
+## Il magma che brilla sul lato della stella, e la nana rossa, la stella piccola della coppia.
+const C_LAVA := ColoriDegliOggetti.LAVA
+const STELLA_ROSSA := ColoriDegliOggetti.STELLA_NANA_ROSSA
 const C_ORBITA := Color("#4a5d8f")
-## Il lato di giorno di un Giove caldo, a quasi 3.000 gradi, che brilla appena del suo calore. Licenza: il colore lo
-## sceglie il gioco.
-const C_CALORE := Color("#c4482a")
+## Il lato di giorno di un Giove caldo, che brilla del suo calore (R-GEN-529).
+const C_CALORE := ColoriDegliOggetti.CALORE_DEL_GIOVE_CALDO
 ## Il raggio nel riquadro del pianeta che lo riempie.
 const RAGGIO_DEL_PIANETA := 1.9
 
@@ -560,5 +464,6 @@ static func stelle_lontane(radice: Node3D) -> void:
 	var stelle := []
 	for i in 46:
 		stelle.append([PezziDelleImmagini.sullo_schermo(caso.randf_range(-7.0, 7.0), caso.randf_range(-2.6, 2.6), 3.0),
-			caso.randf_range(0.025, 0.05), Color("#c9d4ee") if caso.randf() < 0.7 else ImmaginiDelleGalassie.C_STELLE_VECCHIE])
+			caso.randf_range(0.025, 0.05),
+			ColoriDegliOggetti.STELLE_LONTANE_NELL_ALBUM if caso.randf() < 0.7 else ImmaginiDelleGalassie.C_STELLE_VECCHIE])
 	PezziDelleImmagini.metti_le_stelle(radice, stelle)

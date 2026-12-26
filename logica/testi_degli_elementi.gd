@@ -120,7 +120,7 @@ const ELEMENTI := {
 		"testo": "Rispetto al ferro, le supernove di tipo Ia ne fanno più delle altre: per questo il manganese è il loro segno. Una parte nasce come manganese-53 radioattivo, che poi diventa cromo.",
 		"indizio": "Nasce nelle esplosioni delle stelle, dove il silicio brucia a metà."},
 	"ferro": {
-		"riga": "L'ultima cenere: il suo nucleo è tra i più stretti di tutti, e fonderlo non dà più energia.",
+		"riga": "L'ultima cenere: il suo nucleo è tra i più stretti di tutti, e nel cuore delle grandi stelle la fusione finisce qui.",
 		"contorno": "Fin qui, e non oltre!",
 		"testo": "Quando il nucleo della stella è di ferro, la fusione si ferma: senza più sostegno collassa in circa un secondo, e la stella esplode. Quasi tutto il ferro dell'esplosione nasce come nichel-56 radioattivo.",
 		"indizio": "Nasce nel cuore di una stella massiccia, dove la fusione non può andare oltre."},

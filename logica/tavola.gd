@@ -84,6 +84,15 @@ static func stato(partita: Partita, casella: Dictionary) -> Stato:
 	return Stato.SAGOMA
 
 
+## Vero se il nodo dell'elemento e comprato ma l'elemento non e ancora arrivato (R-COS-1892, prompt 133): la sua casella e
+## una sagoma, accesa. Un elemento senza nodo nell'albero (il nettunio) non e mai acceso.
+static func acceso_dall_albero(partita: Partita, elemento: String) -> bool:
+	if aperta(partita, elemento):
+		return false
+	return Albero.nodo_dell_albero(AlberoDegliElementi.nodo_dell_elemento(elemento)).get("tipo", "") == "Elemento" \
+		and AlberoDegliElementi.elemento_aperto(partita.albero, elemento)
+
+
 ## Le caselle della fila, nell'ordine, ognuna con il suo stato e il suo livello.
 static func caselle(partita: Partita) -> Array:
 	var risultato := []
@@ -91,8 +100,91 @@ static func caselle(partita: Partita) -> Array:
 		risultato.append({"protoni": c["protoni"], "elemento": c["elemento"],
 			"stato": stato(partita, c), "livello": livello_di(partita, c["elemento"]),
 			"in_copie": in_copie(c["elemento"]), "copie": partita.album.copie_dell_elemento(c["elemento"]),
+			"acceso": acceso_dall_albero(partita, c["elemento"]),
 			"quota": avanzamento(partita, c["elemento"])["quota"]})
 	return risultato
+
+
+## Fin dove arriva il filo chiaro della strada (R-COS-2063): quante pietre di fila, dalla prima, sono arrivate, cioe il
+## numero di protoni dell'ultimo elemento prima del primo che manca.
+static func senza_mancanze(partita: Partita) -> int:
+	var quante := 0
+	for c in D.FILA:
+		if not aperta(partita, c["elemento"]):
+			break
+		quante += 1
+	return quante
+
+
+## Confronta la Tavola di adesso con quella vista l'ultima volta (partita.tavola_vista) e tiene in partita.tavola_ultimo
+## l'ultimo elemento cambiato, cioe arrivato o salito di livello (R-COS-2065). Se ne cambiano piu insieme, come al reset,
+## vince un elemento arrivato su uno salito; tra arrivati l'ultimo arrivato (album.elementi_visti e in ordine di arrivo),
+## tra saliti quello con piu protoni. Un elemento arrivato aspetta anche il suo lampo. La chiamano tutte le strade da cui
+## arriva un elemento o sale un livello, e la Tavola quando si apre.
+static func segna_i_cambiamenti(partita: Partita) -> void:
+	var arrivato := ""
+	var salito := ""
+	var visti := partita.album.elementi_visti
+	for c in D.FILA:
+		var elemento: String = c["elemento"]
+		if not aperta(partita, elemento):
+			continue
+		var l := livello_di(partita, elemento)
+		if not partita.tavola_vista.has(elemento):
+			if arrivato == "" or visti.find(elemento) > visti.find(arrivato):
+				arrivato = elemento
+			if not elemento in partita.elementi_accesi_di_recente:
+				partita.elementi_accesi_di_recente.append(elemento)
+		elif l > int(partita.tavola_vista[elemento]):
+			salito = elemento
+		partita.tavola_vista[elemento] = l
+	if arrivato != "":
+		partita.tavola_ultimo = arrivato
+	elif salito != "":
+		partita.tavola_ultimo = salito
+
+
+## Segna la Tavola di adesso come gia vista, senza cambiare l'ultimo e senza lampi: per un salvataggio di prima, che
+## non la ha.
+static func ricorda_la_tavola(partita: Partita) -> void:
+	var ultimo := partita.tavola_ultimo
+	var lampi := partita.elementi_accesi_di_recente.duplicate()
+	segna_i_cambiamenti(partita)
+	partita.tavola_ultimo = ultimo
+	partita.elementi_accesi_di_recente = lampi
+
+
+## Cio che la Tavola dice in alto dell'elemento scelto (R-COS-2065): il titolo (il soprannome, solo se l'elemento e
+## arrivato), la riga sotto, la quota della barra (meno di 0: senza barra) e se ha la scheda (un elemento di un capitolo
+## non ancora aperto non la ha, R-GEN-158).
+static func in_alto(partita: Partita, elemento: String) -> Dictionary:
+	var casella := {}
+	for c in D.FILA:
+		if c["elemento"] == elemento:
+			casella = c
+	var s := stato(partita, casella)
+	var d := {"elemento": elemento, "protoni": casella["protoni"], "stato": s, "quota": -1.0,
+		"ha_la_scheda": s != Stato.CHIUSA}
+	if s == Stato.APERTA:
+		var soprannome := Nomi.soprannome(elemento)
+		d["titolo"] = soprannome.left(1).to_upper() + soprannome.substr(1)
+		if in_copie(elemento):
+			var copie := partita.album.copie_dell_elemento(elemento)
+			d["riga"] = "1 copia" if copie == 1 else "%d copie" % copie
+		else:
+			d["riga"] = "Livello %d" % livello_di(partita, elemento)
+		if in_copie(elemento) or soglia(elemento) > 0.0:
+			d["quota"] = avanzamento(partita, elemento)["quota"]
+	else:
+		d["titolo"] = "Ancora al buio"
+		if s == Stato.SAGOMA:
+			d["riga"] = "Il suo nodo è comprato: non è ancora arrivato" if acceso_dall_albero(partita, elemento) \
+				else "Non è ancora arrivato"
+		elif casella["capitolo"] == D.CAPITOLO_DELLA_TECNICA:
+			d["riga"] = "Arriva in un mondo più avanti"
+		else:
+			d["riga"] = "Arriva con il capitolo %d" % casella["capitolo"]
+	return d
 
 
 ## Il nome di un elemento nel Cosmo: il numero di protoni piu il soprannome (R-COS-158).
@@ -108,9 +200,12 @@ static func testi(elemento: String) -> Dictionary:
 	return TestiDegliElementi.ELEMENTI.get(elemento, {})
 
 
-## Come si ottiene l'elemento, per lo strato 1: la fusione che lo produce, la cattura lenta o il reset.
-static func come_si_ottiene(elemento: String) -> String:
-	var testo := _come_si_ottiene(elemento)
+## Come si ottiene l'elemento, per lo strato 1: la fusione che lo produce, la cattura lenta o il reset. Con "breve" una riga
+## sola sulla strada principale, per la scheda del nodo nell'albero (prompt 131).
+static func come_si_ottiene(elemento: String, breve := false) -> String:
+	var testo := _come_si_ottiene(elemento, breve)
+	if breve:
+		return testo
 	# Lo stronzio e le seconde vie della cattura rapida arrivano anche con ogni kilonova (R-COS-567).
 	if elemento in Banco.SEMPRE:
 		testo += " Poi anche con ogni kilonova, al banco."
@@ -121,18 +216,24 @@ static func come_si_ottiene(elemento: String) -> String:
 	return testo
 
 
-static func _come_si_ottiene(elemento: String) -> String:
+static func _come_si_ottiene(elemento: String, breve: bool) -> String:
 	var testo_cl := ""
 	if elemento == "litio":
+		if breve:
+			return "C'è dal prologo, poi lo porta il Raggio cosmico."
 		return "Dal prologo, e poi a frammenti con il Raggio cosmico, dopo la prima supernova; dal capitolo 3 anche una copia a ogni nova."
 	if elemento in D.DEL_PROLOGO:
-		return "Dal prologo."
+		return "C'è dal prologo." if breve else "Dal prologo."
 	# Gli elementi della cattura rapida arrivano con la kilonova del banco (banco.gd, R-COS-567), oro e platino
 	# compresi (R-COS-129).
 	for i in Banco.GRUPPI.size():
 		if elemento in Banco.GRUPPI[i]:
+			if breve:
+				return "Lo porta la kilonova al banco, dalla numero %d." % (i + 1)
 			return "Arriva con la kilonova, al banco: dalla kilonova %d in poi." % (i + 1)
 	if in_copie(elemento):
+		if breve:
+			return "Lo porta il Raggio cosmico, dopo la prima supernova."
 		return "Arriva per caso con il Raggio cosmico, che spezza i nuclei, dopo la prima supernova; poi ogni Raggio ne porta frammenti."
 	var fusioni := []
 	for g in R.GENERATORI:
@@ -144,30 +245,44 @@ static func _come_si_ottiene(elemento: String) -> String:
 	if dell_intermedia.has(elemento) and fusioni.is_empty():
 		fusioni.append(Nomi.generatore(Partita.FUSIONE_DELL_ELIO) + " della stella di massa intermedia")
 	if not fusioni.is_empty():
+		if breve:
+			return "Da ora lo %s la %s." % ["produce" if fusioni.size() == 1 else "producono", " e la ".join(fusioni)]
 		var testo := "Nasce con " + " e con ".join(fusioni) + "."
 		if elemento == "azoto":
 			testo += " Nelle stelle massicce arriva con il nodo Rotazione."
 		return testo
 	if R.AL_RESET.has(elemento):
-		return "Arriva con la supernova, al reset."
+		return "Arriva al reset, con la supernova." if breve else "Arriva con la supernova, al reset."
 	if elemento in CatturaLenta.ELEMENTI:
+		if breve:
+			return "Lo produce la stella di massa intermedia, dopo l'avviso di fine vita."
 		testo_cl = "Nasce con la cattura lenta di neutroni della stella di massa intermedia, dopo l'avviso di fine vita."
 		if elemento == "stronzio":
 			testo_cl += " Poi anche con il filo della riga di %s, al reset della stella massiccia." % Nomi.elemento("neon")
 		return testo_cl
 	# Gli elementi del filo del neon (R-COS-177) e quelli delle porte dei picchi (R-COS-151).
 	if RigheDellaTavola.FILO_DEL_NEON["senza_rotazione"].has(elemento):
+		if breve:
+			return "Con la riga del neon accesa, arriva al reset della stella massiccia."
 		return "Arriva al reset della stella massiccia con il filo della riga di %s, quando la riga è accesa e %s è nella Tavola." % [
 			Nomi.elemento("neon"), Nomi.elemento("stronzio")]
 	for porta in RigheDellaTavola.PORTE:
 		if elemento in porta["apre"]:
+			if breve:
+				return "Lo produce la stella di massa intermedia, quando %s arriva al livello %d." % [
+					Nomi.elemento(porta["picco"]), int(porta["tappa"]) * LIVELLI_PER_TAPPA]
 			return "Nasce con la cattura lenta della stella di massa intermedia, quando %s arriva al livello %d e apre la sua porta." % [
 				Nomi.elemento(porta["picco"]), int(porta["tappa"]) * LIVELLI_PER_TAPPA]
 	if elemento == "tecnezio":
+		if breve:
+			return "Arriva quando la stella di massa intermedia perde gli strati esterni, con la cattura lenta partita."
 		return "Arriva quando la stella di massa intermedia perde gli strati esterni, se la cattura lenta è partita."
 	# Gli elementi del decadimento arrivano con la run del Sole (R-COS-148, R-COS-150, R-COS-614) e crescono con le catene
 	# alla chiusura e poi sulla pagina fissa (pagina_fissa.gd, R-COS-721).
 	if elemento in PaginaFissa.ELEMENTI_DEL_DECADIMENTO:
+		if breve:
+			# Il promezio nasce solo dall'uranio che si spezza, non dal torio.
+			return "Arriva con la run del Sole, %s." % ("dall'uranio" if elemento == "promezio" else "da uranio e torio")
 		if elemento == "promezio":
 			return "Arriva all'accensione della run del Sole, con uranio e torio nella Tavola: nasce quando l'uranio si spezza da solo. Cresce alla chiusura e poi sulla pagina fissa, a ogni run."
 		return "Arriva all'accensione della run del Sole, con uranio e torio nella Tavola: nasce nelle loro catene di decadimento. Cresce alla chiusura e poi sulla pagina fissa, a ogni run."
@@ -195,6 +310,8 @@ static func righe(partita: Partita, elemento: String) -> Array:
 	var risultato := []
 	for riga in D.RIGHE.get(elemento, []):
 		var quando := ""
+		# Quanto moltiplica adesso, da dire accanto a cio che moltiplica (R-GEN-500); "" se la riga non moltiplica.
+		var accanto := ""
 		var logica := RigheDellaTavola.riga_di(elemento, riga["codice"])
 		if riga["capitolo"] > partita.capitolo():
 			quando = "Spenta fino al capitolo %d: i livelli si accumulano già." % riga["capitolo"]
@@ -219,13 +336,16 @@ static func righe(partita: Partita, elemento: String) -> Array:
 			var m := RigheDellaTavola.moltiplicatore(livelli[elemento])
 			if not logica.is_empty():
 				m = RigheDellaTavola.moltiplicatore_della_riga(logica, livelli)
-			quando = "Accesa: per %s." % NumeroGrande.da(m).testo()
+			# Una riga della run del Sole prima della chiusura non agisce ancora: il numero senza "adesso".
+			var ferma: bool = logica.get("dove", "") == "sole" and not partita.sole_fatto
+			accanto = "%s×%s" % ["" if ferma else "adesso ", NumeroGrande.da(m).testo()]
 			if m >= RigheDellaTavola.TETTO:
-				quando = "Accesa: per %s, al tetto." % NumeroGrande.da(m).testo()
+				accanto += ", al tetto"
 			# Le righe della run del Sole agiscono alla sua chiusura e poi sulla pagina fissa (R-COS-720, R-COS-721).
 			if logica.get("dove", "") == "sole":
-				quando += " Agisce sulla pagina fissa, a ogni reset." if partita.sole_fatto else " Agisce alla chiusura della run del Sole, poi sulla pagina fissa."
-		risultato.append({"codice": riga["codice"], "aiuta": riga["aiuta"], "quando": quando})
+				quando = "Agisce sulla pagina fissa, a ogni reset." if partita.sole_fatto else "Agisce alla chiusura della run del Sole, poi sulla pagina fissa."
+		# "quando" esce con i nomi del gioco (R-COS-789): la riga del litio nomina la scorta d'elio.
+		risultato.append({"codice": riga["codice"], "aiuta": riga["aiuta"], "accanto": accanto, "quando": Nomi.nel_testo(quando)})
 	return risultato
 
 
@@ -281,6 +401,20 @@ static func dati_dello_strato_2(elemento: String) -> Array:
 		if str(valori[i]) != "":
 			risultato.append([D.CAMPI_DELLO_STRATO_2[i], valori[i]])
 	return risultato
+
+
+## Il numero che un dato di un elemento scrive in grande (R-GEN-493), l'inizio del suo valore; "" se il dato e una
+## frase. Dove finisce il numero lo dicono i dati, campo per campo (FINE_DEL_NUMERO).
+static func numero_del_dato(campo: String, valore: String) -> String:
+	var fine := valore.length()
+	for segno in D.FINE_DEL_NUMERO.get(campo, []):
+		var dove := valore.find(segno)
+		if dove >= 0:
+			fine = mini(fine, dove)
+	if fine == valore.length():
+		return ""
+	var testa := valore.substr(0, fine)
+	return testa if RegEx.create_from_string("\\d").search(testa) != null else ""
 
 
 static func _scheda(partita: Partita, elemento: String) -> Dictionary:

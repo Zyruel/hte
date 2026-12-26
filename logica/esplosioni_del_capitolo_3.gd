@@ -88,7 +88,9 @@ static func dopo_il_reset(p: Partita, dal_reset: Array, riepilogo: Dictionary) -
 	for e in elementi:
 		numeri[e] = NumeroGrande.da(elementi[e])
 	p.aggiungi_elementi(numeri)
-	riepilogo["elementi_della_magnetorotazionale"] = numeri
+	# Il riepilogo dice solo cio che e entrato: gli elementi chiusi nell'albero non entrano nei totali (R-COS-1440). La
+	# voce c'e anche vuota, perche dice che la supernova e arrivata.
+	riepilogo["elementi_della_magnetorotazionale"] = AlberoDegliElementi.solo_aperti(p.albero, numeri)
 	riepilogo["nome"] = MAGNETOROTAZIONALE
 
 

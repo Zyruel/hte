@@ -342,21 +342,15 @@ func prova_del_salvataggio_dell_intermedia() -> void:
 	controlla(v.livelli.size() == 8 and v.livelli[CL.INDICE] == 0, "un salvataggio con sette livelli si legge")
 
 
-# ---------- la sezione ----------
+# ---------- gli strati ----------
 
-func prova_della_sezione_dell_intermedia() -> void:
-	var r := SezioneDellaStella.raggi_finali("intermedia")
-	controlla(r["idrogeno"] == 1.0 and r["elio"] > r["ossigeno"], "l'intermedia ha l'inviluppo e la zona dell'elio sopra il nucleo")
-	# Cristallo e altri 2009, tabella 3: 1,98 masse solari, nucleo senza idrogeno 0,634, zona del pulso 0,0183.
-	controlla(vicini(r["ossigeno"], sqrt((0.634 - 0.0183) / 1.98), 1e-9), "il nucleo di carbonio e ossigeno: %f" % r["ossigeno"])
-	controlla(vicini(r["elio"], r["ossigeno"] + SezioneDellaStella.SPESSORE_MINIMO), "la zona dell'elio allo spessore minimo")
+## L'intermedia ha le fusioni dell'idrogeno e dell'elio e, dopo, la cattura lenta, lo strato piu vicino al cuore
+## (R-COS-1975).
+func prova_degli_strati_dell_intermedia() -> void:
 	var p := _intermedia_accesa()
 	p.avanza_con_acquisti(100000.0, true)
-	var stato := SezioneDellaStella.stato(p)
-	var strati: Array = stato["strati"].map(func(s): return s["elemento"])
-	controlla(strati == ["idrogeno", "elio", "ossigeno"], "nell'intermedia gli strati sono idrogeno, elio e il nucleo: %s" % [strati])
-	var fronti: Array = stato["fronti"].map(func(f): return f["generatore"])
-	controlla(CL.INDICE in fronti, "la cattura lenta brucia nella zona tra i gusci: %s" % [fronti])
+	var strati: Array = StratiDellaRun.stato(p)["strati"].map(func(riga): return riga["k"])
+	controlla(strati == [1, 2, CL.INDICE], "nell'intermedia gli strati sono idrogeno, elio e cattura lenta: %s" % [strati])
 
 
 # ---------- la Tavola oltre lo zinco, i nomi e le istruzioni (R-COS-764, R-GEN-159) ----------

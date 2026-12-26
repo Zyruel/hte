@@ -27,15 +27,15 @@ var tempo := 0.0:
 		queue_redraw()
 
 ## La luce da un lato, come nella scena della stella (stella.gd).
-const LUCE := Vector3(-0.5, 0.8, 0.45)
+const LUCE := PezziDelleImmagini.LUCE
 ## I colori: la nube e la stella dalla scena 3D, i nuclei come nella sezione della stella e nelle voci.
-const COLORE_DEL_PROTONE := Color("#b8402a")
-const OMBRA_DEL_PROTONE := Color("#7a2416")
-const COLORE_DEL_NEUTRONE := Color("#a9b4cc")
-const OMBRA_DEL_NEUTRONE := Color("#5f6a86")
-const COLORE_DELL_ELETTRONE := Color("#9fd8ff")
-const OMBRA_DELL_ELETTRONE := Color("#3b6fa0")
-const COLORE_DELLA_LUCE := Color("#ffd27a")
+const COLORE_DEL_PROTONE := ColoriDegliOggetti.PROTONE
+const OMBRA_DEL_PROTONE := ColoriDegliOggetti.OMBRA_DEL_PROTONE
+const COLORE_DEL_NEUTRONE := ColoriDegliOggetti.NEUTRONE
+const OMBRA_DEL_NEUTRONE := ColoriDegliOggetti.OMBRA_DEL_NEUTRONE
+const COLORE_DELL_ELETTRONE := ColoriDegliOggetti.ELETTRONE
+const OMBRA_DELL_ELETTRONE := ColoriDegliOggetti.OMBRA_DELL_ELETTRONE
+const COLORE_DELLA_LUCE := ColoriDegliOggetti.LUCE
 const COLORE_DEL_TRATTEGGIO := Color(0.553, 0.608, 0.741, 0.4)
 
 ## L'icosaedro diviso una volta: 42 vertici e 80 facce, sulla sfera di raggio 1. Si fa una volta sola.
@@ -53,36 +53,13 @@ func _ready() -> void:
 
 
 static func _costruisci_l_icosfera() -> void:
-	var t := (1.0 + sqrt(5.0)) / 2.0
-	for p in [[-1, t, 0], [1, t, 0], [-1, -t, 0], [1, -t, 0], [0, -1, t], [0, 1, t], [0, -1, -t], [0, 1, -t],
-			[t, 0, -1], [t, 0, 1], [-t, 0, -1], [-t, 0, 1]]:
-		_vertici.append(Vector3(p[0], p[1], p[2]).normalized())
-	var facce := [[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2],
-		[10, 7, 6], [7, 1, 8], [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11],
-		[6, 2, 10], [8, 6, 7], [9, 8, 1]]
-	# Ogni faccia si divide in quattro: un vertice nuovo a meta di ogni lato, riportato sulla sfera. Il
-	# dizionario tiene il vertice di meta di ogni lato, cosi due facce vicine lo usano tutte e due.
-	var meta := {}
-	var mezzo := func(a: int, b: int) -> int:
-		var chiave := Vector2i(mini(a, b), maxi(a, b))
-		if not meta.has(chiave):
-			meta[chiave] = _vertici.size()
-			_vertici.append(((_vertici[a] + _vertici[b]) / 2.0).normalized())
-		return meta[chiave]
-	for f in facce:
-		var ab: int = mezzo.call(f[0], f[1])
-		var bc: int = mezzo.call(f[1], f[2])
-		var ca: int = mezzo.call(f[2], f[0])
-		for nuova in [[f[0], ab, ca], [f[1], bc, ab], [f[2], ca, bc], [ab, bc, ca]]:
-			_facce.append(PackedInt32Array(nuova))
+	var solido := PezziDelleImmagini.icosaedro(1)
+	for p in solido[0]:
+		_vertici.append(p.normalized())
+	for f in solido[1]:
+		_facce.append(PackedInt32Array(f))
 	for i in _vertici.size():
 		_bozzi.append(1.0 + 0.12 * sin(i * 12.9898) * sin(i * 78.233))
-
-
-## Un numero tra 0 e 1, sempre lo stesso per lo stesso i: tiene ferme le posizioni delle particelle.
-static func caso(i: float) -> float:
-	var s := sin(i * 127.1 + 311.7) * 43758.5453
-	return s - floor(s)
 
 
 static func _colore(lista: Array, x: float) -> Color:
@@ -135,21 +112,22 @@ func _inflazione(centro: Vector2, raggio: float) -> void:
 			var b: Vector2 = punto.call(i + 1, j)
 			var c: Vector2 = punto.call(i, j + 1)
 			var d: Vector2 = punto.call(i + 1, j + 1)
-			var luce := 0.35 + 0.25 * caso(i * 31 + j)
+			var luce := 0.35 + 0.25 * PezziDelFondale.caso(i * 31 + j)
 			draw_colored_polygon(PackedVector2Array([a, b, d]), _colore(Stella.COLORI_DELLA_NUBE, luce))
 			draw_colored_polygon(PackedVector2Array([a, d, c]), _colore(Stella.COLORI_DELLA_NUBE, luce + 0.15))
 
 
-## Passo 2: una palla caldissima piena di particelle, che si allarga e si fa piu rossa raffreddandosi.
+## Passo 2: una palla caldissima piena di particelle, che si allarga e, raffreddandosi, passa dall'azzurro al bianco
+## e all'arancio (R-GEN-536).
 func _big_bang_caldo(centro: Vector2, raggio: float) -> void:
 	var r := raggio * (0.45 + 0.35 * avanzamento)
-	var colori := Stella.COLORI_DELLA_STELLA.slice(0, Stella.COLORI_DELLA_STELLA.size() - int(round(avanzamento * 0.45 * 3.0)))
-	_sfera(centro, r, tempo * 0.3, colori, 0.05)
+	var caldo := ColoriDegliOggetti.colore_del_big_bang(avanzamento)
+	_sfera(centro, r, tempo * 0.3, PezziDelleImmagini.toni(caldo), 0.05)
 	for i in 60:
-		var angolo := caso(i) * TAU + tempo * (0.4 + caso(i + 9))
-		var distanza := r * (0.3 + 0.9 * caso(i + 3)) * (1.0 + 0.2 * sin(tempo + i))
+		var angolo := PezziDelFondale.caso(i) * TAU + tempo * (0.4 + PezziDelFondale.caso(i + 9))
+		var distanza := r * (0.3 + 0.9 * PezziDelFondale.caso(i + 3)) * (1.0 + 0.2 * sin(tempo + i))
 		var dove := centro + Vector2(cos(angolo), sin(angolo) * 0.8) * distanza
-		pallina(dove, 5.0, Color("#fff1b8") if i % 2 else Color("#ffd27a"), Color("#e0562b"))
+		pallina(dove, 5.0, caldo.lightened(0.65 if i % 2 else 0.4), caldo.darkened(0.3))
 
 
 ## Passo 3: protoni e neutroni che si legano in nuclei di elio, accanto a protoni rimasti soli, qualche deuterio e
@@ -165,10 +143,11 @@ func _primi_tre_minuti(centro: Vector2, raggio: float) -> void:
 	for i in 22:
 		nuclei.append(1)
 	for i in nuclei.size():
-		var casa := centro + Vector2((caso(i) - 0.5) * raggio * 2.0, (caso(i + 40) - 0.5) * raggio * 1.7)
+		var casa := centro + Vector2((PezziDelFondale.caso(i) - 0.5) * raggio * 2.0,
+			(PezziDelFondale.caso(i + 40) - 0.5) * raggio * 1.7)
 		var quante: int = nuclei[i]
 		# I nuclei si legano a tempi diversi, mentre la barra si riempie.
-		var unione := clampf(avanzamento * 1.6 - caso(i + 5) * 0.6, 0.0, 1.0)
+		var unione := clampf(avanzamento * 1.6 - PezziDelFondale.caso(i + 5) * 0.6, 0.0, 1.0)
 		for k in quante:
 			var angolo := float(k) / quante * TAU + i + tempo * 0.6 * (1.0 - unione)
 			var sparso := (40.0 * (1.0 - unione) + 9.0) if quante > 1 else 0.0
@@ -186,10 +165,13 @@ func _primi_tre_minuti(centro: Vector2, raggio: float) -> void:
 func _trecentottantamila_anni(centro: Vector2, raggio: float) -> void:
 	var libera := minf(1.0, avanzamento * 1.4)
 	for i in 70:
-		var dove := centro + Vector2((caso(i) - 0.5) * raggio * 2.4, (caso(i + 70) - 0.5) * raggio * 2.6)
-		_esagono(dove, 30.0 + 24.0 * caso(i + 3), _colore(Stella.COLORI_DELLA_NUBE, 0.1 + 0.2 * caso(i)))
+		var dove := centro + Vector2((PezziDelFondale.caso(i) - 0.5) * raggio * 2.4,
+			(PezziDelFondale.caso(i + 70) - 0.5) * raggio * 2.6)
+		_esagono(dove, 30.0 + 24.0 * PezziDelFondale.caso(i + 3),
+			_colore(Stella.COLORI_DELLA_NUBE, 0.1 + 0.2 * PezziDelFondale.caso(i)))
 	for i in 24:
-		var casa := centro + Vector2((caso(i + 200) - 0.5) * raggio * 2.0, (caso(i + 300) - 0.5) * raggio * 2.0)
+		var casa := centro + Vector2((PezziDelFondale.caso(i + 200) - 0.5) * raggio * 2.0,
+			(PezziDelFondale.caso(i + 300) - 0.5) * raggio * 2.0)
 		if libera < 1.0:
 			var a := tempo * 2.0 + i * 1.3
 			pallina(casa + Vector2(cos(a * 3.0), sin(a * 2.0)) * 10.0, 4.5, COLORE_DELL_ELETTRONE, OMBRA_DELL_ELETTRONE)
@@ -206,13 +188,16 @@ func _trecentottantamila_anni(centro: Vector2, raggio: float) -> void:
 func _la_nube(centro: Vector2, raggio: float) -> void:
 	var raccolta := minf(1.0, avanzamento * 1.2)
 	for i in 40:
-		var angolo := caso(i) * TAU
-		var distanza := raggio * (0.7 + 0.8 * caso(i + 9)) * (1.0 - 0.75 * raccolta)
-		var colore := _colore(Stella.COLORI_DELLA_NUBE, 0.2 + 0.2 * caso(i))
+		var angolo := PezziDelFondale.caso(i) * TAU
+		var distanza := raggio * (0.7 + 0.8 * PezziDelFondale.caso(i + 9)) * (1.0 - 0.75 * raccolta)
+		var colore := _colore(Stella.COLORI_DELLA_NUBE, 0.2 + 0.2 * PezziDelFondale.caso(i))
 		colore.a = 1.0 - 0.8 * raccolta
-		_esagono(centro + Vector2(cos(angolo), sin(angolo) * 0.8) * distanza, (22.0 + 18.0 * caso(i + 2)) * (1.0 - 0.5 * raccolta), colore)
+		_esagono(centro + Vector2(cos(angolo), sin(angolo) * 0.8) * distanza,
+			(22.0 + 18.0 * PezziDelFondale.caso(i + 2)) * (1.0 - 0.5 * raccolta), colore)
 
 
+## La palla del prologo gira e ha i bozzi: per questo non e PezziDelFondale.sfera, che e il disegno fermo, visto di
+## fronte, delle sfere in 2D. Il solido e quello di tutte le sfere in 3D, proiettato qui vertice per vertice.
 ## Una sfera a poligoni piatti: le facce che guardano la camera, dalla piu lontana alla piu vicina, con il colore
 ## della lista scelto dalla luce. "bozzi" sposta i vertici come la nube (0 e una sfera liscia).
 func _sfera(centro: Vector2, r: float, angolo: float, colori: Array, bozzi: float) -> void:

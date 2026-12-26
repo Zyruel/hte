@@ -1,5 +1,5 @@
 extends "res://prove/base_delle_prove.gd"
-## Le prove di quello che lo schermo legge dalla logica: la stella in sezione, i nomi a schermo, le grandezze
+## Le prove di quello che lo schermo legge dalla logica: i nomi a schermo, le grandezze
 ## dei caratteri, l'elenco degli elementi, il re-design e lo sfondo della Run. Divise da prove.gd il
 ## 2026-11-23 (A-GEN-090): il testo delle prove e quello di prima.
 
@@ -32,7 +32,7 @@ func prova_dei_conti_tolti_dalla_vista() -> void:
 		and Albero.costi_del_nodo("polvere").size() == 1, "Polvere e un nodo che si compra, con la soglia del capitolo 5")
 
 
-# ---------- la barra della temperatura dell'innesco (R-COS-1298) ----------
+# ---------- la temperatura dell'innesco (R-COS-2053) ----------
 
 ## La temperatura del nucleo sale con l'idrogeno compresso, da zero ai 12 milioni di kelvin dell'accensione.
 func prova_della_temperatura_dell_innesco() -> void:
@@ -44,68 +44,6 @@ func prova_della_temperatura_dell_innesco() -> void:
 	p.tocca(p.soglia_di_innesco() / R.IDROGENO_PER_TAP)
 	controlla(p.fase == Partita.Fase.ACCESA and vicini(p.temperatura_del_nucleo(), 12.0),
 		"alla soglia la stella si accende, a 12 milioni di kelvin")
-
-
-# ---------- la stella in sezione (R-COS-777 - R-COS-779) ----------
-
-## I numeri attesi sono fatti a parte, in Python, dalla tabella 1 di Laplace e altri 2021 (F-COS-722):
-## raggio = radice(massa racchiusa / 11,66), poi lo spessore minimo di 0,05 dal centro verso fuori.
-func prove_della_sezione() -> void:
-	var raggi := SezioneDellaStella.raggi_finali()
-	controlla(vicini(raggi["idrogeno"], 1.0) and vicini(raggi["elio"], 0.806811, 1e-5)
-		and vicini(raggi["ossigeno"], 0.697336, 1e-5) and vicini(raggi["silicio"], 0.423891, 1e-5)
-		and vicini(raggi["ferro"], 0.373891, 1e-5),
-		"i raggi degli strati seguono le masse, con il silicio allo spessore minimo")
-
-	var p := Partita.new()
-	p.tieni_premuto(p.soglia_di_innesco() / (R.TAP_AL_SECONDO * R.IDROGENO_PER_TAP))
-	controlla(p.fase == Partita.Fase.ACCESA, "la stella della prova e accesa")
-	var s := SezioneDellaStella.stato(p)
-	controlla(s["strati"].size() == 1 and s["strati"][0]["elemento"] == "idrogeno" and s["fronti"].is_empty(),
-		"all'innesco la stella e tutta idrogeno, senza fronti")
-
-	p.livelli[SezioneDellaStella.FUSIONE_IDROGENO] = 1
-	s = SezioneDellaStella.stato(p)
-	controlla(s["strati"].size() == 2 and s["strati"][1]["elemento"] == "elio"
-		and s["fronti"].size() == 1 and vicini(s["fronti"][0]["raggio"], 0.806811, 1e-5)
-		and vicini(s["fronti"][0]["forza"], 1.0),
-		"con la fusione dell'idrogeno compare l'elio, con il fronte al suo bordo")
-
-	for k in [2, 3, 4, 5]:
-		p.livelli[k] = 1
-	s = SezioneDellaStella.stato(p)
-	var nomi := []
-	for strato in s["strati"]:
-		nomi.append(strato["elemento"])
-	controlla(nomi == ["idrogeno", "elio", "ossigeno", "silicio"],
-		"senza la fusione del silicio non c'e nucleo di ferro")
-	var fronte_del_carbonio := 0.0
-	var fronte_del_neon := 0.0
-	for fronte in s["fronti"]:
-		if fronte["generatore"] == SezioneDellaStella.FUSIONE_CARBONIO:
-			fronte_del_carbonio = fronte["raggio"]
-		if fronte["generatore"] == SezioneDellaStella.FUSIONE_NEON:
-			fronte_del_neon = fronte["raggio"]
-	controlla(vicini(fronte_del_carbonio, 0.615303, 1e-5) and vicini(fronte_del_neon, 0.519597, 1e-5),
-		"i fronti del carbonio e del neon stanno dentro lo strato ricco di ossigeno")
-
-	p.livelli[SezioneDellaStella.FUSIONE_SILICIO] = 1
-	s = SezioneDellaStella.stato(p)
-	controlla(s["strati"].size() == 4, "con la fusione del silicio, ma senza ferro prodotto, il nucleo non c'e ancora")
-	p.prodotto["ferro"] = NumeroGrande.da(R.SOGLIA_FINE_VITA * 0.25)
-	s = SezioneDellaStella.stato(p)
-	controlla(s["strati"].size() == 5 and vicini(s["strati"][4]["raggio"], 0.186945, 1e-5),
-		"con un quarto del ferro dell'avviso il nucleo ha un quarto della massa, cioe meta del raggio")
-	p.prodotto["ferro"] = NumeroGrande.da(R.SOGLIA_FINE_VITA * 3.0)
-	s = SezioneDellaStella.stato(p)
-	controlla(vicini(s["strati"][4]["raggio"], 0.373891, 1e-5), "dopo l'avviso il nucleo di ferro resta intero")
-	var piu_forte := 0.0
-	var piu_debole := 1.0
-	for fronte in s["fronti"]:
-		piu_forte = maxf(piu_forte, fronte["forza"])
-		piu_debole = minf(piu_debole, fronte["forza"])
-	controlla(s["fronti"].size() == 6 and vicini(piu_forte, 1.0) and piu_debole >= 0.15,
-		"sei fronti, il piu forte a 1 e nessuno sotto 0,15")
 
 
 # ---------- i nomi a schermo (R-COS-786 - R-COS-789) ----------
@@ -142,7 +80,7 @@ func prove_dei_nomi() -> void:
 	controlla(Nomi.senza_segni(Nomi.elemento("ossigeno")) == "8 quello che torna", "senza segni il numero torna com'era")
 
 
-# ---------- le grandezze dei caratteri (R-GEN-345, R-GEN-346, R-GEN-348) ----------
+# ---------- le grandezze dei caratteri (R-GEN-345, R-GEN-346, R-GEN-495) ----------
 
 func prove_dei_caratteri() -> void:
 	controlla(Stile.CARATTERE_TITOLO > Stile.CARATTERE_TESTO and Stile.CARATTERE_TESTO > Stile.CARATTERE_PICCOLO
@@ -170,6 +108,12 @@ func prove_dei_caratteri() -> void:
 			if numero_scritto.search(riga) != null:
 				colpevoli.append("%s: %s" % [nome, riga.strip_edges()])
 	controlla(colpevoli.is_empty(), "grandezze delle lettere solo in stile.gd, trovate: %s" % [colpevoli])
+	# Il bottone di riga segue la grandezza delle lettere: ci sta il costo piu lungo a Testo con i margini della lastra,
+	# e non e piu largo di cosi di oltre 8 punti (quando i caratteri scendono, scende anche lui).
+	var costo := Stile.larghezza_della_colonna(Stile.CAMPIONE_DEL_COSTO, Stile.CARATTERE_TESTO) - Stile.SPAZIO_TRA_LE_COLONNE
+	var serve := costo + 2.0 * Stile.MARGINE_DELLA_LASTRA
+	controlla(Stile.LARGHEZZA_DEL_BOTTONE >= serve and Stile.LARGHEZZA_DEL_BOTTONE <= serve + 8.0,
+		"il bottone di riga e largo quanto il costo piu lungo e i margini: %d, ne servono %d" % [Stile.LARGHEZZA_DEL_BOTTONE, serve])
 
 
 # ---------- l'elenco degli elementi: quanto al secondo (R-COS-818) ----------
@@ -372,7 +316,7 @@ func prova_delle_liste_che_scorrono() -> void:
 
 # ---------- la scala grande: soprannomi e scritte (A-COS-159, A-COS-161) ----------
 
-## A 130 per cento (R-GEN-348) il soprannome che non ci sta intero lascia il solo tassello, senza puntini; le
+## A 130 per cento (la scala, nascosta ma nel codice: R-GEN-495) il soprannome che non ci sta intero lascia il solo tassello, senza puntini; le
 ## scritte che salgono restano dentro la scena, anche vicino al bordo alto.
 func prove_della_scala_grande() -> void:
 	controlla(Nomi.generatore_breve(0) == "Accrescimento" and Nomi.generatore_breve(1) == "Fusione {1}"
@@ -395,6 +339,70 @@ func prove_della_scala_grande() -> void:
 	var a_destra := EventiASchermo.angolo_della_scritta(Vector2(550.0, 250.0), 0.0, 30.0, 20.0, scena)
 	controlla(a_destra.x + EventiASchermo.LARGHEZZA_DELLA_SCRITTA <= scena.x - EventiASchermo.MARGINE_DELLA_SCRITTA,
 		"vicino al bordo destro la scritta resta dentro la scena")
+
+
+# ---------- la scala del gioco, nascosta (R-GEN-495) ----------
+
+## Con un gradino salvato da prima il gioco parte lo stesso al 100 per cento; il codice della scala resta, e rimessa in
+## gioco leggerebbe quel gradino. Le prove non toccano il file vero (user://scala.txt): ne scrivono uno loro.
+func prova_che_la_scala_salvata_non_conti() -> void:
+	var percorso := "user://prova_della_scala.txt"
+	for gradino in Scala.GRADINI:
+		var f := FileAccess.open(percorso, FileAccess.WRITE)
+		f.store_string("%d\n" % gradino)
+		f.close()
+		# E cio che principale._ready applica all'avvio, senza le opzioni di prova della riga di comando.
+		controlla(Scala.salvata(percorso) == 100, "con %d salvato il gioco parte al 100 per cento" % gradino)
+		controlla(Scala.salvata(percorso, true) == gradino, "rimessa in gioco, la scala leggerebbe %d" % gradino)
+	DirAccess.remove_absolute(percorso)
+
+
+## Il codice della partita non porta la scala, quindi importarne uno non puo cambiarla: dopo l'importazione la scena
+## riparte, e principale._ready applica la scala di Scala.salvata(), quella della prova qui sopra.
+func prova_che_il_codice_della_partita_non_porti_la_scala() -> void:
+	var codice := CodiceDellaPartita.scrivi(Partita.new(), "1.0.0", 1.0)
+	var compressi := Marshalls.base64_to_raw(codice.substr(CodiceDellaPartita.PREFISSO.length()))
+	var testo := compressi.decompress_dynamic(CodiceDellaPartita.TETTO_DECOMPRESSO,
+		FileAccess.COMPRESSION_GZIP).get_string_from_utf8()
+	var dati: Dictionary = JSON.parse_string(testo)
+	controlla(dati.has("partita") and not dati.has("scala") and not dati["partita"].has("scala"),
+		"nel codice della partita non c'e la scala: %s" % [dati.keys()])
+
+
+## La finestra dell'ingranaggio non ha piu la sezione della grandezza, e ha le altre.
+func prova_che_le_impostazioni_non_abbiano_la_scala() -> void:
+	var finestre := Finestre.new()
+	prove.root.add_child(finestre)
+	var ui := Interfaccia.new(Partita.new(), finestre)
+	ui.apri_impostazioni()
+	for i in 3:
+		await prove.process_frame
+	var scritte := finestre.find_children("*", "Control", true, false).filter(func(n): return "text" in n).map(
+		func(n): return String(n.text).to_lower())
+	controlla(scritte.has("impostazioni") and scritte.has("copia il codice") and not scritte.has("grandezza del gioco")
+		and not scritte.has("130%") and not scritte.has("100%"), "le impostazioni senza la grandezza: %s" % [scritte])
+	ui.free()
+	finestre.free()
+
+
+# ---------- la metallicita infinita delle versioni di debug ----------
+
+## Le prove girano in debug, come l'APK dev: la sezione di prova c'e, e il suo bottone da la metallicita nei due
+## contatori.
+func prova_della_metallicita_infinita() -> void:
+	var p := Partita.new()
+	var finestre := Finestre.new()
+	var ui := Interfaccia.new(p, finestre)
+	var strumenti := ui._strumenti_di_prova()
+	controlla(strumenti.size() == 2, "in debug le impostazioni hanno la sezione di prova, con il suo bottone")
+	(strumenti[1] as Button).pressed.emit()
+	controlla(p.metallicita_spendibile.a_float() == Interfaccia.METALLICITA_DI_PROVA
+		and p.metallicita_totale.a_float() == Interfaccia.METALLICITA_DI_PROVA,
+		"il bottone da la metallicita, spendibile e totale")
+	for pezzo in strumenti:
+		pezzo.free()
+	ui.free()
+	finestre.free()
 
 
 # ---------- le opzioni di risparmio energetico (R-GEN-458, R-GEN-459) ----------

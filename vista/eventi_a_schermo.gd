@@ -12,6 +12,11 @@ extends Control
 ##
 ## Sta nella Run sotto i pannelli: l'elenco degli elementi aperto lo copre, e l'evento resta nascosto
 ## (R-COS-733). Si ridisegna solo mentre c'e qualcosa che si muove (R-GEN-320).
+##
+## Con la stella in 3D ogni evento ha due posti, uno per vista (R-COS-1980, R-COS-1981): nella vista stella attorno
+## alla stella vista da lontano, nella vista strati nel cielo sopra l'Accrescimento, e Berillio-8 nel cuore in fondo.
+## Mentre la camera si muove l'evento sta tra i due, segue la camera e resta toccabile. Senza la stella in 3D (la nube
+## dell'innesco, il Sole prima dell'accensione) c'e un posto solo, attorno al centro e al raggio di adesso.
 
 ## Quanto e largo, in pixel attorno all'evento, il punto che il dito deve toccare: piu grande del
 ## disegno, perche un dito e piu grosso di un puntatore e l'evento si muove. Numeri del prototipo.
@@ -27,17 +32,17 @@ const LARGHEZZA_DELLA_SCRITTA := 360.0
 ## Lo spazio tra una scritta e i bordi della scena, che la scritta non passa mai (A-COS-161).
 const MARGINE_DELLA_SCRITTA := 8.0
 
-const C_GAS := [Color("#4a5d88"), Color("#6a7fae"), Color("#8d9bbd"), Color("#b9c4dd")]
-const C_NUCLEO := Color("#ffd27a")
-const C_LAMPO := Color("#fff1b8")
-const C_RAGGIO := Color("#5fd0c4")
+const C_GAS := ColoriDegliOggetti.GAS_DEL_GRUMO
+const C_NUCLEO := ColoriDegliOggetti.NUCLEO_NELL_EVENTO
+const C_LAMPO := ColoriDegliOggetti.LAMPO_DELL_EVENTO
+const C_RAGGIO := ColoriDegliOggetti.RAGGIO_DELL_EVENTO
 ## Il Brillamento di nana rossa: la piccola stella, che all'occhio e arancione (circa 3000 K, come Proxima: il
 ## colore della sua immagine nell'album), e il lampo bianco azzurro del brillamento, a 9000-14.000 K, del colore di
 ## una stella di quella temperatura (Harre e Heller 2021, tabella 5, portati in sRGB; i fatti sono in
 ## docs/cosmo/02-fatti-capitolo-2.md, F-COS-1831, F-COS-908, F-COS-1830). Il lampo sale in fretta e scende
 ## piano, come la sua curva di luce.
-const C_NANA_ROSSA := Color("#ffc482")
-const C_BRILLAMENTO := Color("#b5cdff")
+const C_NANA_ROSSA := ColoriDegliOggetti.NANA_ROSSA
+const C_BRILLAMENTO := ColoriDegliOggetti.BRILLAMENTO_DI_NANA_ROSSA
 ## Il Lampo gamma e onda gravitazionale (R-COS-340), dal capitolo 3. Dalle fonti (docs/cosmo/02-fatti-capitolo-3.md,
 ## verifica del 2026-11-25, sessione C): prima arriva l'onda gravitazionale, il "chirp", che sale in frequenza e in
 ## ampiezza mentre le due stelle di neutroni si stringono, e allunga lo spazio in una direzione mentre lo comprime in
@@ -45,18 +50,18 @@ const C_BRILLAMENTO := Color("#b5cdff")
 ## una coda piu debole, da due getti stretti, di pochi gradi. Licenze: le onde gravitazionali e i raggi gamma non si
 ## vedono, e il gioco li disegna: anelli che si allargano, schiacciati a turno in un verso e nell'altro, sempre piu
 ## fitti, e un lampo bianco viola con i due getti; i colori sono del gioco. La regola del disegno e R-COS-955.
-const C_ONDA := Color("#9fb7ff")
-const C_GAMMA := Color("#efe4ff")
+const C_ONDA := ColoriDegliOggetti.ONDA_GRAVITAZIONALE
+const C_GAMMA := ColoriDegliOggetti.LAMPO_GAMMA
 ## La parte della comparsa che e onda gravitazionale: poi arriva il lampo.
 const QUOTA_DEL_CHIRP := 0.35
 ## La Galassia nana in arrivo (R-COS-1320), come la nana del Sagittario vista da qui (docs/cosmo/02-fatti-album.md,
-## verifica del 2026-11-27, sessione 9b-3): dietro il centro della Galassia, circa 14 gradi sotto la fascia
+## verifica del 2026-11-27): dietro il centro della Galassia, circa 14 gradi sotto la fascia
 ## (F-COS-1369), allungata quasi perpendicolare alla fascia (F-COS-1370), con le stelle strappate in due code lungo un
 ## grande arco molto inclinato sulla fascia, circa 75 gradi (F-COS-1371, F-COS-1372). Il Centro e la fascia sono quelli
 ## dello sfondo (sfondo_galassia.gd), che sta nello stesso rettangolo. Licenza: dalla Terra non si vede (F-COS-1373),
 ## e il gioco la accende piu chiara dello sfondo perche si tocchi; il suo moto lungo l'orbita e stretto in pochi secondi.
-const C_NANA_GIALLA := Color("#ffd58a")
-const C_NANA_CHIARA := Color("#ffe6b4")
+const C_NANA_GIALLA := ColoriDegliOggetti.STELLE_VECCHIE
+const C_NANA_CHIARA := ColoriDegliOggetti.STELLE_DELLA_NANA_IN_ARRIVO
 ## L'orbita: un'ellisse grande attorno al Centro, ruotata di circa 75 gradi rispetto alla fascia; i semiassi sono
 ## frazioni della larghezza della scena. Il punto dove compare la nana, poco sotto la fascia, e quanto scivola.
 const INCLINAZIONE_DELL_ORBITA := 1.31
@@ -70,7 +75,7 @@ const QUANTO_SCIVOLA := 0.12
 ## nube si allarga, si affievolisce e se ne va verso l'esterno, spinta dalla luce della stella. Scelta di design "A: dai
 ## dati", motivo "Fedele ai dati" (R-COS-1344). Licenza: la nube vera si allarga e si spegne in circa dieci anni; il
 ## gioco stringe tutto nel tempo a schermo e la disegna chiara perche si veda e si tocchi.
-const C_POLVERE_ILLUMINATA := Color("#eef4ff")
+const C_POLVERE_ILLUMINATA := ColoriDegliOggetti.POLVERE_ILLUMINATA
 ## Dove compare sul disco: tra queste parti del raggio del disco (DiscoNellaScena.punto), oltre la linea della neve, e
 ## quanto scivola verso l'esterno mentre e a schermo.
 const DOVE_COLLIDE := [0.6, 0.75]
@@ -81,7 +86,7 @@ const QUANTO_SI_ALLONTANA := 0.15
 ## un punto che non si vede, sopra la stella e di lato, e vanno verso l'esterno, lontano dalla stella, cosi non le passano
 ## mai davanti. Scelta di design "A: dal radiante", motivo "Fedele ai dati". Licenza: uno sciame forte da da 50 a 100
 ## meteore all'ora, non sei in un secondo, e le stelle cadenti stanno nel cielo della Terra, non attorno alla stella.
-const C_METEORA := Color("#fff6e4")
+const C_METEORA := ColoriDegliOggetti.METEORA
 ## Quante scie, quando parte ognuna (in parti del tempo a schermo) e quanto dura: tutte partono nella prima meta.
 const SCIE_DELLO_SCIAME := 6
 const PARTENZE_DELLE_SCIE := [0.0, 0.3, 0.12, 0.42, 0.2, 0.52]
@@ -95,12 +100,12 @@ const INCLINAZIONE_DELLO_SCIAME := 0.5
 ## Lo Scontro tra ammassi (R-COS-344), dal capitolo 7, come l'ammasso in collisione 1E0657-558 (F-COS-196, in
 ## docs/cosmo/02-fatti-capitolo-7-e-finale.md): due ammassi si attraversano; le galassie, e con loro la massa che si
 ## misura dalle lenti, vanno avanti, e il gas caldo, frenato dalla pressione, resta indietro in mezzo, con un fronte
-## d'urto davanti all'ammasso piccolo. I colori sono quelli delle immagini composte: la massa in azzurro, il gas dei raggi
+## d'urto davanti all'ammasso piccolo. I colori sono quelli delle immagini composte: la massa in blu scuro, il gas dei raggi
 ## X in rosa, le galassie gialle. Licenza: la materia oscura e il gas a raggi X non si vedono a occhio; uno scontro dura
-## centinaia di milioni di anni, qui un istante. Proposta di Claude, dai dati (sessione 9b-13).
-const C_MASSA_DELLE_LENTI := Color("#6f8dff")
-const C_GAS_CALDO := Color("#ff7cc4")
-const C_GALASSIE_DELL_AMMASSO := Color("#ffe2a8")
+## centinaia di milioni di anni, qui un istante. Proposta di Claude, dai dati.
+const C_MASSA_DELLE_LENTI := ColoriDegliOggetti.MATERIA_OSCURA
+const C_GAS_CALDO := ColoriDegliOggetti.GAS_DELL_AMMASSO
+const C_GALASSIE_DELL_AMMASSO := ColoriDegliOggetti.GALASSIE_DELL_AMMASSO
 ## Il momento della comparsa in cui i due ammassi si attraversano: prima si avvicinano, dopo si allontanano.
 const ATTRAVERSAMENTO := 0.4
 ## Quanto e lontano ogni ammasso dal punto d'incontro all'inizio e alla fine, in pixel, e quanto e largo l'alone: il
@@ -117,6 +122,16 @@ var partita: Partita
 ## camera della stella (Stella.centro_e_raggio_a_schermo).
 var centro := Vector2.ZERO
 var raggio := 100.0
+## Vero con la stella in 3D: allora valgono i dati delle due viste, che scrive la Run (run_a_due_viste.gd), tutti in
+## pixel dentro la scena: la stella vista da lontano (centro, raggio, cima del cuore), quanto la camera e entrata (da 0 a
+## 1), il cielo della vista strati, e il posto nel cuore in fondo.
+var stella_in_3d := false
+var centro_da_lontano := Vector2.ZERO
+var raggio_da_lontano := 100.0
+var cima_da_lontano := Vector2.ZERO
+var quanto_dentro := 0.0
+var cielo_degli_strati := Rect2()
+var cuore_in_fondo := Vector2.ZERO
 ## Dove sta adesso ogni evento a schermo, per il tocco e per le scritte.
 var _posizioni: Dictionary = {}
 ## Le scritte che salgono: {testo, posizione, eta}.
@@ -156,24 +171,79 @@ func _process(delta: float) -> void:
 
 # ---------- dove sta un evento ----------
 
-## La posizione di un evento a schermo, dal suo avanzamento (0 quando compare, 1 quando finisce) e
-## dalla sua variante, il numero a caso fisso per la comparsa.
-func _posizione(nome: String) -> Vector2:
-	var t := partita.eventi.avanzamento(nome)
+## Il centro e il raggio della stella attorno a cui si misurano gli eventi: con la stella in 3D quelli della vista
+## stella, anche quando la camera e altrove.
+func _centro_della_stella() -> Vector2:
+	return centro_da_lontano if stella_in_3d else centro
+
+
+func _raggio_della_stella() -> float:
+	return raggio_da_lontano if stella_in_3d else raggio
+
+
+## Quanto la camera e entrata negli strati, da 0 a 1; 0 senza la stella in 3D.
+func _dentro() -> float:
+	return quanto_dentro if stella_in_3d else 0.0
+
+
+## Il centro "di adesso" del disegno: quello della stella, e negli strati il mezzo del fondo del cielo, sotto l'evento.
+func _centro_del_disegno() -> Vector2:
+	return _centro_della_stella().lerp(Vector2(size.x / 2.0, cielo_degli_strati.end.y), _dentro())
+
+
+## La posizione di un evento a schermo, dal suo avanzamento "t" (0 quando compare, 1 quando finisce; senza, quello di
+## adesso) e dalla sua variante, il numero a caso fisso per la comparsa: tra il posto della vista stella e quello della
+## vista strati, quanto la camera e entrata.
+func _posizione(nome: String, t: float = -1.0) -> Vector2:
+	if t < 0.0:
+		t = partita.eventi.avanzamento(nome)
 	var v := partita.eventi.variante(nome)
+	var alla_stella := _posizione_alla_stella(nome, t, v)
+	if _dentro() <= 0.0:
+		return alla_stella
+	return alla_stella.lerp(_posizione_nel_cielo(nome, t, v), _dentro())
+
+
+## Il posto nella vista strati: nel cielo, a sinistra o a destra secondo la variante, lontano dalla freccia che sta in
+## mezzo sopra l'Accrescimento. Il Grumo entra dal lato e cade verso gli strati, il Raggio attraversa il cielo,
+## Berillio-8 sta nel cuore in fondo (R-COS-741).
+func _posizione_nel_cielo(nome: String, t: float, v: float) -> Vector2:
+	var cielo := cielo_degli_strati
+	var lato := -1.0 if v < 0.5 else 1.0
+	match nome:
+		"Berillio-8":
+			return cuore_in_fondo
+		"Grumo di gas in caduta":
+			var partenza := Vector2(size.x * 0.5 + lato * (size.x * 0.5 + 30.0), cielo.position.y + cielo.size.y * 0.3)
+			var arrivo := Vector2(size.x * (0.5 + lato * 0.24), cielo.end.y - 60.0)
+			var caduta := t * t
+			return partenza.lerp(arrivo, caduta) + Vector2(0.0, -sin(PI * caduta) * cielo.size.y * 0.12)
+		"Raggio cosmico":
+			var y := cielo.position.y + cielo.size.y * lerpf(0.3, 0.55, v)
+			var da := -40.0 if v <= 0.5 else size.x + 40.0
+			return Vector2(lerpf(da, size.x - da, t), y)
+	return Vector2(size.x * (0.5 + lato * lerpf(0.23, 0.36, fmod(v * 7.0, 1.0))),
+		cielo.position.y + cielo.size.y * lerpf(0.35, 0.55, fmod(v * 3.0, 1.0)))
+
+
+## Il posto attorno alla stella: quello della vista stella, o il solo senza la stella in 3D.
+func _posizione_alla_stella(nome: String, t: float, v: float) -> Vector2:
+	var c := _centro_della_stella()
+	var r := _raggio_della_stella()
 	match nome:
 		"Grumo di gas in caduta":
 			# Entra dal bordo, sopra la stella o di lato, e cade: accelera come un corpo che cade.
 			var angolo := lerpf(deg_to_rad(-170.0), deg_to_rad(-10.0), v)
 			var direzione := Vector2.from_angle(angolo)
-			var partenza := centro + direzione * _distanza_dal_bordo(direzione)
-			var arrivo := centro + direzione * raggio * 0.95
+			var partenza := c + direzione * _distanza_dal_bordo(direzione)
+			var arrivo := c + direzione * r * 0.95
 			var caduta := t * t
 			# Un po' di curva, come il gas che gira attorno alla stella mentre cade.
-			var di_lato := direzione.orthogonal() * sin(PI * caduta) * raggio * 0.35
+			var di_lato := direzione.orthogonal() * sin(PI * caduta) * r * 0.35
 			return partenza.lerp(arrivo, caduta) + di_lato
 		"Berillio-8":
-			return centro
+			# Nella stella in 3D il cuore si vede dalla cima della cupola.
+			return cima_da_lontano if stella_in_3d else c
 		"Brillamento di nana rossa":
 			# Una piccola stella lontana, di lato e un po' sopra la stella che si gioca: non e lei. Si misura dal
 			# centro e dal raggio della stella, come gli altri eventi, cosi resta nella scena e non sotto i pannelli.
@@ -181,8 +251,8 @@ func _posizione(nome: String) -> Vector2:
 			# Dal capitolo 3 il compagno sta a destra della stella: il Brillamento va a sinistra (R-COS-932).
 			if partita.quota_del_compagno() > 0.0:
 				lato = -1.0
-			var x := clampf(centro.x + lato * raggio * lerpf(1.3, 1.6, fmod(v * 7.0, 1.0)), 40.0, size.x - 40.0)
-			return Vector2(x, centro.y - raggio * lerpf(0.3, 0.8, fmod(v * 3.0, 1.0)))
+			var x := clampf(c.x + lato * r * lerpf(1.3, 1.6, fmod(v * 7.0, 1.0)), 40.0, size.x - 40.0)
+			return Vector2(x, c.y - r * lerpf(0.3, 0.8, fmod(v * 3.0, 1.0)))
 		"Lampo gamma e onda gravitazionale":
 			return _posizione_del_lampo(v)
 		"Galassia nana in arrivo":
@@ -197,22 +267,24 @@ func _posizione(nome: String) -> Vector2:
 		"Raggio cosmico":
 			# Attraversa la scena in linea retta, da un lato all'altro, passando vicino alla stella.
 			var ingresso := Vector2(-40.0, lerpf(0.1, 0.9, v) * size.y)
-			var mira := centro + Vector2(0.0, (v - 0.5) * raggio * 0.6)
+			var mira := c + Vector2(0.0, (v - 0.5) * r * 0.6)
 			var uscita := ingresso + (mira - ingresso) * 2.0
 			if v > 0.5:
 				# Meta dei raggi arriva da destra.
 				ingresso.x = size.x + 40.0
 				uscita = ingresso + (mira - ingresso) * 2.0
 			return ingresso.lerp(uscita, t)
-	return centro
+	return c
 
 
 ## Il Lampo: una fusione lontana, sopra la stella, di lato; misurata dal centro e dal raggio della stella, dentro la
 ## scena e lontano dai bottoni negli angoli in alto.
 func _posizione_del_lampo(v: float) -> Vector2:
 	# Sotto la fila dei bottoni Banco e Reset, che stanno negli angoli in alto: anche sopra la stella, se serve.
-	var x := clampf(centro.x + lerpf(-0.7, 0.7, v) * raggio, 180.0, size.x - 180.0)
-	var y := maxf(centro.y - raggio * lerpf(0.95, 1.2, fmod(v * 5.0, 1.0)), 160.0)
+	var c := _centro_della_stella()
+	var r := _raggio_della_stella()
+	var x := clampf(c.x + lerpf(-0.7, 0.7, v) * r, 180.0, size.x - 180.0)
+	var y := maxf(c.y - r * lerpf(0.95, 1.2, fmod(v * 5.0, 1.0)), 160.0)
 	return Vector2(x, y)
 
 
@@ -225,7 +297,7 @@ func _dove_e_la_nana(t: float, v: float) -> float:
 		for verso in [1.0, -1.0]:
 			var q: float = q0 + verso * k * 0.05
 			var p := _punto_dell_orbita(q)
-			if p.distance_to(centro) > raggio * 1.3 and Rect2(Vector2(40.0, 40.0), size - Vector2(80.0, 80.0)).has_point(p):
+			if p.distance_to(_centro_della_stella()) > _raggio_della_stella() * 1.3 and Rect2(Vector2(40.0, 40.0), size - Vector2(80.0, 80.0)).has_point(p):
 				return q + QUANTO_SCIVOLA * t
 	return q0 + QUANTO_SCIVOLA * t
 
@@ -240,7 +312,7 @@ func _punto_dell_orbita(q: float) -> Vector2:
 ## La Collisione nel disco di detriti: nella meta vicina del disco, di lato rispetto alla stella, oltre la linea della
 ## neve; scivola verso l'esterno lungo il suo raggio. Con un compagno al posto, che sta a destra, va a sinistra.
 func _posizione_della_collisione(t: float, v: float) -> Vector2:
-	return DiscoNellaScena.punto(centro, raggio, size.x, lerpf(DOVE_COLLIDE[0], DOVE_COLLIDE[1], fmod(v * 7.0, 1.0))
+	return DiscoNellaScena.punto(_centro_della_stella(), _raggio_della_stella(), size.x, lerpf(DOVE_COLLIDE[0], DOVE_COLLIDE[1], fmod(v * 7.0, 1.0))
 		+ QUANTO_SI_ALLONTANA * t, _angolo_della_collisione(v))
 
 
@@ -259,7 +331,8 @@ func _lato_dello_sciame(v: float) -> float:
 func _radiante(v: float) -> Vector2:
 	var lato := _lato_dello_sciame(v)
 	var x := size.x * 0.5 + lato * size.x * lerpf(0.3, 0.36, fmod(v * 7.0, 1.0))
-	var y := clampf(centro.y - raggio * lerpf(0.6, 0.9, fmod(v * 3.0, 1.0)), 170.0, maxf(170.0, centro.y))
+	var c := _centro_della_stella()
+	var y := clampf(c.y - _raggio_della_stella() * lerpf(0.6, 0.9, fmod(v * 3.0, 1.0)), 170.0, maxf(170.0, c.y))
 	return Vector2(x, y)
 
 
@@ -273,8 +346,10 @@ func _verso_fuori(v: float) -> Vector2:
 ## al posto, che sta a destra, va a sinistra.
 func _incontro_dello_scontro(v: float) -> Vector2:
 	var lato := -1.0 if v < 0.5 or partita.quota_del_compagno() > 0.0 else 1.0
-	var x := clampf(centro.x + lato * raggio * lerpf(1.3, 1.45, fmod(v * 7.0, 1.0)), 85.0, size.x - 85.0)
-	var y := maxf(centro.y - raggio * lerpf(0.7, 0.9, fmod(v * 3.0, 1.0)), 170.0)
+	var c := _centro_della_stella()
+	var r := _raggio_della_stella()
+	var x := clampf(c.x + lato * r * lerpf(1.3, 1.45, fmod(v * 7.0, 1.0)), 85.0, size.x - 85.0)
+	var y := maxf(c.y - r * lerpf(0.7, 0.9, fmod(v * 3.0, 1.0)), 170.0)
 	return Vector2(x, y)
 
 
@@ -286,17 +361,18 @@ func _verso_dello_scontro(v: float) -> Vector2:
 ## Quanto c'e dal centro della stella al bordo della scena, in quella direzione, piu un margine: il
 ## Grumo entra da fuori.
 func _distanza_dal_bordo(direzione: Vector2) -> float:
+	var c := _centro_della_stella()
 	var distanze := []
 	if direzione.x > 0.001:
-		distanze.append((size.x - centro.x) / direzione.x)
+		distanze.append((size.x - c.x) / direzione.x)
 	if direzione.x < -0.001:
-		distanze.append(-centro.x / direzione.x)
+		distanze.append(-c.x / direzione.x)
 	if direzione.y < -0.001:
-		distanze.append(-centro.y / direzione.y)
+		distanze.append(-c.y / direzione.y)
 	if direzione.y > 0.001:
-		distanze.append((size.y - centro.y) / direzione.y)
-	var d: float = distanze.min() if not distanze.is_empty() else raggio * 2.0
-	return maxf(d, raggio * 1.2) + 30.0
+		distanze.append((size.y - c.y) / direzione.y)
+	var d: float = distanze.min() if not distanze.is_empty() else _raggio_della_stella() * 2.0
+	return maxf(d, _raggio_della_stella() * 1.2) + 30.0
 
 
 # ---------- il tocco ----------
@@ -329,14 +405,16 @@ func _gui_input(evento: InputEvent) -> void:
 ## scritta parte dalla stella.
 func _mostra_esito(esito: Dictionary) -> void:
 	var nome: String = esito["evento"]
-	var dove: Vector2 = _posizioni.get(nome, centro)
+	# Senza l'evento a schermo (la raccolta automatica) la scritta parte dalla stella, e negli strati dal cielo.
+	var dove: Vector2 = _posizioni.get(nome, centro if not stella_in_3d
+		else centro_da_lontano.lerp(cielo_degli_strati.get_center(), _dentro()))
 	var parti := []
 	if esito.has("idrogeno"):
 		# Come nella striscia degli elementi: il numero di protoni, poi quanto (R-COS-786).
 		parti.append("%s +%s" % [Nomi.numero("idrogeno"), esito["idrogeno"].testo()])
 	if esito.has("polvere"):
 		# La polvere della Collisione, come nella scheda Disco.
-		parti.append("Polvere +%s" % SchedaDelDisco._numero(esito["polvere"]))
+		parti.append("Polvere +%s" % SchedaDelleZone._numero(esito["polvere"]))
 	for voce in esito["voci"]:
 		if voce == nome and partita.album.copie_di(voce) > 1:
 			continue
@@ -377,7 +455,7 @@ func _mostra_scorta_del_litio() -> void:
 	if partita.elio_dal_litio.e_zero():
 		return
 	var testo := "%s +%s dal %s" % [Nomi.numero("elio"), partita.elio_dal_litio.testo(), Nomi.numero("litio")]
-	scritta(testo, centro - Vector2(0.0, raggio * 0.7), "litio")
+	scritta(testo, _centro_della_stella() - Vector2(0.0, _raggio_della_stella() * 0.7), "litio")
 
 
 ## Il premio di un achievement degli eventi, in breve: il passo della garanzia, o l'idrogeno per la run
@@ -414,11 +492,11 @@ func _draw() -> void:
 			"Lampo gamma e onda gravitazionale":
 				_disegna_lampo(_posizioni[nome], t, partita.eventi.variante(nome))
 			"Galassia nana in arrivo":
-				_disegna_galassia_nana(t, partita.eventi.variante(nome))
+				_disegna_galassia_nana(_posizioni[nome], t, partita.eventi.variante(nome))
 			"Collisione nel disco di detriti":
 				_disegna_collisione(_posizioni[nome], t)
 			"Sciame di meteore":
-				_disegna_sciame(t, partita.eventi.variante(nome))
+				_disegna_sciame(_posizioni[nome], t, partita.eventi.variante(nome))
 			"Scontro tra ammassi":
 				_disegna_scontro(_posizioni[nome], t, partita.eventi.variante(nome))
 	var font := get_theme_default_font()
@@ -457,17 +535,20 @@ static func angolo_della_scritta(punto: Vector2, quota: float, alta: float, asce
 
 ## La Galassia nana in arrivo: la macchia allungata di stelle vecchie, di traverso alla fascia, e le due code lungo
 ## l'orbita, che si allungano mentre scivola. Sale e si spegne in fretta, come gli altri eventi brevi.
-func _disegna_galassia_nana(t: float, v: float) -> void:
+func _disegna_galassia_nana(dove: Vector2, t: float, v: float) -> void:
 	var luce := clampf(t / 0.15, 0.0, 1.0) * clampf((1.0 - t) / 0.12, 0.0, 1.0)
 	var q := _dove_e_la_nana(t, v)
 	var code := 0.5 + 0.5 * t
+	# Nella vista strati tutto il disegno si sposta con la nana, e non c'e una stella a coprire le code.
+	var spostato := dove - _punto_dell_orbita(q)
+	var davanti_a_tutto := _dentro() > 0.5
 	# La coda dietro, piu lunga, e quella davanti, piu corta e piu tenue (F-COS-1372).
 	for coda in [[q - code, q - 0.06, 0.45], [q + 0.06, q + code * 0.8, 0.32]]:
 		# Dove la stella copre la coda, la coda passa dietro: si disegna a pezzi, solo fuori dalla stella.
 		var punti := PackedVector2Array()
 		for s in 31:
-			var punto := _punto_dell_orbita(lerpf(coda[0], coda[1], float(s) / 30.0))
-			if punto.distance_to(centro) > raggio * 1.05:
+			var punto := _punto_dell_orbita(lerpf(coda[0], coda[1], float(s) / 30.0)) + spostato
+			if davanti_a_tutto or punto.distance_to(_centro_della_stella()) > _raggio_della_stella() * 1.05:
 				punti.append(punto)
 			else:
 				if punti.size() > 1:
@@ -475,9 +556,8 @@ func _disegna_galassia_nana(t: float, v: float) -> void:
 				punti = PackedVector2Array()
 		if punti.size() > 1:
 			draw_polyline(punti, Color(C_NANA_GIALLA, coda[2] * luce), 3.0, true)
-	var dove := _punto_dell_orbita(q)
 	# La macchia, allungata lungo l'orbita, quasi perpendicolare alla fascia (F-COS-1370): tre ellissi una dentro l'altra.
-	var verso := (_punto_dell_orbita(q + 0.01) - dove).angle()
+	var verso := (_punto_dell_orbita(q + 0.01) - _punto_dell_orbita(q)).angle()
 	draw_set_transform(dove, verso, Vector2.ONE)
 	var lunga := size.x * 0.05
 	for k in 3:
@@ -500,7 +580,7 @@ func _disegna_collisione(dove: Vector2, t: float) -> void:
 	var dopo := (t - 0.15) / 0.85
 	var luce := 1.0 - 0.85 * dopo
 	# La direzione verso l'esterno, vista sul disco inclinato.
-	var verso := dove - centro
+	var verso := dove - _centro_del_disegno()
 	verso.y /= DiscoNellaScena.SCHIACCIATO
 	var a := Vector2(cos(verso.angle()), sin(verso.angle()) * DiscoNellaScena.SCHIACCIATO).angle()
 	var lunga := 32.0 + 48.0 * dopo
@@ -513,8 +593,10 @@ func _disegna_collisione(dove: Vector2, t: float) -> void:
 
 ## Lo Sciame di meteore: le scie partono una dopo l'altra dal radiante, che non si vede, in un ventaglio che va via dalla
 ## stella. Ogni scia e una testa chiara con una coda che sfuma; si accende in fretta e si spegne mentre corre.
-func _disegna_sciame(t: float, v: float) -> void:
-	var radiante := _radiante(v)
+func _disegna_sciame(dove: Vector2, t: float, v: float) -> void:
+	# Il radiante si sposta con il punto da toccare, che negli strati e nel cielo.
+	var radiante := dove - _verso_fuori(v) * 80.0
+	var davanti_a_tutto := _dentro() > 0.5
 	var fuori := _verso_fuori(v).angle()
 	# Un caso fisso per la comparsa: le scie restano le stesse da un fotogramma all'altro.
 	var caso := RandomNumberGenerator.new()
@@ -536,7 +618,7 @@ func _disegna_sciame(t: float, v: float) -> void:
 		for s in 13:
 			var q := float(s) / 12.0
 			var punto := coda.lerp(testa, q)
-			if punto.distance_to(centro) > raggio:
+			if davanti_a_tutto or punto.distance_to(_centro_della_stella()) > _raggio_della_stella():
 				punti.append(punto)
 				colori.append(Color(C_METEORA, luce * q))
 			elif punti.size() > 1:
@@ -545,7 +627,7 @@ func _disegna_sciame(t: float, v: float) -> void:
 				colori = PackedColorArray()
 		if punti.size() > 1:
 			draw_polyline_colors(punti, colori, 5.0, true)
-		if testa.distance_to(centro) > raggio:
+		if davanti_a_tutto or testa.distance_to(_centro_della_stella()) > _raggio_della_stella():
 			draw_circle(testa, 3.5, Color(Color.WHITE, luce))
 
 
@@ -573,6 +655,10 @@ func _disegna_scontro(dove: Vector2, t: float, v: float) -> void:
 	# La massa delle lenti segue le galassie.
 	_nuvola(grande, ALONE_GRANDE, Color(C_MASSA_DELLE_LENTI, 0.14 * luce))
 	_nuvola(piccolo, ALONE_PICCOLO, Color(C_MASSA_DELLE_LENTI, 0.16 * luce))
+	# Il suo blu sul cielo si legge poco: a dire dove arriva e il bordo.
+	for nube in [[grande, ALONE_GRANDE], [piccolo, ALONE_PICCOLO]]:
+		draw_arc(nube[0], nube[1], 0.0, TAU, 48, Color(Stile.C_ORLO_DELLA_MATERIA_OSCURA, 0.45 * luce),
+			Stile.SPESSORE_DEL_BORDO_DELLA_NUBE, true)
 	var caso := RandomNumberGenerator.new()
 	caso.seed = int(v * 1000003.0)
 	for g in GALASSIE_DEL_GRANDE + GALASSIE_DEL_PICCOLO:
@@ -597,7 +683,11 @@ func _alone(dove: Vector2, r: float, luce: float) -> void:
 
 ## Il grumo: un ammasso di gas a facce piatte, come la nube dell'innesco, con una scia dietro.
 func _disegna_grumo(dove: Vector2, t: float) -> void:
-	var direzione := (centro - dove).normalized()
+	# La scia sta dietro, lontano da dove cade: la stella, e negli strati il fondo del cielo dal suo lato.
+	var lato := -1.0 if partita.eventi.variante("Grumo di gas in caduta") < 0.5 else 1.0
+	var meta := _centro_della_stella().lerp(Vector2(size.x * (0.5 + lato * 0.24), cielo_degli_strati.end.y - 60.0),
+		_dentro())
+	var direzione := (meta - dove).normalized()
 	for i in 3:
 		var dietro := dove - direzione * (34.0 + 24.0 * i)
 		draw_circle(dietro, 15.0 - 4.0 * i, Color(C_GAS[1], 0.5 - 0.15 * i))
@@ -683,9 +773,8 @@ func _anello(centro_anello: Vector2, semiassi: Vector2, colore: Color, spessore:
 
 ## Il raggio: una testa luminosa e una scia dritta, nella direzione in cui corre.
 func _disegna_raggio(dove: Vector2, t: float) -> void:
-	var v := partita.eventi.variante("Raggio cosmico")
-	var da_destra := v > 0.5
-	var ingresso := Vector2(size.x + 40.0 if da_destra else -40.0, lerpf(0.1, 0.9, v) * size.y)
+	var da_destra := partita.eventi.variante("Raggio cosmico") > 0.5
+	var ingresso := _posizione("Raggio cosmico", 0.0)
 	var direzione := (dove - ingresso).normalized()
 	if direzione == Vector2.ZERO:
 		direzione = Vector2.LEFT if da_destra else Vector2.RIGHT
