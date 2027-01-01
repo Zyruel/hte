@@ -3,8 +3,8 @@ extends RefCounted
 ## Le opzioni di risparmio energetico della finestra dell'ingranaggio (R-GEN-451, R-GEN-458): tre, ognuna da
 ## accendere da sola, e di serie tutte spente, con il gioco a 60 fotogrammi al secondo (R-GEN-450).
 ## - Il tetto a 30: il gioco disegna al massimo 30 fotogrammi al secondo invece di 60.
-## - Le animazioni ridotte: la nube dell'innesco e le scene del prologo vanno a scatti (R-GEN-535), le immagini delle
-##   voci non fanno il giro al tocco (R-GEN-461), i passaggi tra schermate durano la meta (R-GEN-463).
+## - Le animazioni ridotte: la nube dell'innesco e le scene del prologo vanno a scatti (R-GEN-565), le immagini delle
+##   voci non si muovono al tocco (R-GEN-582), i passaggi tra schermate durano la meta (R-GEN-463).
 ## - Gli sfondi semplici: il fondo dell'albero e un colore pieno, senza gli strati e gli scenari (R-GEN-462).
 ##
 ## Il ridisegno solo quando qualcosa si muove non e un'opzione ma una regola sempre attiva (R-GEN-458): il modo a basso

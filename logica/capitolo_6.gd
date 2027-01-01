@@ -4,15 +4,12 @@ extends RefCounted
 ## quando si apre, quando parte la run del Sole, l'accensione, le voci dei corpi, la chiusura e la Vita. Solo conti,
 ## senza nodi di Godot: la partita chiama queste funzioni, nell'ordine del simulatore.
 ##
-## Le regole: docs/cosmo/01-design.md, Capitolo 6 (da R-COS-291 a R-COS-301, da R-COS-606 a R-COS-615, R-COS-669 -
+## Le regole: docs/cosmo/01-design.md, Capitolo 6 (da R-COS-291 a R-COS-301, R-COS-2285, da R-COS-607 a R-COS-615, R-COS-669 -
 ## R-COS-671, R-COS-721 e, per il prototipo, le regole della sezione "Il capitolo 6 nel prototipo"), R-COS-284 e
 ## R-COS-309 (la Vita). I numeri sono quelli del simulatore (partita_dei_capitoli.py, deve_giocare_il_sole,
-## prepara_sole, _chiudi_sole, _luna_e_vita, e l'apertura in _capitolo_5_al_reset), letti il 2026-11-28.
+## prepara_sole, _chiudi_sole, _luna_e_vita, e l'apertura in _capitolo_5_al_reset).
 ##
-## Dalla sessione 9b-9 (versione 2.13.0) ci sono anche gli elementi del decadimento all'accensione (R-COS-614), le catene
-## e la pagina fissa alla chiusura (pagina_fissa.gd), le quattro voci Isotopi della run del Sole con il loro strato 2
-## (A-COS-166, R-COS-903) e lo strato 2 dell'album Sistema Solare (R-COS-991). Lo Sciame di meteore, le Comete e la nube
-## di Oort sono la sessione 9b-10.
+## Le catene del decadimento e la pagina fissa alla chiusura stanno in pagina_fissa.gd.
 
 ## Le voci comuni dell'album Pianeti che aprono il capitolo 6 (R-COS-284): cinque qualsiasi delle sette.
 const VOCI_COMUNI_DEI_PIANETI := ["Disco protoplanetario", "Disco di detriti", "Pianeta terrestre", "Super-Terra",
@@ -25,7 +22,8 @@ const VOCI_DELLA_VITA := ["Sole", "Mercurio", "Venere", "Terra", "Marte", "Giove
 const ELEMENTI_DELLA_VITA := ["carbonio", "idrogeno", "azoto", "ossigeno", "fosforo", "zolfo"]
 ## Le quattro voci Isotopi della run del Sole (A-COS-166), all'accensione: l'uranio-238, il torio-232 e il cloro-36 con il
 ## loro elemento nella Tavola (R-COS-018, R-COS-019, R-COS-653); il potassio-40 con la riga del potassio accesa, letta
-## all'inizio della run (R-COS-020, R-COS-195). Simulatore: PARAMETRI['capitolo_6'], 'isotopi_del_sole_con_l_elemento'
+## all'inizio della run (R-COS-020, R-COS-195). Chi manca all'accensione arriva dopo, al primo reset in cui la sua
+## condizione c'e: la run del Sole si gioca una volta sola, e nessuna voce si perde. Simulatore: PARAMETRI['capitolo_6'], 'isotopi_del_sole_con_l_elemento'
 ## e 'isotopi_del_sole_con_la_riga'.
 const ISOTOPI_CON_L_ELEMENTO := {"Uranio-238": "uranio", "Torio-232": "torio", "Cloro-36": "cloro"}
 const ISOTOPI_CON_LA_RIGA := {"Potassio-40": "R-COS-195"}
@@ -69,7 +67,7 @@ static func al_reset(p: Partita, riepilogo: Dictionary) -> void:
 
 
 ## Dopo il reset, con la run nuova gia preparata: se il capitolo 6 e aperto e la run del Sole non e ancora giocata, la
-## run nuova e la run del Sole (R-COS-606). Offline il Reset automatico non la avvia: continua con le run della classe
+## run nuova e la run del Sole (R-COS-2285). Offline la Stella dopo automatica non la avvia: continua con le run della classe
 ## di prima, e la run del Sole parte al primo reset in cui il giocatore c'e. La classe e quella intermedia (R-COS-291);
 ## la classe di prima torna dopo la chiusura, e il resto al posto "compagno" resta dov'e, fermo (R-COS-608).
 static func dopo_il_reset(p: Partita, riepilogo: Dictionary) -> void:
@@ -89,7 +87,8 @@ static func accendi(p: Partita) -> void:
 		p.run_del_sole.spegni()
 		return
 	p.disco.spegni()
-	p.run_del_sole.prepara(p.metallicita_totale.a_float(), p.effetti_tavola.get("disco", {}), p.albero.effetti_del_disco())
+	p.run_del_sole.prepara(p.metallicita_totale.a_float(), p.effetti_tavola.get("disco", {}),
+		BonusDegliEventi.effetti_del_disco(p))
 	dai_le_voci(p)
 	# Gli elementi del decadimento arrivano nella Tavola, senza una quantita loro, se uranio e torio ci sono (R-COS-614,
 	# R-COS-722): crescono con le catene e con la pagina fissa.
@@ -105,9 +104,27 @@ static func _nella_tavola(p: Partita, elemento: String) -> bool:
 	return p.elementi_totali.has(elemento) and not p.elementi_totali[elemento].e_zero()
 
 
-## Le voci Isotopi della run del Sole all'accensione (A-COS-166), con i totali dell'inizio della run: per quelle che
-## crescono fino allo strato 2 si segna il totale del loro elemento. Restituisce le voci arrivate.
+## Le voci Isotopi della run del Sole all'accensione (A-COS-166), con i totali dell'inizio della run. Restituisce le voci
+## arrivate.
 static func isotopi_all_accensione(p: Partita) -> Array:
+	var nuove := _isotopi_che_arrivano(p)
+	p.voci_della_run_del_sole += nuove
+	return nuove
+
+
+## Le stesse voci al reset di una run normale: prima le copie verso lo strato 2 di chi c'e gia, poi chi mancava alla run
+## del Sole e adesso ha la sua condizione. Cosi chi arriva adesso non prende due copie nello stesso reset. Restituisce le
+## voci che hanno preso una copia.
+static func isotopi_al_reset(p: Partita) -> Array:
+	var date := isotopi_verso_lo_strato_2(p)
+	if p.sole_fatto:
+		date += _isotopi_che_arrivano(p)
+	return date
+
+
+## Da la prima copia alle voci che non ci sono e hanno la loro condizione; per quelle che crescono fino allo strato 2 segna
+## il totale del loro elemento.
+static func _isotopi_che_arrivano(p: Partita) -> Array:
 	var date := []
 	for v in ISOTOPI_CON_L_ELEMENTO:
 		if _nella_tavola(p, ISOTOPI_CON_L_ELEMENTO[v]):
@@ -124,7 +141,6 @@ static func isotopi_all_accensione(p: Partita) -> Array:
 		nuove.append(v)
 		if ISOTOPI_NELLO_STRATO_2.has(v):
 			p.isotopi_del_sole_all_arrivo[v] = p.elementi_totali.get(ISOTOPI_NELLO_STRATO_2[v], NumeroGrande.zero()).a_float()
-	p.voci_della_run_del_sole += nuove
 	return nuove
 
 
@@ -253,7 +269,7 @@ static func chiudi(p: Partita) -> Dictionary:
 	p._nuova_run()
 	p.al_reset = true
 	p.chiusura_del_sole = true
-	# Anche la chiusura della run del Sole e un reset per la Tavola (R-COS-2065).
+	# Anche la chiusura della run del Sole e un reset per la Tavola (R-COS-2358).
 	Tavola.segna_i_cambiamenti(p)
 	return riepilogo
 

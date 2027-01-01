@@ -1,5 +1,5 @@
 extends "res://prove/base_delle_prove.gd"
-## Le finestre del gioco (R-GEN-542, R-GEN-544, R-COS-2122): fogli di roccia dal basso, con i loro bottoni di pietra, la
+## Le finestre del gioco (R-GEN-542, R-GEN-544, R-COS-2408): fogli di roccia dal basso, con i loro bottoni di pietra, la
 ## X dei fogli della Run e della sua fine, la domanda del prologo (R-GEN-422) e la roccia in fondo alla scheda di una
 ## voce. Si montano in una finestra grande come il telefono.
 
@@ -8,7 +8,7 @@ const SCHERMO := Vector2i(720, 1600)
 
 func prova_che_una_finestra_sia_un_foglio_di_roccia() -> void:
 	var prima := _schermo_del_telefono()
-	var finestre := _finestre()
+	var finestre := _finestre_nuove()
 	var piccola := Stile.testo("Una riga piccola", "TestoPiccolo")
 	var titolo := Stile.testo("Il titolo", "Titolo")
 	var sezione := Stile.sezione("Una sezione")
@@ -22,9 +22,7 @@ func prova_che_una_finestra_sia_un_foglio_di_roccia() -> void:
 	for scritta in [piccola, sezione]:
 		controlla(scritta.get_theme_color("font_color") == Stile.C_SOTTO_SULLA_ROCCIA,
 			"sul foglio \"%s\" ha il colore delle righe sulla roccia" % scritta.text)
-	var x: Button = finestre.find_child("Chiudi", true, false)
-	controlla(x != null and x.get_theme_stylebox("normal") is StyleBoxEmpty and x.size.x >= Stile.MISURA_DEL_TOCCO,
-		"la X e senza riquadro e larga quanto vuole il dito")
+	controlla(finestre.find_child("Chiudi", true, false) == null, "un foglio non ha la X")
 	controlla(pietra.get_parent() == finestre._piede and finestre._piede.visible
 		and pietra.get_global_rect().end.y <= SCHERMO.y and pietra.get_global_rect().position.y > 0.0,
 		"il bottone del piede sta fermo in fondo, nello schermo: %s" % pietra.get_global_rect())
@@ -41,7 +39,7 @@ func prova_che_una_finestra_sia_un_foglio_di_roccia() -> void:
 ## Con un contenuto piu lungo dello schermo scorre il mezzo: il bottone in fondo resta in vista.
 func prova_che_il_piede_resti_in_vista_con_un_contenuto_lungo() -> void:
 	var prima := _schermo_del_telefono()
-	var finestre := _finestre()
+	var finestre := _finestre_nuove()
 	var righe: Array = [Stile.testo("Il titolo", "Titolo")]
 	for i in 60:
 		righe.append(Stile.testo("riga %d" % i))
@@ -69,7 +67,7 @@ func prova_delle_novita_una_versione_aperta_alla_volta() -> void:
 			voci.append("voce %d della versione %d" % [i, n])
 		versioni.append({"versione": "1.0.0-alpha.%d" % n, "data": "2026-12-0%d" % n, "voci": voci})
 	var prima := _schermo_del_telefono()
-	var finestre := _finestre()
+	var finestre := _finestre_nuove()
 	var ui := Interfaccia.new(Partita.new(), finestre)
 	ui.mostra_novita(versioni)
 	await _aspetta()
@@ -104,7 +102,7 @@ func prova_che_la_testa_toccata_resti_in_vista() -> void:
 			voci.append("voce %d della versione %d" % [i, n])
 		versioni.append({"versione": "1.0.0-alpha.%d" % n, "data": "2026-12-0%d" % n, "voci": voci})
 	var prima := _schermo_del_telefono()
-	var finestre := _finestre()
+	var finestre := _finestre_nuove()
 	var ui := Interfaccia.new(Partita.new(), finestre)
 	ui.mostra_novita(versioni)
 	await _aspetta()
@@ -125,12 +123,14 @@ func prova_che_la_testa_toccata_resti_in_vista() -> void:
 	_rimetti_lo_schermo(prima)
 
 
-## Un tocco fuori chiude solo le finestre che lo permettono (R-GEN-338): le conferme, i guasti del salvataggio e
+## Un tocco fuori chiude solo le finestre che lo permettono (R-GEN-579): le conferme, i guasti del salvataggio e
 ## "Mentre eri via" restano.
 func prova_del_tocco_fuori_dalla_finestra() -> void:
 	var prima := _schermo_del_telefono()
 	var p := _partita_con_i_generatori()
-	var finestre := _finestre()
+	# Fuori dal reset la pagina si chiuderebbe da sola.
+	p.al_reset = true
+	var finestre := _finestre_nuove()
 	var ui := Interfaccia.new(p, finestre)
 	prove.root.add_child(ui)
 	var che_restano := {
@@ -140,7 +140,7 @@ func prova_del_tocco_fuori_dalla_finestra() -> void:
 		"sostituire la partita": func():
 			ui._conferma_l_importazione({"partita": Partita.new(), "istante": 1.0, "versione": "1.0.0"}),
 		"il reset": func(): ui.chiedi_conferma_del_reset(),
-		"mentre eri via": func(): ui.mostra_offline(p.applica_assenza(3600.0))}
+		"mentre eri via, con l'avviso": func(): ui.mostra_offline(_con_l_avviso(p.applica_assenza(3600.0)))}
 	var che_si_chiudono := {
 		"una partita nuova": func(): ui.mostra_il_salvataggio_di_prima("user://partita.json.di-prima"),
 		"le novità": func(): ui.mostra_novita(Novita.VERSIONI),
@@ -152,7 +152,7 @@ func prova_del_tocco_fuori_dalla_finestra() -> void:
 			gruppo[0][nome].call()
 			await _aspetta()
 			controlla(finestre.aperta(), "%s: la finestra si apre" % nome)
-			_tocca_fuori(finestre)
+			await _tocca_fuori(finestre)
 			controlla(finestre.aperta() == gruppo[1], "%s: toccando fuori %s" % [nome,
 				"resta aperta" if gruppo[1] else "si chiude"])
 			finestre.chiudi_tutte()
@@ -162,11 +162,19 @@ func prova_del_tocco_fuori_dalla_finestra() -> void:
 	_rimetti_lo_schermo(prima)
 
 
+## L'esito di un'assenza in cui la stella e arrivata alla fine: e il caso che si dice in una finestra (R-COS-2286).
+func _con_l_avviso(esito: Dictionary) -> Dictionary:
+	esito["avviso_arrivato"] = true
+	return esito
+
+
 ## "Sostituisci" manda avanti la partita del codice; il bottone del reset nella conferma lo fa.
 func prova_che_le_pietre_del_reset_facciano_cio_che_dicono() -> void:
 	var prima := _schermo_del_telefono()
 	var p := _partita_con_i_generatori()
-	var finestre := _finestre()
+	# Fuori dal reset la pagina si chiuderebbe da sola.
+	p.al_reset = true
+	var finestre := _finestre_nuove()
 	var ui := Interfaccia.new(p, finestre)
 	var importate := []
 	ui.partita_importata.connect(func(nuova: Partita, istante: float): importate.append([nuova, istante]))
@@ -192,26 +200,10 @@ func prova_che_le_pietre_del_reset_facciano_cio_che_dicono() -> void:
 	_rimetti_lo_schermo(prima)
 
 
-## La X sta alla stessa altezza del titolo, non piu in basso.
-func prova_che_la_x_stia_accanto_al_titolo() -> void:
-	var prima := _schermo_del_telefono()
-	var finestre := _finestre()
-	var titolo := Stile.testo("Il titolo", "Titolo")
-	finestre.apri([titolo], true)
-	await _aspetta()
-	var x: Button = finestre.find_child("Chiudi", true, false)
-	# La scritta sta in cima al suo controllo: il suo centro e a meta della sua altezza minima, non del controllo.
-	var centro_della_scritta := titolo.global_position.y + titolo.get_combined_minimum_size().y / 2.0
-	var scarto := absf(x.get_global_rect().get_center().y - centro_della_scritta)
-	controlla(scarto <= 2.0, "la scritta del titolo e la X hanno lo stesso centro: scarto %s" % scarto)
-	finestre.free()
-	_rimetti_lo_schermo(prima)
-
-
 ## La sagoma di una collegata che manca si legge sulla sua roccia almeno quanto quella di prima si leggeva sul buio.
 func prova_che_la_sagoma_di_una_collegata_si_veda_sulla_roccia() -> void:
 	var di_prima := _contrasto(Stile.C_SAGOMA_SUL_BUIO, Stile.C_SOPRA_LA_STRADA)
-	var sulla_roccia := _contrasto(Stile.C_SAGOMA_SULLE_COLLEGATE, Stile.C_FOGLIO_DELLE_IMPOSTAZIONI)
+	var sulla_roccia := _contrasto(Stile.C_SAGOMA_SULLE_COLLEGATE, Stile.C_PANNELLO)
 	controlla(sulla_roccia >= di_prima, "contrasto %.2f, sul buio era %.2f" % [sulla_roccia, di_prima])
 	var p := Partita.new()
 	var scheda := SchedaDellaVoce.new(p)
@@ -223,12 +215,14 @@ func prova_che_la_sagoma_di_una_collegata_si_veda_sulla_roccia() -> void:
 	scheda.free()
 
 
-## "Mentre eri via" (R-COS-2122): una riga per elemento con il numero in grande, niente tabella ne riquadri, niente X, e
+## "Mentre eri via" (R-COS-2408): una riga per elemento con il numero in grande, niente tabella ne riquadri, niente X, e
 ## "Continua" fermo in fondo.
 func prova_di_mentre_eri_via() -> void:
 	var prima := _schermo_del_telefono()
 	var p := _partita_con_i_generatori()
-	var finestre := _finestre()
+	# Fuori dal reset la pagina si chiuderebbe da sola.
+	p.al_reset = true
+	var finestre := _finestre_nuove()
 	var ui := Interfaccia.new(p, finestre)
 	var esito := p.applica_assenza(3.0 * 3600.0)
 	ui.mostra_offline(esito)
@@ -260,7 +254,9 @@ func prova_di_mentre_eri_via() -> void:
 func prova_dei_bottoni_del_codice_e_delle_conferme() -> void:
 	var prima := _schermo_del_telefono()
 	var p := _partita_con_i_generatori()
-	var finestre := _finestre()
+	# Fuori dal reset la pagina si chiuderebbe da sola.
+	p.al_reset = true
+	var finestre := _finestre_nuove()
 	var ui := Interfaccia.new(p, finestre)
 
 	ui.chiedi_il_codice()
@@ -294,7 +290,9 @@ func prova_dei_bottoni_del_codice_e_delle_conferme() -> void:
 func prova_della_scheda_del_generatore_e_delle_impostazioni() -> void:
 	var prima := _schermo_del_telefono()
 	var p := _partita_con_i_generatori()
-	var finestre := _finestre()
+	# Fuori dal reset la pagina si chiuderebbe da sola.
+	p.al_reset = true
+	var finestre := _finestre_nuove()
 	var ui := Interfaccia.new(p, finestre)
 	prove.root.add_child(ui)
 	for apri in [func(): ui.apri_la_scheda(1), func(): ui.apri_impostazioni()]:
@@ -333,7 +331,7 @@ func prova_della_riga_nell_albero() -> void:
 	var id: String = Classi.MASSICCIA
 	for nodo in MiniaturaDellAlbero.nodi_serviti(id).slice(0, 2):
 		p.albero.livelli.erase(nodo)
-	var finestre := _finestre()
+	var finestre := _finestre_nuove()
 	var ui := Interfaccia.new(p, finestre)
 	var quanti := MiniaturaDellAlbero.quanti_da_aprire(p, id)
 	controlla(quanti > 0, "la stella della prova ha nodi da aprire")
@@ -373,7 +371,7 @@ func prova_della_domanda_del_prologo() -> void:
 		controlla(finestre.aperta() and foglio.position.x == 0.0 and foglio.size.x == schermo.x
 			and is_equal_approx(foglio.end.y, schermo.y), "la domanda del prologo sta sul foglio: %s" % foglio)
 		controlla(finestre.find_child("Chiudi", true, false) == null, "la domanda del prologo non ha la X")
-		_tocca_fuori(finestre)
+		await _tocca_fuori(finestre)
 		controlla(finestre.aperta(), "toccando fuori la domanda resta")
 		scena.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
 		controlla(finestre.aperta(), "il gesto indietro non chiude la domanda")
@@ -394,89 +392,222 @@ func prova_della_domanda_del_prologo() -> void:
 	_rimetti_lo_schermo(prima)
 
 
-## La X del foglio che sale nella Run e di "Tutta la run" e quella dei fogli, senza riquadro, accanto al titolo, e chiude.
-func prova_delle_x_della_run_e_della_sua_fine() -> void:
+## Un doppio tocco sul bottone che chiude una finestra non arriva a quella che aspettava in coda: il suo bottone sta nello
+## stesso punto, e risponderebbe da solo. Passata l'attesa risponde.
+func prova_del_doppio_tocco_tra_due_finestre() -> void:
 	var prima := _schermo_del_telefono()
-	var finestre := _finestre()
-	var ui := Interfaccia.new(_partita_con_i_generatori(), finestre)
-	prove.root.add_child(ui)
-	var foglio := FoglioDellaRun.new(ui)
-	ui.add_child(foglio)
-	foglio.apri(FoglioDellaRun.ELENCO)
-	foglio.disponi(Rect2(Vector2.ZERO, SCHERMO))
-	await _aspetta()
-	_controlla_la_x_e_premila(foglio, "il foglio della Run")
-	controlla(not foglio.aperto() and not foglio.visible, "la X chiude il foglio della Run")
-
-	var fine := FineDellaRun.new(ui, null)
-	prove.root.add_child(fine)
-	fine.size = SCHERMO
-	# Nascosta, la pagina non disporrebbe il suo foglio.
-	fine.visible = true
-	fine.stato = FineDellaRun.Stato.FINE
-	# La pagina della nube resta anche senza un reset dietro: le altre si chiuderebbero da sole.
-	fine.contenuto = {"tipo": "nube", "tutta": []}
-	fine.apri_il_foglio()
-	await _aspetta()
-	_controlla_la_x_e_premila(fine._foglio, "Tutta la run")
-	controlla(fine._foglio == null, "la X chiude Tutta la run")
-	fine.free()
-	ui.free()
+	var finestre := _finestre_nuove()
+	var risposte := [0]
+	var va_bene := BottoneAFacce.pietra("Va bene", BottoneAFacce.Veste.AVORIO)
+	va_bene.pressed.connect(finestre.chiudi)
+	var guardalo := BottoneAFacce.pietra("Guardalo", BottoneAFacce.Veste.AVORIO)
+	guardalo.pressed.connect(func(): risposte[0] += 1)
+	finestre.apri([Stile.testo("Avviso", "Titolo")], false, 1, [va_bene])
+	finestre.apri([Stile.testo("Domanda", "Titolo")], false, 1, [guardalo], true)
+	await _aspetta(5)
+	var dove := va_bene.get_global_rect().get_center()
+	_clic_vero(dove)
+	await _aspetta(5)
+	controlla(guardalo.is_visible_in_tree() and guardalo.get_global_rect().has_point(dove), "il secondo bottone sta dov'era il primo")
+	_clic_vero(dove)
+	controlla(risposte[0] == 0, "il secondo tocco, subito, non risponde")
+	var attesa := Stile.SECONDI_PRIMA_DEL_BOTTONE_DI_PAGINA + 0.05
+	await prove.create_timer(attesa).timeout
+	_clic_vero(dove)
+	controlla(risposte[0] == 1, "dopo l'attesa il bottone risponde")
+	# Anche una pagina a tutto schermo, e anche se non era in coda: chi chiude la apre subito dopo.
+	finestre.chiudi()
+	finestre.apri_la_pagina(func():
+		var pagina := Button.new()
+		pagina.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		pagina.pressed.connect(func(): risposte[0] += 1)
+		return pagina)
+	await _aspetta(2)
+	_clic_vero(dove)
+	controlla(risposte[0] == 1, "nemmeno la pagina risponde subito")
+	finestre.indietro()
+	controlla(finestre.aperta(), "ne la chiude un secondo gesto indietro")
+	await prove.create_timer(attesa).timeout
+	_clic_vero(dove)
+	controlla(risposte[0] == 2, "poi la pagina risponde")
+	finestre.indietro()
+	controlla(not finestre.aperta(), "e si chiude")
+	controlla(finestre._attesa.dura() and not finestre._attesa._has_point(dove), "se non si apre altro, sotto si tocca subito")
 	finestre.free()
 	_rimetti_lo_schermo(prima)
 
 
-## La roccia della scheda di una voce arriva in fondo allo schermo, con le voci collegate e senza.
-func prova_che_la_roccia_della_scheda_arrivi_in_fondo() -> void:
+## Un tocco vero, che passa da cio che sta sopra.
+func _clic_vero(dove: Vector2) -> void:
+	for giu in [true, false]:
+		var e := InputEventMouseButton.new()
+		e.button_index = MOUSE_BUTTON_LEFT
+		e.button_mask = MOUSE_BUTTON_MASK_LEFT if giu else 0
+		e.pressed = giu
+		e.position = dove
+		e.global_position = dove
+		prove.root.push_input(e, true)
+
+
+## Ogni scheda dal basso si apre e si chiude allo stesso modo (R-GEN-579): il buio sotto e la maniglia, senza X; la chiudono
+## un tocco fuori, la testa tirata giu e il gesto indietro. Tirata di poco torna su. Una domanda non si tira.
+func prova_ogni_scheda_si_chiude_allo_stesso_modo() -> void:
 	var prima := _schermo_del_telefono()
-	var p := Partita.new()
-	var scheda := SchedaDellaVoce.new(p)
-	prove.root.add_child(scheda)
-	# Piu alta dello schermo, perche anche le schede lunghe siano piu corte di lei e ogni caso abbia del posto che resta.
-	scheda.size = Vector2(SCHERMO.x, SCHERMO.y * 3)
-	# I quattro casi sono di cose gia ottenute: di quelle che mancano la scheda ha un'altra strada.
-	var senza_elemento := {}
-	var con_gli_isotopi := []
-	for v in DatiDegliAlbum.VOCI:
-		if v.get("elemento_della_tavola", "") == "":
-			if senza_elemento.is_empty():
-				senza_elemento = v
-		elif v["album"] == "Isotopi":
-			con_gli_isotopi.append(v["elemento_della_tavola"])
-	var senza_isotopi: String = R.elementi_in_ordine().filter(func(e): return not e in con_gli_isotopi)[0]
-	p.album.elementi_visti.append_array(["idrogeno", senza_isotopi])
-	for voce in ["Deuterio", senza_elemento["nome"]]:
-		p.album.copie[voce] = 1
-	var casi := {"idrogeno, con gli isotopi": func(): scheda.mostra_elemento("idrogeno"),
-		"%s, senza isotopi" % senza_isotopi: func(): scheda.mostra_elemento(senza_isotopi),
-		"Deuterio, con il suo elemento": func(): scheda.mostra_voce("Isotopi", "Deuterio"),
-		"%s, senza elemento" % senza_elemento["nome"]: func():
-			scheda.mostra_voce(senza_elemento["album"], senza_elemento["nome"])}
-	for nome in casi:
-		casi[nome].call()
-		await _aspetta()
-		var ultima := scheda._colonna.get_child(scheda._colonna.get_child_count() - 1) as Control
-		controlla(ultima is FasciaDiRoccia and ultima.get_global_rect().end.y >= scheda.get_global_rect().end.y - 1.0,
-			"%s: la roccia arriva in fondo (%s su %s)" % [nome, ultima.get_global_rect().end.y,
-				scheda.get_global_rect().end.y])
-	scheda.free()
+	var finestre := _finestre_nuove()
+	var p := _partita_con_i_generatori()
+	p.al_reset = true
+	var ui := Interfaccia.new(p, finestre)
+	prove.root.add_child(ui)
+	var albero := SchermataAlbero.new(p, finestre)
+	prove.root.add_child(albero)
+	albero.aggiorna()
+	var fine := FineDellaRun.new(ui, null)
+	prove.root.add_child(fine)
+	fine.size = SCHERMO
+	fine.stato = FineDellaRun.Stato.FINE
+	fine.contenuto = {"tipo": "nube", "tutta": [{"tipo": "testo", "testo": "prova"}]}
+	# Sopra tutto, come nel gioco.
+	finestre.move_to_front()
+	var schede := {"generatore": ui.apri_la_scheda.bind(0), "elementi": ui.apri_l_elenco, "Disco": ui.mostra_la_scheda_del_disco,
+		"nodo": albero.apri_la_scheda.bind("idrogeno"), "Tutta la run": fine.apri_il_foglio, "Impostazioni": ui.apri_impostazioni}
+	var modi := {
+		"un tocco fuori": func(): await _tocca_fuori(finestre),
+		"la testa tirata giu": func(): await _tira_la_testa(finestre, Stile.TRASCINAMENTO_CHE_CHIUDE + 5.0),
+		"il gesto indietro": finestre.indietro}
+	for chi in schede:
+		for modo in modi:
+			schede[chi].call()
+			await _aspetta()
+			finestre._attesa.fino_a = 0
+			controlla(finestre.aperta() and finestre._velo.visible and finestre._maniglia.visible
+				and finestre._finestra.modulate.a == 1.0 and finestre.find_child("Chiudi", true, false) == null,
+				"%s: si apre, con il buio e la maniglia, senza X" % chi)
+			await modi[modo].call()
+			controlla(not finestre.aperta() and not finestre._velo.visible, "%s: %s la chiude" % [chi, modo])
+			if finestre.aperta():
+				finestre.chiudi()
+	ui.apri_l_elenco()
+	await _aspetta()
+	finestre._attesa.fino_a = 0
+	var posto := finestre._finestra.position.y
+	await _tira_la_testa(finestre, Stile.TRASCINAMENTO_CHE_CHIUDE / 2.0)
+	controlla(finestre.aperta() and is_equal_approx(finestre._finestra.position.y, posto), "tirata di poco torna su")
+	finestre.chiudi()
+	finestre.apri([Stile.testo("Una domanda", "Titolo")], false, 1, [], true)
+	await _aspetta()
+	finestre._attesa.fino_a = 0
+	await _tira_la_testa(finestre, Stile.TRASCINAMENTO_CHE_CHIUDE + 5.0)
+	controlla(finestre.aperta() and not finestre._maniglia.visible, "una domanda non ha la maniglia e non si tira")
+	finestre.chiudi()
+	for pezzo in [fine, albero, ui, finestre]:
+		pezzo.free()
 	_rimetti_lo_schermo(prima)
 
 
-# ---------- i pezzi ----------
+## Il dito vero sul titolo, giu di "quanto" e su: il tocco passa dallo schermo, come sul telefono.
+func _tira_la_testa(finestre: Finestre, quanto: float) -> void:
+	var titolo := finestre._testa.get_child(0) as Control
+	var da := titolo.get_global_rect().position + Vector2(20.0, 20.0)
+	for passo in [[true, 0.0], [null, quanto], [false, quanto]]:
+		var evento: InputEventMouse
+		if passo[0] == null:
+			evento = InputEventMouseMotion.new()
+			evento.button_mask = MOUSE_BUTTON_MASK_LEFT
+		else:
+			evento = InputEventMouseButton.new()
+			evento.button_index = MOUSE_BUTTON_LEFT
+			evento.pressed = passo[0]
+		evento.position = da + Vector2(0.0, passo[1])
+		evento.global_position = evento.position
+		prove.root.push_input(evento)
+		await prove.process_frame
+	await prove.process_frame
 
-func _controlla_la_x_e_premila(dove: Node, chi: String) -> void:
-	var x: Button = dove.find_child("Chiudi", true, false)
-	controlla(x != null and x.text == "×" and x.get_theme_stylebox("normal") is StyleBoxEmpty
-		and x.size.x >= Stile.MISURA_DEL_TOCCO and x.size.y >= Stile.MISURA_DEL_TOCCO,
-		"%s: la X e senza riquadro e grande quanto vuole il dito" % chi)
-	if x == null:
-		return
-	var titolo := x.get_parent().get_child(0) as Control
-	var centro_della_scritta := titolo.global_position.y + titolo.get_combined_minimum_size().y / 2.0
-	var scarto := absf(x.get_global_rect().get_center().y - centro_della_scritta)
-	controlla(scarto <= 2.0, "%s: il titolo e la X hanno lo stesso centro: scarto %s" % [chi, scarto])
-	x.pressed.emit()
+
+## Con una scheda di dettaglio davanti il gioco va avanti (R-COS-2314); con una domanda aspetta. Le schede della run
+## finita si chiudono da sole, e aprirne una non lascia niente in giro.
+func prova_il_gioco_sotto_una_scheda() -> void:
+	var finestre := _finestre_nuove()
+	var p := _partita_con_i_generatori()
+	var ui := Interfaccia.new(p, finestre)
+	prove.root.add_child(ui)
+	await _aspetta()
+	ui.apri_l_elenco()
+	controlla(finestre.aperta() and not finestre.vuole_il_giocatore(), "sotto l'elenco gli automatismi vanno avanti")
+	finestre.chiudi()
+	await _aspetta()
+	var orfani := Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)
+	for i in 3:
+		for apri in [ui.apri_l_elenco, ui.apri_la_scheda.bind(0), ui.mostra_la_scheda_del_disco]:
+			apri.call()
+			apri.call()
+			finestre.chiudi()
+	await _aspetta()
+	controlla(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT) <= orfani, "nessun nodo resta senza padre")
+	finestre.apri([Stile.testo("Una domanda", "Titolo")])
+	controlla(finestre.vuole_il_giocatore(), "con una domanda aspettano")
+	finestre.chiudi()
+	var fine := FineDellaRun.new(ui, null)
+	prove.root.add_child(fine)
+	fine.stato = FineDellaRun.Stato.FINE
+	fine.contenuto = {"tipo": "nube", "tutta": []}
+	fine._t = FineDellaRun.DURATA_DELLA_FINE
+	fine.apri_il_foglio()
+	controlla(finestre.aperta() and not fine.lascia_partire(), "con Tutta la run aperta la stella nuova aspetta")
+	fine._chiudi()
+	controlla(not finestre.aperta(), "chiusa la pagina, si chiude anche Tutta la run")
+	for pezzo in [fine, ui, finestre]:
+		pezzo.free()
+
+
+## I bottoni della fine stanno in una riga sola, con le scritte dentro (R-COS-2422); la casella "+" apre Tutta la run.
+func prova_dei_bottoni_della_fine_in_una_riga() -> void:
+	var prima := _schermo_del_telefono()
+	var p := _partita_con_i_generatori()
+	# Fuori dal reset la pagina si chiuderebbe da sola.
+	p.al_reset = true
+	var finestre := _finestre_nuove()
+	var ui := Interfaccia.new(p, finestre)
+	prove.root.add_child(ui)
+	for caso in [[720.0, 0, 1], [720.0, 3, 1], [554.0, 0, 1], [554.0, 3, 2]]:
+		p.capitolo_aperto = caso[1]
+		p.metallicita_spendibile = NumeroGrande.da(9876)
+		var fine := FineDellaRun.new(ui, null)
+		prove.root.add_child(fine)
+		fine.size = Vector2(caso[0], SCHERMO.y)
+		fine.visible = true
+		fine.contenuto = PaginaDellaFine.dalla_nube(p)
+		fine.contenuto["tipo"] = "sole"
+		fine.contenuto["tutta"] = [{"tipo": "testo", "testo": "prova"}]
+		fine.contenuto["fila"] = PaginaDellaFine.con_l_ultima_casella([], true)
+		p.fine_della_run = fine.contenuto
+		fine.stato = FineDellaRun.Stato.FINE
+		fine._costruisci_la_pagina()
+		await _aspetta()
+		var righe := fine._bottoni.get_children()
+		controlla(righe.size() == caso[2], "%s: righe di bottoni %d" % [caso, righe.size()])
+		var tutti: Array = righe.filter(func(b): return b is Button) + righe.back().get_children()
+		controlla(tutti.size() == (3 if caso[1] >= 3 else 2), "%s: bottoni %d" % [caso, tutti.size()])
+		for b: Button in tutti:
+			controlla(FineDellaRun._larghezza_delle_scritte(b) <= b.size.x,
+				"%s: la scritta di %s sta nel bottone, %.0f in %.0f" % [caso, b.get_meta("azione"),
+				FineDellaRun._larghezza_delle_scritte(b), b.size.x])
+		controlla(fine._bottoni.size.x <= caso[0], "%s: i bottoni stanno nello schermo" % [caso])
+		(fine._pezzi["fila"].get_child(0) as Button).pressed.emit()
+		controlla(finestre.aperta(), "la casella in fondo alla fila apre Tutta la run")
+		finestre.chiudi()
+		# Il nodo del tronco con la scritta piu lunga.
+		for tronco in ["Prendi il 26 e la supernova"] if caso == [720.0, 0, 1] else []:
+			var largo := FineDellaRun._larghezza_delle_scritte(fine._bottone({"testo": tronco, "sotto": "costa 1, ne hai 3",
+				"veste": "arancio", "azione": "tronco", "pallino": false}))
+			var albero := FineDellaRun._larghezza_delle_scritte(fine._bottone({"testo": "Guarda l'albero", "sotto": "",
+				"veste": "blu", "azione": "albero", "pallino": false}))
+			controlla(largo + albero + 4.0 * Stile.MARGINE_NEL_BOTTONE_DELLA_FINE + Stile.SPAZIO_TRA_I_BOTTONI_DELLA_FINE
+				<= fine._bottoni.size.x, "anche con il tronco: %.0f e %.0f" % [largo, albero])
+		fine.free()
+	ui.free()
+	finestre.free()
+	_rimetti_lo_schermo(prima)
 
 
 func _controlla_le_due_pietre(finestre: Finestre, sopra: String, sotto: String, chi: String) -> void:
@@ -494,8 +625,11 @@ func _controlla_le_due_pietre(finestre: Finestre, sopra: String, sotto: String, 
 func _tocca_fuori(finestre: Finestre) -> void:
 	var tocco := InputEventMouseButton.new()
 	tocco.button_index = MOUSE_BUTTON_LEFT
-	tocco.pressed = true
-	finestre._velo.gui_input.emit(tocco)
+	for giu in [true, false]:
+		tocco.pressed = giu
+		finestre._velo.gui_input.emit(tocco)
+	await prove.process_frame
+	await prove.process_frame
 
 
 func _premi_la_prima_pietra(finestre: Finestre) -> void:
@@ -518,12 +652,6 @@ func _partita_con_i_generatori() -> Partita:
 			p.compra(k, p.quanti_al_massimo(k))
 		p.avanza(30.0)
 	return p
-
-
-func _finestre() -> Finestre:
-	var finestre := Finestre.new()
-	prove.root.add_child(finestre)
-	return finestre
 
 
 func _schermo_del_telefono() -> Array:

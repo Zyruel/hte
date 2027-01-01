@@ -120,7 +120,7 @@ func _vai(album: String, voce: String) -> void:
 		_dove_era_l_elenco = _scorri.scroll_vertical
 	var altro_album := album != album_aperto
 	if altro_album:
-		# Le figure si tengono finche l'album e aperto (R-COS-2061).
+		# Le figure si tengono finche l'album e aperto (R-COS-2354).
 		_figure.butta()
 		_firma = ""
 	album_aperto = album

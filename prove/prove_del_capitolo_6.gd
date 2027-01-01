@@ -1,6 +1,6 @@
 extends "res://prove/base_delle_prove.gd"
 ## Le prove del capitolo 6 (passo 9b della scaletta, sessione 9b-8, versione 2.12.0): la run del Sole (R-COS-291,
-## R-COS-292, da R-COS-606 a R-COS-613, R-COS-669 - R-COS-671), con il disco guidato e la fila dei corpi di ogni zona,
+## R-COS-292, R-COS-2285, da R-COS-607 a R-COS-613, R-COS-669 - R-COS-671), con il disco guidato e la fila dei corpi di ogni zona,
 ## l'apertura del capitolo (R-COS-240, R-COS-284), la Luna (R-COS-613), il completamento con l'eliosfera e la chiusura
 ## (R-COS-612), l'offline (R-COS-615), i due nodi del capitolo 6 (R-COS-982, R-COS-983), le voci dell'album Sistema
 ## Solare e il salvataggio. Dalla sessione 9b-9 (versione 2.13.0) anche la pagina fissa: le catene alla chiusura, la scala
@@ -15,11 +15,18 @@ extends "res://prove/base_delle_prove.gd"
 ## con il giocatore del simulatore: la zona che riceve la polvere compra appena puo, tranne nelle pause.
 
 const D := preload("res://logica/dati_degli_album.gd")
+## Livelli e polvere con cui una zona fa tutta la sua fila in pochi minuti di run: le prove che guardano altro non
+## aspettano le ore che dura davvero (prova_delle_run_del_sole).
+const LIVELLI_PER_FARE_PRESTO := 125
+const POLVERE_PER_FARE_PRESTO := 1e10
 
 
 func prova_dei_numeri() -> void:
 	var n: Dictionary = caso("capitolo_6/numeri")
 	controlla(vicini(RunDelSole.FATTORE_DELLA_POLVERE, float(n["fattore_polvere"])), "il fattore della polvere della run del Sole (R-COS-608, R-COS-1015)")
+	controlla(vicini(RunDelSole.ESPONENTE_DEL_LAVORO, float(n["esponente_del_lavoro"])), "l'esponente del lavoro dei corpi")
+	for zona in RunDelSole.ZONE:
+		controlla(vicini(RunDelSole.LAVORO_PER_LIVELLO[zona], float(n["lavoro_per_livello"][zona])), "il lavoro per livello della zona %s" % zona)
 	controlla(RunDelSole.GIGANTI == int(n["giganti"]), "i giganti sono quattro")
 	for zona in [RunDelSole.FREDDA, RunDelSole.CALDA]:
 		var attesi: Array = n["zona_" + zona]
@@ -103,9 +110,10 @@ func prova_della_fila_e_degli_acquisti() -> void:
 	controlla(c["nome"] == "Giove" and vicini(c["massa_del_corpo"], 317.8), "il primo corpo della zona fredda e Giove")
 	r.avanza(200.0)
 	c = r.corpo_di_adesso(RunDelSole.FREDDA)
-	controlla(vicini(c["massa_del_nucleo"], 0.1 * 3 * 200.0) and c["nome"] == "Giove", "il nucleo cresce di 0,1 per livello al secondo")
+	var atteso := RunDelSole.LAVORO_PER_LIVELLO[RunDelSole.FREDDA] * 3 * 200.0 / pow(317.8, 0.2) * 317.8 as float
+	controlla(vicini(c["massa_del_nucleo"], atteso) and c["nome"] == "Giove", "il nucleo ha la parte della massa di Giove che e la parte del lavoro fatto")
 	var polvere_fredda := r.polvere_disponibile(RunDelSole.FREDDA)
-	r.avanza(100000.0)
+	r.avanza(600000.0)
 	controlla(r.giganti_fatti() and r.zona_attiva() == RunDelSole.CALDA and r.gas_finito(), "dopo i giganti la polvere va alla zona calda e il gas e finito")
 	controlla(r.polvere_disponibile(RunDelSole.FREDDA) >= polvere_fredda - 1e-6, "la polvere della zona fredda resta sua (R-COS-608)")
 	controlla(r.fatti.has("Eris") and r.fatti.has("Anelli di Nettuno"), "dopo i giganti la zona fredda continua la fila con i livelli che ha")
@@ -113,9 +121,63 @@ func prova_della_fila_e_degli_acquisti() -> void:
 	controlla(not r.completata() and r.corpi_fatti(RunDelSole.CALDA) == 0, "senza un livello della zona calda i rocciosi non ci sono")
 	r.polvere_prodotta[RunDelSole.CALDA] += 100.0
 	controlla(r.compra(RunDelSole.CALDA), "la zona calda si compra con la sua polvere")
-	r.avanza(1000.0)
+	r.avanza(1000000.0)
 	controlla(r.completata() and r.fatti.has(RunDelSole.LUNA) and r.fatti.has(RunDelSole.IO), "la run e completata, con la Luna e Io")
-	controlla(vicini(float(r.fatti["Theia"]) + 10.0, float(r.fatti["Terra"]), 1e-9), "Theia arriva subito prima della Terra: con un livello, la Terra 10 secondi dopo (R-COS-293)")
+	var per_la_terra: float = 1.0 / RunDelSole.LAVORO_PER_LIVELLO[RunDelSole.CALDA]
+	controlla(vicini(float(r.fatti["Theia"]) + per_la_terra, float(r.fatti["Terra"]), 1e-9), "Theia arriva subito prima della Terra, che chiede un lavoro di 1 (R-COS-293)")
+
+
+## Ogni corpo della fila ha il suo momento: con un livello solo i corpi di una zona arrivano a distanza l'uno dall'altro, e
+## chi pesa di piu si fa aspettare di piu.
+func prova_dei_corpi_uno_alla_volta() -> void:
+	var r := RunDelSole.new()
+	r.prepara(6000.0, {})
+	for zona in RunDelSole.ZONE:
+		r.polvere_prodotta[zona] += 1000.0
+		r.compra(zona, 10)
+		r.avanza(200000.0)
+		var prima := -1.0
+		for c in RunDelSole.FILA[zona]:
+			var quando: float = r.fatti.get(c[0], -1.0)
+			controlla(quando > prima + 60.0, "%s arriva almeno un minuto dopo il corpo di prima" % c[0])
+			prima = quando
+	controlla(RunDelSole.lavoro_del_corpo(317.8) > RunDelSole.lavoro_del_corpo(1.0), "Giove chiede piu della Terra")
+
+
+## Una run accesa quando i nuclei contavano la massa: i corpi fatti restano, il nucleo in corso tiene la sua parte, e la
+## polvere passa alla scala di oggi.
+func prova_della_run_in_corso_con_le_masse() -> void:
+	var r := RunDelSole.new()
+	r.prepara(6000.0, {})
+	var d := r.a_dizionario()
+	d.erase("lavoro")
+	d["massa"] = {RunDelSole.FREDDA: 317.8 + 47.6, RunDelSole.CALDA: 0.0}
+	d["fatti"]["Giove"] = 100.0
+	d["scala_della_polvere"] = RunDelSole.SCALA_DELLA_POLVERE / 100.0
+	d["polvere_prodotta"][RunDelSole.FREDDA] = 5.0
+	d["polvere_spesa"][RunDelSole.FREDDA] = 4.0
+	var q := RunDelSole.da_dizionario(JSON.parse_string(JSON.stringify(d)))
+	var c := q.corpo_di_adesso(RunDelSole.FREDDA)
+	controlla(c["nome"] == "Saturno" and vicini(c["massa_del_nucleo"], 47.6), "dopo Giove il nucleo di Saturno e a meta come prima")
+	controlla(vicini(q.lavoro[RunDelSole.CALDA], 0.0) and q.corpo_di_adesso(RunDelSole.CALDA)["nome"] == "Marte", "la zona calda e ancora all'inizio")
+	controlla(vicini(q.polvere_al_secondo, r.polvere_al_secondo * 100.0) and vicini(q.polvere_prodotta[RunDelSole.FREDDA], 500.0),
+		"la polvere al secondo e quella arrivata passano alla scala di oggi")
+	controlla(vicini(q.polvere_disponibile(RunDelSole.FREDDA), 496.0), "la polvere spesa non passa alla scala: i costi sono quelli di prima")
+	var ancora := RunDelSole.da_dizionario(q.a_dizionario())
+	controlla(vicini(ancora.polvere_al_secondo, q.polvere_al_secondo) and vicini(ancora.lavoro[RunDelSole.FREDDA], q.lavoro[RunDelSole.FREDDA]),
+		"salvata di nuovo non cambia una seconda volta")
+	for corpo in RunDelSole.FILA[RunDelSole.FREDDA]:
+		d["fatti"][corpo[0]] = 100.0
+	controlla(RunDelSole.da_dizionario(d).corpo_di_adesso(RunDelSole.FREDDA).is_empty(), "una fila finita resta finita")
+
+
+func prova_della_massa_scritta() -> void:
+	var m := SchedaDellaRunDelSole.massa_scritta
+	controlla(m.call(0.0000181, 0.0000181) == "0,0000181", "Encelado si legge con tre cifre: %s" % m.call(0.0000181, 0.0000181))
+	controlla(m.call(0.01239, 0.0248) == "0,0123", "il nucleo si taglia, non si arrotonda: %s" % m.call(0.01239, 0.0248))
+	controlla(m.call(0.97, 1.0) == "0,97" and m.call(1.0, 1.0) == "1,00", "la Terra sale a centesimi: %s di %s" % [m.call(0.97, 1.0), m.call(1.0, 1.0)])
+	controlla(m.call(317.79, 317.8) == "317,7" and m.call(317.8, 317.8) == "317,8", "Giove con un decimale: %s di %s" % [m.call(317.79, 317.8), m.call(317.8, 317.8)])
+	controlla(m.call(0.10699, 0.107) == "0,106", "il nucleo non arriva a Marte prima del tempo: %s" % m.call(0.10699, 0.107))
 
 
 func prova_dei_nodi_del_capitolo_6() -> void:
@@ -201,7 +263,7 @@ func prova_dell_apertura_e_della_run_del_sole() -> void:
 	var r := p.fai_reset()
 	controlla(p.aperto_il_capitolo(6) and p.capitolo() == 6 and r["capitolo_nuovo"] == 6, "il reset con cinque voci comuni e uranio e torio apre il capitolo 6 (R-COS-240)")
 	controlla(r.get("prossima_run_del_sole", false) and p.e_la_run_del_sole and p.classe == Classi.INTERMEDIA,
-		"la run dopo e la run del Sole, con la stella intermedia (R-COS-606, R-COS-291)")
+		"la run dopo e la run del Sole, con la stella intermedia (R-COS-2285, R-COS-291)")
 	controlla(not p.puo_scegliere_la_classe() and not p.puo_scegliere_il_compagno(""), "nella run del Sole la stella e il compagno non si scelgono")
 	controlla(p.quota_del_compagno() == 0.0 and p.compagno.resto == Compagno.PULSAR, "il disco del Sole e senza compagno, e il resto resta al posto")
 	controlla(not p.album.aperto("Sistema Solare"), "prima dell'accensione l'album Sistema Solare e chiuso")
@@ -215,18 +277,18 @@ func prova_dell_apertura_e_della_run_del_sole() -> void:
 	controlla(p.tocca_stella_accesa().is_empty() and p.avanza_eventi(10.0).is_empty(), "il tocco non da niente e gli eventi non compaiono")
 	controlla(not p.puo_fare_reset(), "la run del Sole non si chiude prima del completamento")
 	var prodotto_prima := p.quantita_prodotta("idrogeno")
-	p.run_del_sole.polvere_prodotta[RunDelSole.FREDDA] += 100000.0
-	controlla(p.compra_zona(RunDelSole.FREDDA, 30), "la zona fredda si compra dalla partita")
+	p.run_del_sole.polvere_prodotta[RunDelSole.FREDDA] += POLVERE_PER_FARE_PRESTO
+	controlla(p.compra_zona(RunDelSole.FREDDA, LIVELLI_PER_FARE_PRESTO), "la zona fredda si compra dalla partita")
 	p.avanza(500.0)
 	controlla(p.quantita_prodotta("idrogeno").confronta(prodotto_prima) == 0 and not p.avviso, "il Sole non produce e non ha avviso")
-	p.run_del_sole.polvere_prodotta[RunDelSole.CALDA] += 100000.0
-	controlla(p.compra_zona(RunDelSole.CALDA, 30), "dopo i giganti la zona calda si compra dalla partita")
+	p.run_del_sole.polvere_prodotta[RunDelSole.CALDA] += POLVERE_PER_FARE_PRESTO
+	controlla(p.compra_zona(RunDelSole.CALDA, LIVELLI_PER_FARE_PRESTO), "dopo i giganti la zona calda si compra dalla partita")
 	p.avanza(500.0)
 	controlla(p.run_del_sole.completata() and p.album.copie_di("Eliosfera") == 1, "completata, arriva l'eliosfera")
 	controlla(p.album.copie_di("Luna") == 1 and p.album.copie_di("Theia") == 1 and p.album.disponibili("Theia") == 0,
 		"la Luna consuma Theia, che resta nell'album (R-COS-613, R-GEN-244)")
 	controlla(p.album.copie_di("Terra") == 1 and p.album.copie_di("Giove") == 1 and p.album.copie_di("Io") == 1, "le voci arrivano con i loro corpi")
-	controlla(p.puo_fare_reset() and p.arrivata_alla_fine(), "completata, la run del Sole si chiude")
+	controlla(p.run_del_sole.corpi_che_mancano() == 0 and p.puo_fare_reset() and p.arrivata_alla_fine(), "con tutti i corpi la run del Sole si chiude")
 	var spendibile := p.metallicita_spendibile.a_float()
 	var numero := p.numero_run
 	var c := p.fai_reset()
@@ -239,11 +301,11 @@ func prova_dell_apertura_e_della_run_del_sole() -> void:
 	controlla(p.quota_del_compagno() > 0.0, "la run dopo il compagno torna a lavorare")
 	_gioca_fino_all_avviso(p)
 	p.fai_reset()
-	controlla(not p.e_la_run_del_sole, "la run del Sole si gioca una volta sola (R-COS-606)")
+	controlla(not p.e_la_run_del_sole, "la run del Sole si gioca una volta sola (R-COS-2285)")
 
 
 func prova_dell_offline() -> void:
-	# Un reset fatto offline non avvia la run del Sole (R-COS-606).
+	# Un reset fatto offline non avvia la run del Sole (R-COS-2285).
 	var p := _pronta_per_il_capitolo_6()
 	_gioca_fino_all_avviso(p)
 	p.in_assenza = true
@@ -253,23 +315,57 @@ func prova_dell_offline() -> void:
 	_gioca_fino_all_avviso(p)
 	p.fai_reset()
 	controlla(p.e_la_run_del_sole, "al primo reset con il giocatore parte la run del Sole")
-	# Offline con il Reset automatico e l'acquisto automatico la run del Sole si chiude da sola al completamento.
+	# Offline con il Reset automatico e l'acquisto automatico la run del Sole si chiude da sola quando ci sono tutti.
 	var q := _pronta_per_il_capitolo_6(20000.0)
 	q.albero.livelli["reset_auto"] = 1
-	q.albero.livelli["rotazione"] = 1
+	q.albero.livelli["rotazione"] = 7
+	q.albero.livelli["stella_dopo"] = 1
 	_gioca_fino_all_avviso(q)
 	q.fai_reset()
 	_accendi(q)
 	controlla(q.e_la_run_del_sole and q.run_del_sole.attiva, "la run del Sole e accesa")
+	_quasi_completata(q)
 	var esito := q.gioca_offline(30000.0)
-	controlla(q.sole_fatto and not q.e_la_run_del_sole, "offline, con il Reset automatico, la run del Sole si chiude al completamento (R-COS-612)")
+	controlla(q.sole_fatto and not q.e_la_run_del_sole, "offline, con il Reset automatico, la run del Sole si chiude da sola (R-COS-612)")
 	controlla(esito["supernove"].size() >= 1 and esito["supernove"][0].get("run_del_sole", false), "la chiusura e tra i reset dell'offline")
+	for corpo in RunDelSole.FILA[RunDelSole.FREDDA]:
+		controlla(esito["supernove"][0].get("corpi", []).has(corpo[0]), "chiusa da sola, %s c'e" % corpo[0])
+	# Completata ma con lune e anelli che mancano: non si chiude, ne a mano ne da sola.
+	var u := _pronta_per_il_capitolo_6(20000.0)
+	u.albero.livelli["reset_auto"] = 1
+	u.albero.livelli["rotazione"] = 7
+	u.albero.livelli["stella_dopo"] = 1
+	_gioca_fino_all_avviso(u)
+	u.fai_reset()
+	_accendi(u)
+	var sole := u.run_del_sole
+	sole.polvere_prodotta[RunDelSole.FREDDA] += POLVERE_PER_FARE_PRESTO
+	u.compra_zona(RunDelSole.FREDDA, LIVELLI_PER_FARE_PRESTO)
+	while not sole.giganti_fatti():
+		u.avanza(10.0)
+	sole.livelli[RunDelSole.FREDDA] = 1
+	sole.polvere_prodotta[RunDelSole.CALDA] += POLVERE_PER_FARE_PRESTO
+	u.compra_zona(RunDelSole.CALDA, LIVELLI_PER_FARE_PRESTO)
+	while not sole.fatti.has("Plutone") or not sole.fatti.has("Fascia di Kuiper"):
+		u.avanza(1000.0)
+	controlla(sole.completata() and sole.corpi_che_mancano() > 0 and not u.puo_fare_reset(), "completata senza gli anelli: il giocatore non la puo chiudere (R-COS-612)")
+	controlla(u.fai_reset().is_empty() and u.e_la_run_del_sole, "chiesto lo stesso, il reset non chiude la run del Sole")
+	controlla(not u.arrivata_alla_fine() and not u.reset_automatico_pronto(), "il Reset automatico aspetta le lune e gli anelli (R-COS-612)")
+	u.gioca_offline(3000.0)
+	controlla(u.e_la_run_del_sole, "offline, con dei corpi che mancano, la run del Sole resta aperta")
+	sole.livelli[RunDelSole.FREDDA] = LIVELLI_PER_FARE_PRESTO
+	var a_schermo := Partita.da_dizionario(JSON.parse_string(JSON.stringify(u.a_dizionario())))
+	a_schermo.avanza(30000.0)
+	controlla(a_schermo.run_del_sole.corpi_che_mancano() == 0 and a_schermo.puo_fare_reset() and a_schermo.reset_automatico_pronto(), "a schermo, con tutti i corpi, la run si puo chiudere e il Reset automatico e pronto")
+	u.gioca_offline(30000.0)
+	controlla(u.sole_fatto and u.album.copie_di("Anelli di Nettuno") >= 1, "offline si chiude dopo gli ultimi anelli")
 	# Senza il Reset automatico la run del Sole va avanti con il fattore offline e aspetta il giocatore.
 	var s := _pronta_per_il_capitolo_6(20000.0)
-	s.albero.livelli["rotazione"] = 1
+	s.albero.livelli["rotazione"] = 7
 	_gioca_fino_all_avviso(s)
 	s.fai_reset()
 	_accendi(s)
+	_quasi_completata(s)
 	s.gioca_offline(30000.0)
 	controlla(s.e_la_run_del_sole and s.run_del_sole.completata(), "senza il Reset automatico la run del Sole completata aspetta il giocatore")
 
@@ -285,12 +381,137 @@ func prova_del_salvataggio() -> void:
 	var d := p.a_dizionario()
 	var q := Partita.da_dizionario(JSON.parse_string(JSON.stringify(d)))
 	controlla(q.aperto_il_capitolo(6) and q.e_la_run_del_sole and q.classe_prima_del_sole == p.classe_prima_del_sole, "il salvataggio tiene il capitolo 6 e la run del Sole")
-	controlla(vicini(q.run_del_sole.massa[RunDelSole.FREDDA], p.run_del_sole.massa[RunDelSole.FREDDA]) and
+	controlla(vicini(q.run_del_sole.lavoro[RunDelSole.FREDDA], p.run_del_sole.lavoro[RunDelSole.FREDDA]) and
 		q.run_del_sole.livelli[RunDelSole.FREDDA] == 20 and q.run_del_sole.fatti.size() == p.run_del_sole.fatti.size(),
 		"il salvataggio tiene il disco del Sole e i corpi fatti")
 	q.avanza(100.0)
 	p.avanza(100.0)
-	controlla(vicini(q.run_del_sole.massa[RunDelSole.FREDDA], p.run_del_sole.massa[RunDelSole.FREDDA]), "riletta, la run del Sole va avanti uguale")
+	controlla(vicini(q.run_del_sole.lavoro[RunDelSole.FREDDA], p.run_del_sole.lavoro[RunDelSole.FREDDA]), "riletta, la run del Sole va avanti uguale")
+
+
+## Una run del Sole quasi alla fine: la zona fredda ha tanti livelli e aspetta 300 secondi il prossimo, la calda non ne ha
+## nessuno e li compra quando i giganti sono fatti, cosi gli acquisti cadono dentro l'assenza e l'offline deve farli. Quanto dura la run del Sole lo guardano i casi del
+## simulatore (prova_delle_run_del_sole).
+func _quasi_completata(p: Partita) -> void:
+	var r := p.run_del_sole
+	r.livelli[RunDelSole.FREDDA] = LIVELLI_PER_FARE_PRESTO
+	r.polvere_prodotta[RunDelSole.FREDDA] = r.costo(RunDelSole.FREDDA) - 300.0 * r.polvere_al_secondo
+	r.polvere_prodotta[RunDelSole.CALDA] = r.costo(RunDelSole.CALDA, LIVELLI_PER_FARE_PRESTO) - 300.0 * r.polvere_al_secondo
+	controlla(not r.puo_comprare(RunDelSole.FREDDA) and r.secondi_al_prossimo_acquisto() > 0.0, "il primo acquisto e ancora da aspettare")
+
+
+## L'assenza durante la run del Sole dice la polvere arrivata e i corpi nati, non quelli di prima (R-COS-2408).
+func prova_dell_assenza_nella_run_del_sole() -> void:
+	var p := _pronta_per_il_capitolo_6(20000.0)
+	_gioca_fino_all_avviso(p)
+	controlla(p.gioca_offline(1.0)["sole"].is_empty(), "fuori dalla run del Sole niente")
+	p.fai_reset()
+	_accendi(p)
+	var sole := p.run_del_sole
+	sole.polvere_prodotta[RunDelSole.FREDDA] += POLVERE_PER_FARE_PRESTO
+	p.compra_zona(RunDelSole.FREDDA, LIVELLI_PER_FARE_PRESTO)
+	var prima := sole.polvere_in_tutto()
+	var esito := p.gioca_offline(3000.0)
+	controlla(esito["sole"]["polvere"] > 0.0 and vicini(esito["sole"]["polvere"], sole.polvere_in_tutto() - prima),
+		"la polvere arrivata: %s" % [esito["sole"]])
+	controlla("Giove" in esito["sole"]["corpi"] and not RunDelSole.SOLE in esito["sole"]["corpi"],
+		"i corpi nati, senza quelli di prima: %s" % [esito["sole"]["corpi"]])
+	var righe := Interfaccia.frasi_del_sole(esito["sole"])
+	controlla(righe.size() == 2 and Nomi.voce("Giove") in righe[1], "una frase per la polvere e una per i corpi: %s" % [righe])
+	var finestre := Finestre.new()
+	var ui := Interfaccia.new(p, finestre)
+	var note := ui._note_dell_assenza(esito).map(func(riga): return riga.text if "text" in riga else "")
+	controlla(righe.all(func(frase): return frase in note), "la finestra dell'assenza le mostra: %s" % [note])
+	ui.free()
+	finestre.free()
+	controlla(Interfaccia.frasi_del_sole(p.gioca_offline(0.0)["sole"]).is_empty(), "senza niente di nuovo nessuna frase")
+	controlla(Interfaccia.frasi_del_sole({"polvere": 0.003, "corpi": []}).is_empty(), "una polvere che si leggerebbe zero non si dice")
+	controlla("+5,2." in Interfaccia.frasi_del_sole({"polvere": 5.234, "corpi": []})[0], "la polvere come nella scheda del disco")
+
+
+## Il Sole che si accende da solo durante l'assenza: la finestra dice lui e la sua polvere.
+func prova_del_sole_acceso_durante_l_assenza() -> void:
+	var p := _pronta_per_il_capitolo_6(20000.0)
+	_gioca_fino_all_avviso(p)
+	p.fai_reset()
+	controlla(p.e_la_run_del_sole and p.fase == Partita.Fase.INNESCO, "la run del Sole aspetta l'innesco")
+	controlla(p.gioca_offline(600.0)["sole"].is_empty(), "senza gli automatismi resta spento, e non si dice niente")
+	p.albero.livelli["reset_auto"] = 1
+	p.albero.livelli["stella_dopo"] = 1
+	var esito: Dictionary = p.gioca_offline(600.0)["sole"]
+	controlla(p.fase == Partita.Fase.ACCESA and RunDelSole.SOLE in esito.get("corpi", []) and
+		vicini(esito.get("polvere", 0.0), p.run_del_sole.polvere_in_tutto()), "acceso da solo, dice il Sole e tutta la polvere: %s" % [esito])
+
+
+## La run del Sole accesa portata al completamento con la polvere data subito, e chiusa.
+func _completa_e_chiudi_il_sole(p: Partita) -> void:
+	for zona in RunDelSole.ZONE:
+		p.run_del_sole.polvere_prodotta[zona] += POLVERE_PER_FARE_PRESTO
+		p.compra_zona(zona, LIVELLI_PER_FARE_PRESTO)
+		p.avanza(500.0)
+	controlla(p.run_del_sole.completata(), "la run del Sole e completata")
+	p.fai_reset()
+	controlla(p.sole_fatto, "la run del Sole e chiusa")
+
+
+## Il dizionario di una partita come lo scriveva un salvataggio senza la scala della polvere del Sole.
+func _senza_la_scala(p: Partita) -> Dictionary:
+	var d := p.a_dizionario()
+	d.erase("scala_della_polvere_del_sole")
+	d["run_del_sole"].erase("scala_della_polvere")
+	return d
+
+
+## La base dello strato 2 alla chiusura, con un salvataggio di prima: la run del Sole gia accesa la porta alla scala di oggi,
+## una volta sola anche se si salva piu volte; quella non ancora accesa nasce con la scala di oggi.
+func prova_della_chiusura_di_un_salvataggio_di_prima() -> void:
+	var p := _pronta_per_il_capitolo_6()
+	_gioca_fino_all_avviso(p)
+	p.fai_reset()
+	var da_accendere := Partita.da_dizionario(_senza_la_scala(p))
+	_accendi(p)
+	var accesa := Partita.da_dizionario(Partita.da_dizionario(_senza_la_scala(p)).a_dizionario())
+	_accendi(da_accendere)
+	for q in [p, da_accendere, accesa]:
+		_completa_e_chiudi_il_sole(q)
+	var base := p.polvere_della_chiusura_del_sole
+	controlla(base > 0.0 and vicini(da_accendere.polvere_della_chiusura_del_sole, base),
+		"una run del Sole non ancora accesa nasce con la scala di oggi")
+	controlla(vicini(accesa.polvere_della_chiusura_del_sole, base * RunDelSole.SCALA_DELLA_POLVERE / RunDelSole.SCALA_SE_NON_E_SCRITTA),
+		"una run del Sole gia accesa chiude con la polvere alla scala di oggi")
+	controlla(vicini(accesa.polvere_dal_sole, accesa.polvere_della_chiusura_del_sole), "la polvere delle run dopo riparte dalla stessa scala")
+
+
+## Un salvataggio senza la scala della polvere del Sole ha la polvere a SCALA_SE_NON_E_SCRITTA: si rilegge
+## alla scala di oggi, e allo strato 2 dell'album manca la stessa parte di prima. Lo stesso per la
+## polvere di una run del Sole in corso.
+func prova_della_scala_nei_salvataggi_di_prima() -> void:
+	var p := _dopo_il_sole()
+	p.polvere_della_chiusura_del_sole = 14.0
+	p.polvere_dal_sole = 35.0
+	var d := p.a_dizionario()
+	var uguale := Partita.da_dizionario(d)
+	controlla(vicini(uguale.polvere_dal_sole, 35.0) and vicini(uguale.polvere_della_chiusura_del_sole, 14.0),
+		"un salvataggio di oggi si rilegge con la stessa polvere")
+	d.erase("scala_della_polvere_del_sole")
+	var q := Partita.da_dizionario(d)
+	var scala := RunDelSole.SCALA_DELLA_POLVERE / RunDelSole.SCALA_SE_NON_E_SCRITTA
+	controlla(vicini(q.polvere_della_chiusura_del_sole, 14.0 * scala) and vicini(q.polvere_dal_sole, 35.0 * scala),
+		"un salvataggio di prima si rilegge alla scala di oggi")
+	var ancora := Partita.da_dizionario(q.a_dizionario())
+	controlla(vicini(ancora.polvere_dal_sole, q.polvere_dal_sole), "salvato di nuovo non si riscala una seconda volta")
+	var r := RunDelSole.new()
+	r.prepara(6000.0, {})
+	var di_oggi := r.a_dizionario()
+	controlla(vicini(RunDelSole.da_dizionario(di_oggi).polvere_al_secondo, r.polvere_al_secondo), "una run di oggi si rilegge con la stessa polvere")
+	controlla(vicini(r.polvere_al_secondo, RunDelSole.SCALA_DELLA_POLVERE * 6000.0 / 1e6), "la scala e la polvere al secondo per la metallicita")
+	di_oggi.erase("scala_della_polvere")
+	var di_prima := RunDelSole.da_dizionario(di_oggi)
+	controlla(vicini(di_prima.polvere_al_secondo, r.polvere_al_secondo * scala), "una run del Sole di prima passa alla scala di oggi")
+	# La polvere al secondo che la 1.0.0-alpha.4 dava a 6.000 di metallicita, con i suoi numeri.
+	di_oggi["polvere_al_secondo"] = 0.041 * 6000.0 / 1960.0 * 0.0089
+	controlla(vicini(RunDelSole.da_dizionario(di_oggi).polvere_al_secondo, r.polvere_al_secondo),
+		"una run del Sole accesa nella 1.0.0-alpha.4 ha la polvere di una accesa oggi")
 
 
 # ---------- la pagina fissa, le voci Isotopi della run del Sole e lo strato 2 dell'album (sessione 9b-9) ----------
@@ -423,11 +644,11 @@ func prova_del_decadimento_nella_partita() -> void:
 	var uranio_prima: float = p.elementi_totali["uranio"].a_float()
 	var righe: Array = PaginaFissa.trasformazioni(p.effetti_tavola)
 	var attese := PaginaFissa.catene(PaginaFissa.totali_delle_catene(p.elementi_totali, righe), righe)
-	p.run_del_sole.polvere_prodotta[RunDelSole.FREDDA] += 100000.0
-	p.compra_zona(RunDelSole.FREDDA, 30)
+	p.run_del_sole.polvere_prodotta[RunDelSole.FREDDA] += POLVERE_PER_FARE_PRESTO
+	p.compra_zona(RunDelSole.FREDDA, LIVELLI_PER_FARE_PRESTO)
 	p.avanza(500.0)
-	p.run_del_sole.polvere_prodotta[RunDelSole.CALDA] += 100000.0
-	p.compra_zona(RunDelSole.CALDA, 30)
+	p.run_del_sole.polvere_prodotta[RunDelSole.CALDA] += POLVERE_PER_FARE_PRESTO
+	p.compra_zona(RunDelSole.CALDA, LIVELLI_PER_FARE_PRESTO)
 	p.avanza(500.0)
 	controlla(p.run_del_sole.completata(), "la run del Sole e completata")
 	p.avanza(200.0)
@@ -487,7 +708,33 @@ func prova_delle_voci_isotopi_del_sole() -> void:
 		"la scheda dice come arrivano gli elementi del decadimento")
 
 
-# ---------- lo Sciame di meteore (sessione 9b-10) ----------
+## Chi manca all'accensione della run del Sole arriva dopo, al primo reset in cui la sua condizione c'e, senza prendere due
+## copie insieme; prima della run del Sole non arriva niente (R-COS-020, R-COS-653).
+func prova_degli_isotopi_che_arrivano_dopo_la_run_del_sole() -> void:
+	var prima := _pronta_per_il_capitolo_6()
+	prima.elementi_totali["cloro"] = NumeroGrande.da(40.0)
+	_gioca_fino_all_avviso(prima)
+	prima.fai_reset()
+	controlla(prima.album.copie_di("Cloro-36") == 0, "prima della run del Sole il cloro-36 non arriva")
+	var p := _dopo_il_sole()
+	for e in ["cloro", "potassio"]:
+		p.elementi_totali.erase(e)
+	p._nuova_run()
+	p.elementi_totali["cloro"] = NumeroGrande.da(40.0)
+	p.elementi_totali["potassio"] = NumeroGrande.da(2700.0)
+	_gioca_fino_all_avviso(p)
+	var r := p.fai_reset()
+	controlla("Cloro-36" in r["voci"] and p.album.copie_di("Cloro-36") == 1, "il cloro-36 arriva al primo reset con il cloro nella Tavola")
+	controlla(p.isotopi_del_sole_all_arrivo.has("Cloro-36")
+		and vicini(p.isotopi_del_sole_all_arrivo["Cloro-36"], p.elementi_totali["cloro"].a_float()), "e si segna il cloro del suo arrivo")
+	controlla(p.album.copie_di("Potassio-40") == 0, "la riga del potassio si legge all'inizio della run: non ancora")
+	_gioca_fino_all_avviso(p)
+	r = p.fai_reset()
+	controlla("Potassio-40" in r["voci"] and p.album.copie_di("Potassio-40") == 1, "al reset dopo, con la riga accesa, arriva il potassio-40")
+	controlla(p.voci_della_run_del_sole.is_empty(), "e non entrano tra le voci della run del Sole")
+
+
+# ---------- lo Sciame di meteore ----------
 
 ## Una partita dopo la run del Sole, con le voci comuni della run del Sole nell'album e la stella accesa: come la partita
 ## che chiude la run del Sole in prova_dell_apertura_e_della_run_del_sole, senza giocarla.
@@ -506,8 +753,7 @@ func prova_dello_sciame_di_meteore() -> void:
 	var d: Dictionary = Eventi.DATI[RicompenseDegliEventi.SCIAME]
 	var e: Dictionary = c["evento"]
 	controlla(vicini(d["intervallo"][0], e["attesa"][0]) and vicini(d["intervallo"][1], e["attesa"][1])
-		and vicini(d["a_schermo"], e["a_schermo"]) and vicini(d["allungo"], e["allungo"])
-		and vicini(d["a_schermo_massimo"], e["a_schermo_massimo"]), "i numeri dello Sciame di meteore sono quelli del simulatore (R-COS-917)")
+		and vicini(d["a_schermo"], e["a_schermo"]), "i numeri dello Sciame di meteore sono quelli del simulatore (R-COS-917)")
 	for id in c["costi"]:
 		var attesi: Array = c["costi"][id].map(func(x): return int(x))
 		controlla(Albero.costi_del_nodo(id) == attesi, "i costi di %s sono quelli del simulatore (R-COS-1009)" % id)
@@ -581,22 +827,21 @@ func prova_dello_sciame_di_meteore() -> void:
 
 
 func prova_della_raccolta_dello_sciame() -> void:
-	# Con la raccolta al livello 10 uno Sciame che nessuno tocca da lo stesso la voce, le Comete e la nube (R-COS-915).
+	# Con il nodo della raccolta uno Sciame che nessuno tocca da lo stesso la voce, le Comete e la nube (R-COS-915).
 	var p := _dopo_il_sole()
-	p.albero.livelli["sciame_raccolta"] = 10
+	p.albero.livelli["sciame_raccolta"] = 1
 	p.eventi.stato[RicompenseDegliEventi.SCIAME]["visibile"] = true
 	p.eventi.stato[RicompenseDegliEventi.SCIAME]["trascorso"] = 100.0
 	var raccolti := p.avanza_eventi(0.1)
 	controlla(raccolti.size() == 1 and p.album.copie_di("Sciame di meteore") == 1 and p.album.copie_di("Comete") == 1
 		and p.album.copie_di("Nube di Oort") == 1, "lo Sciame raccolto con il nodo da le stesse voci del tocco")
-	# Senza il nodo e un'occasione mancata, che allunga il tempo a schermo (R-COS-648, R-COS-021).
+	# Senza il nodo e un'occasione mancata.
 	var q := _dopo_il_sole()
 	q.eventi.stato[RicompenseDegliEventi.SCIAME]["visibile"] = true
 	q.eventi.stato[RicompenseDegliEventi.SCIAME]["trascorso"] = 100.0
 	q.avanza_eventi(0.1)
 	controlla(q.album.copie_di("Comete") == 0 and q.album.falliti.get(RicompenseDegliEventi.SCIAME, 0) == 1,
 		"senza il nodo lo Sciame non toccato e un'occasione mancata")
-	controlla(vicini(Eventi.durata_a_schermo(RicompenseDegliEventi.SCIAME, 1), 0.75), "e il prossimo resta a schermo 0,75 secondi")
 	var a := Albero.new()
 	a.livelli["sciame_frequenza"] = 10
 	controlla(vicini(a.fattore_frequenza(RicompenseDegliEventi.SCIAME), 0.512, 1e-6), "Sciami più frequenti al livello 10: l'attesa per 0,512")
@@ -604,7 +849,7 @@ func prova_della_raccolta_dello_sciame() -> void:
 
 func prova_dello_sciame_nella_partita_del_frettoloso() -> void:
 	# Il frettoloso a sessioni del simulatore non tocca: aspetta e raccoglie. Run per run, con i livelli dei nodi di quella
-	# run, gli Sciami persi passano dalla raccolta a turno del prototipo (R-COS-1010), contati dall'inizio della partita:
+	# run, gli Sciami non toccati arrivano se c'e il nodo della raccolta (R-COS-2178):
 	# devono arrivare le stesse copie, e nella prima le Comete e la nube di Oort (R-COS-914, R-COS-919).
 	var c: Array = caso("capitolo_6/sciame/partita_del_frettoloso")
 	var p := _dopo_il_sole()
@@ -618,7 +863,7 @@ func prova_dello_sciame_nella_partita_del_frettoloso() -> void:
 		var copie := 0
 		var voci := []
 		for k in int(r["perse"]):
-			if p.albero.raccoglie(RicompenseDegliEventi.SCIAME, p.eventi.conta_il_non_toccato(RicompenseDegliEventi.SCIAME)):
+			if p.albero.raccoglie(RicompenseDegliEventi.SCIAME):
 				var esito := RicompenseDegliEventi.ricompensa(p, RicompenseDegliEventi.SCIAME)
 				copie += 1
 				voci.append_array(esito["voci"].filter(func(v): return v != RicompenseDegliEventi.SCIAME))
@@ -638,10 +883,11 @@ func prova_dei_nomi_negli_effetti_dei_nodi() -> void:
 			var effetto: String = Albero.dati_del_nodo(Albero.NODI_DEGLI_EVENTI[evento][scala])["effetto"]
 			controlla(("[voce:%s]" % evento) in effetto, "l'effetto di %s nomina l'evento con il segno della voce" % Albero.NODI_DEGLI_EVENTI[evento][scala])
 	var a_schermo := Nomi.effetto_del_nodo(Albero.dati_del_nodo("sciame_raccolta")["effetto"])
-	controlla(a_schermo.begins_with("Stelle cadenti: ") and "Ghiacci con la coda" in a_schermo
-		and not "[" in a_schermo, "a schermo l'effetto dice Stelle cadenti e Ghiacci con la coda")
+	controlla(a_schermo.begins_with("Stelle cadenti ") and not "[" in a_schermo, "a schermo l'effetto dice Stelle cadenti")
+	var condizione := Nomi.effetto_del_nodo(PaginaDelNodo.CONDIZIONI["sciame_raccolta"])
+	controlla("Ghiacci con la coda" in condizione and not "[" in condizione, "e la sua pagina dice che la prima volta arrivano i Ghiacci con la coda")
 	controlla(Nomi.effetto_del_nodo(Albero.dati_del_nodo("collisione_frequenza")["effetto"]).begins_with("Collisione nel disco più spesso"),
 		"la Collisione si chiama Collisione nel disco anche nell'albero")
-	controlla(Nomi.effetto_del_nodo(Albero.effetto_del_nodo("berillio_frequenza", 10)) == Nomi.nel_testo(
+	controlla(Nomi.effetto_del_nodo(TestiDellAlbero.effetto_del_nodo("berillio_frequenza", 10)) == Nomi.nel_testo(
 		"Berillio-8 più spesso: attesa ×0,512."),
 		"Berillio-8 resta il suo tassello")

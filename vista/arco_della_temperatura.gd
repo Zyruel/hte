@@ -14,7 +14,11 @@ const FINO_A := 415.0
 ## La nube piu grande, in parte del raggio della stella: la sua sfera e piu piccola di quella e all'inizio e ingrandita.
 const NUBE_PIU_GRANDE := Stella.RAGGIO_DELLA_NUBE * Stella.NUBE_ALL_INIZIO / Stella.RAGGIO_DELLA_STELLA
 
+## Quanti secondi ci mette a svanire quando la stella si accende (R-COS-2412).
+const SPEGNIMENTO := 0.35
+
 var _quota := 0.0
+var _si_spegne := false
 var _centro := Vector2.ZERO
 var _raggio := 0.0
 ## Quanto spazio prende in basso la fila dei bottoni, che il testo non copre.
@@ -51,6 +55,27 @@ func _riga(scritta: String, variante: String) -> Label:
 	return l
 
 
+## La stella si e accesa: l'arco pieno svanisce mentre la nube si stringe. "scritta" e la temperatura
+## raggiunta. Senza "con_i_testi" le scritte se ne vanno
+## subito: nella run del Sole al loro posto ci sono gia le scorte.
+func spegniti(scritta: String, con_i_testi: bool) -> void:
+	mostra(1.0, scritta)
+	_testi.visible = con_i_testi
+	_si_spegne = true
+	var svanisce := create_tween()
+	svanisce.tween_property(self, "modulate:a", 0.0, SPEGNIMENTO)
+	svanisce.tween_callback(func():
+		_si_spegne = false
+		visible = false
+		_testi.visible = true
+		modulate.a = 1.0)
+
+
+## Vero mentre svanisce: allora resta a schermo e non cambia posto.
+func si_spegne() -> bool:
+	return _si_spegne
+
+
 ## Quanta temperatura, da 0 a 1, e come si legge.
 func mostra(quota: float, scritta: String) -> void:
 	_valore.text = scritta
@@ -61,7 +86,7 @@ func mostra(quota: float, scritta: String) -> void:
 
 ## Dove sta la nube: il centro e il raggio della stella nei punti di questo nodo.
 func attorno_a(centro: Vector2, raggio_della_stella: float) -> void:
-	if centro.is_equal_approx(_centro) and is_equal_approx(raggio_della_stella, _raggio):
+	if _si_spegne or centro.is_equal_approx(_centro) and is_equal_approx(raggio_della_stella, _raggio):
 		return
 	_centro = centro
 	_raggio = raggio_della_stella
@@ -71,7 +96,7 @@ func attorno_a(centro: Vector2, raggio_della_stella: float) -> void:
 
 ## Quanto spazio in fondo e gia preso, dalla fila dei bottoni.
 func lascia_libero(fondo: float) -> void:
-	if is_equal_approx(fondo, _fondo_occupato):
+	if _si_spegne or is_equal_approx(fondo, _fondo_occupato):
 		return
 	_fondo_occupato = fondo
 	_disponi()

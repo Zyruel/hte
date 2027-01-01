@@ -154,6 +154,56 @@ func prova_della_chiusura_tra_la_scrittura_e_il_nome() -> void:
 	_pulisci()
 
 
+## Il salvataggio fatto mentre si gioca, un passo per fotogramma (R-GEN-557), interrotto dopo ognuno dei suoi passi: si
+## riapre sempre una partita intera, quella di prima o quella nuova, senza avvisi.
+func prova_della_chiusura_a_ogni_passo_del_salvataggio() -> void:
+	var quanti := 0
+	var fatti := 0
+	while true:
+		_pulisci()
+		_salva(3)
+		_salva(5)
+		var a_passi := SalvataggioAPassi.new(PERCORSO, _partita_alla_run(7), 0.0)
+		for i in quanti:
+			a_passi.avanti()
+		var finito := a_passi.esito == SalvataggioAPassi.Esito.RIUSCITO
+		var caricata := _carica()
+		var run: int = caricata["partita"].numero_run
+		controlla(run == 7 if finito else run in [5, 7], "dopo %d passi si riapre la run 5 o la 7: %d" % [quanti, run])
+		controlla(not caricata.has("rotti"), "dopo %d passi nessun file risulta rotto" % quanti)
+		controlla(_salva(9) and _run_in(PERCORSO) == 9, "e il salvataggio dopo va come sempre")
+		fatti += 1
+		if finito:
+			break
+		quanti += 1
+	controlla(fatti >= 7, "provati tutti i passi: %d" % fatti)
+	_pulisci()
+
+
+## Chi salva subito mentre un salvataggio e a meta (la chiusura, un codice importato) lo porta prima in fondo; chi
+## cancella la partita lo lascia, o la riscriverebbe.
+func prova_del_salvataggio_a_meta_con_un_altro_in_arrivo() -> void:
+	var di_prima := Salvataggio.percorso_della_partita
+	Salvataggio.percorso_della_partita = PERCORSO
+	for passi in range(1, 7):
+		_pulisci()
+		_salva(5)
+		Salvataggio.comincia(_partita_alla_run(7))
+		for i in passi:
+			Salvataggio.avanti()
+		controlla(_salva(9) and not Salvataggio.in_corso(), "salvato a meta dell'altro, dopo %d passi" % passi)
+		controlla(_run_in(PERCORSO) == 9 and _run_in(RISERVA) == 7, "resta l'ultimo, e l'altro come riserva: %d e %d"
+			% [_run_in(PERCORSO), _run_in(RISERVA)])
+		controlla(not FileAccess.file_exists(NUOVO) and not FileAccess.file_exists(VECCHIO), "senza file lasciati a meta")
+	Salvataggio.comincia(_partita_alla_run(7))
+	Salvataggio.avanti()
+	Salvataggio.cancella_in(PERCORSO)
+	controlla(not Salvataggio.in_corso() and not FileAccess.file_exists(PERCORSO) and not FileAccess.file_exists(NUOVO),
+		"cancellata la partita, il salvataggio a meta non la riscrive")
+	Salvataggio.percorso_della_partita = di_prima
+	_pulisci()
+
+
 ## La corrente che manca mentre la riserva viene sostituita: il file e gia diventato "_vecchio", la riserva e tolta e il
 ## file nuovo e rimasto vuoto. La sola partita intera e il file di prima, e si apre lui.
 func prova_del_file_di_prima_rimasto_a_meta() -> void:
@@ -400,7 +450,7 @@ func prova_dei_tasti_di_prova() -> void:
 	controlla(_run_in(PERCORSO) == 5, "in release F9 non cancella la partita")
 	OpzioniDiProva.di_debug = true
 	_premi(scena, KEY_F10)
-	controlla(scena.finestre.aperta() and _scritte_di(scena.finestre).contains("Mentre eri via"), "in debug F10 fa l'ora via")
+	controlla(scena.interfaccia._la_run.assenza.visible or scena.finestre.aperta(), "in debug F10 fa l'ora via")
 	OpzioniDiProva.di_debug = debug_di_prima
 	_chiudi_la_scena(scena)
 
@@ -474,7 +524,7 @@ func _scrivi(percorso: String, testo: String) -> void:
 
 ## La stella che invecchia nel gioco intero: gli spessori che si vedono arrivano alle scritte e ai tocchi, la pagina
 ## della fine riceve l'aspetto della stella di quel momento, anche a meta di un passaggio, e la frase della prima morte
-## rossa e detta quando e a schermo (R-COS-2099, R-COS-2106, R-COS-2111).
+## rossa e detta quando e a schermo (R-COS-2099, R-COS-2389, R-COS-2111).
 func prova_della_stella_che_invecchia_nella_scena() -> void:
 	var p := _partita_di_oggi()
 	p.prologo = Prologo.gia_fatto(false)
@@ -519,6 +569,169 @@ func prova_della_stella_che_invecchia_nella_scena() -> void:
 	CameraDellaStella.spessori_di_adesso = PackedFloat32Array()
 
 
+## La Stella dopo automatica nella scena vera: dal reset principale.gd fa passare i 5 secondi, la pagina comincia il
+## ritorno e la stella nuova si accende da sola (R-COS-2275).
+func prova_della_partenza_dal_reset_al_ritorno() -> void:
+	_pulisci()
+	var p := _partita_alla_run(1)
+	p.prologo = Prologo.gia_fatto(false)
+	p.albero.livelli["rotazione"] = Albero.livello_massimo("rotazione")
+	for id in ["reset_auto", "stella_dopo"]:
+		p.albero.livelli[id] = 1
+	p.classe = Classi.INTERMEDIA
+	p._nuova_run()
+	p.tieni_premuto(p.soglia_di_innesco() / R.TAP_AL_SECONDO)
+	Salvataggio.salva_in(PERCORSO, p, Time.get_unix_time_from_system())
+	var scena := await _apri_la_scena()
+	var partita: Partita = scena.partita
+	var fine: FineDellaRun = scena.fine_della_run
+	scena.finestre.chiudi_tutte()
+	partita.avanza_con_acquisti(20000.0, true)
+	scena._process(0.0)
+	controlla(partita.numero_run == p.numero_run + 1 and partita.partenza_automatica >= 0.0 and fine.copre(),
+		"il reset da solo apre la pagina e l'attesa: run %d, attesa %s" % [partita.numero_run, partita.partenza_automatica])
+	fine.salta()
+	var ritorno := false
+	for i in 3000:
+		scena._process(0.1)
+		fine._process(0.1)
+		ritorno = ritorno or fine.stato == FineDellaRun.Stato.RITORNO
+		if partita.fase == Partita.Fase.ACCESA:
+			break
+	controlla(ritorno or not fine.copre(), "finita l'attesa la pagina torna alla nube")
+	controlla(partita.fase == Partita.Fase.ACCESA, "e la stella nuova si accende: fase %s" % partita.fase)
+	await prove.process_frame
+	_chiudi_la_scena(scena)
+	CameraDellaStella.spessori_di_adesso = PackedFloat32Array()
+
+
+## Al reset la Stella dopo automatica aspetta chi legge la scheda di un nodo, e riprende quando la chiude; la stella
+## coperta dalla pagina della fine non si muove.
+func prova_della_partenza_che_aspetta_la_scheda_di_un_nodo() -> void:
+	_pulisci()
+	var p := _partita_alla_run(1)
+	p.prologo = Prologo.gia_fatto(false)
+	p.albero.livelli["stella_dopo"] = 1
+	p.classe = Classi.INTERMEDIA
+	p._nuova_run()
+	p.tieni_premuto(p.soglia_di_innesco() / R.TAP_AL_SECONDO)
+	Salvataggio.salva_in(PERCORSO, p, Time.get_unix_time_from_system())
+	var scena := await _apri_la_scena()
+	var partita: Partita = scena.partita
+	var fine: FineDellaRun = scena.fine_della_run
+	scena.finestre.chiudi_tutte()
+	partita.avanza_con_acquisti(20000.0, true)
+	scena.interfaccia.fai_reset()
+	fine.salta()
+	scena._process(0.0)
+	controlla(fine.stato == FineDellaRun.Stato.FINE and not scena.stella.animata, "sotto la pagina della fine la stella e ferma")
+	scena.mostra("Albero")
+	scena.schermate["Albero"].apri_la_scheda("innesco")
+	controlla(partita.al_reset and scena.finestre.aperta(), "al reset si legge la scheda di un nodo")
+	var attesa := partita.partenza_automatica
+	for i in 20:
+		scena._process(0.5)
+	controlla(attesa > 0.0 and partita.partenza_automatica == attesa and partita.fase == Partita.Fase.INNESCO,
+		"in dieci secondi di lettura l'attesa resta a %s: %s" % [attesa, partita.partenza_automatica])
+	scena.finestre.chiudi()
+	scena._process(0.5)
+	controlla(partita.partenza_automatica < attesa, "chiusa la scheda, riprende")
+	await prove.process_frame
+	_chiudi_la_scena(scena)
+	CameraDellaStella.spessori_di_adesso = PackedFloat32Array()
+
+
+## Mentre la stella dice che cosa e arrivato gli eventi aspettano, e una seconda assenza si somma alla prima (R-COS-2408).
+func prova_di_due_assenze_di_fila() -> void:
+	_salva_per_la_scena(5)
+	var scena := await _apri_la_scena()
+	var partita: Partita = scena.partita
+	scena.finestre.chiudi_tutte()
+	partita.tieni_premuto(partita.soglia_di_innesco() / R.TAP_AL_SECONDO)
+	var assenza: MentreEriVia = scena.interfaccia._la_run.assenza
+	var prima := {"secondi_via": 3600.0, "secondi_contati": 3600.0, "secondi_di_run": 100.0, "avviso_arrivato": false,
+		"guadagni": {"elio": NumeroGrande.da(30.0), "carbonio": NumeroGrande.da(5.0)}}
+	assenza.mostra(prima)
+	partita.eventi._comincia("Grumo di gas in caduta")
+	var eventi := var_to_str(partita.eventi.stato)
+	scena._process(1.0)
+	controlla(scena.interfaccia.dice_l_assenza() and var_to_str(partita.eventi.stato) == eventi, "sotto Mentre eri via gli eventi aspettano")
+	var dopo := prima.duplicate(true)
+	dopo["guadagni"] = {"elio": NumeroGrande.da(12.0)}
+	scena.interfaccia.mostra_offline(dopo)
+	# Senza lo schermo la stella in 3D puo non esserci: allora lo dice la finestra.
+	var strati: VistaStrati = scena.interfaccia._la_run.strati
+	var detto := _scritte_di(scena.finestre) if scena.finestre.aperta() \
+		else "%s +%s +%s" % [assenza._quanto.text, strati.arrivati["elio"].testo(), strati.arrivati["carbonio"].testo()]
+	controlla(detto.contains(Interfaccia._durata(7200.0)) and detto.contains("+42") and detto.contains("+5"),
+		"le due assenze si leggono insieme: %s" % detto)
+	controlla(scena.finestre.aperta() != assenza.visible, "in un posto solo")
+	var con_un_reset := dopo.duplicate()
+	con_un_reset["supernove"] = [{}]
+	var insieme := MentreEriVia.insieme(prima, con_un_reset)
+	controlla(insieme["guadagni"].keys() == ["elio"] and insieme["guadagni"]["elio"].testo() == "12" and insieme["secondi_via"] == 7200.0,
+		"chiusa la run nella seconda assenza, i guadagni della prima non sono della run di adesso")
+	scena.finestre.chiudi_tutte()
+	assenza.chiudi()
+	scena._process(1.0)
+	controlla(var_to_str(partita.eventi.stato) != eventi, "chiusa, gli eventi riprendono")
+	# Con l'Albero davanti la run puo finire da sola: i guadagni detti sulla stella di prima non passano a quella nuova.
+	var la_run: RunADueViste = scena.interfaccia._la_run
+	assenza.mostra(prima)
+	strati.arrivati = prima["guadagni"]
+	scena.mostra("Albero")
+	la_run._process(0.0)
+	controlla(assenza.visible, "nella stessa run resta, anche con l'Albero davanti")
+	scena.interfaccia.fai_reset()
+	la_run._process(0.0)
+	controlla(not assenza.visible and strati.arrivati.is_empty(), "nella run dopo non c'e piu")
+	_chiudi_la_scena(scena)
+	CameraDellaStella.spessori_di_adesso = PackedFloat32Array()
+
+
+## Gli automatismi nella scena vera, con ogni scheda della barra davanti: la stella compra, fa il reset da sola e quella
+## nuova si accende (R-COS-2271, R-COS-2051, R-COS-2275); la pagina della fine non copre la scheda.
+func prova_degli_automatismi_con_ogni_scheda_davanti() -> void:
+	for nome in ["Run", "Albero", "Album", "Tavola"]:
+		_pulisci()
+		var p := _partita_alla_run(1)
+		p.prologo = Prologo.gia_fatto(false)
+		p.albero.livelli["rotazione"] = Albero.livello_massimo("rotazione")
+		for id in ["reset_auto", "stella_dopo"]:
+			p.albero.livelli[id] = 1
+		p.classe = Classi.INTERMEDIA
+		p._nuova_run()
+		p.tieni_premuto(p.soglia_di_innesco() / R.TAP_AL_SECONDO)
+		Salvataggio.salva_in(PERCORSO, p, Time.get_unix_time_from_system())
+		var scena := await _apri_la_scena()
+		var partita: Partita = scena.partita
+		var fine: FineDellaRun = scena.fine_della_run
+		scena.finestre.chiudi_tutte()
+		scena.mostra(nome)
+		for i in 6000:
+			if partita.numero_run > p.numero_run:
+				break
+			scena._process(0.5)
+		controlla(partita.numero_run == p.numero_run + 1, "con %s davanti la stella finisce e fa il reset: run %d, livelli %s"
+			% [nome, partita.numero_run, partita.livelli])
+		controlla(fine.visible == (nome == "Run"), "la pagina della fine si vede solo nella Run, davanti c'e %s" % nome)
+		fine.salta()
+		for i in 3000:
+			if partita.fase == Partita.Fase.ACCESA:
+				break
+			scena._process(0.1)
+			fine._process(0.1)
+		controlla(partita.fase == Partita.Fase.ACCESA, "con %s davanti la stella nuova si accende: fase %s"
+			% [nome, partita.fase])
+		scena.mostra("Run")
+		fine._process(0.1)
+		controlla(not fine.copre() or fine.stato == FineDellaRun.Stato.RITORNO,
+			"tornando alla Run non c'e la pagina di una stella vecchia, da %s" % nome)
+		await prove.process_frame
+		_chiudi_la_scena(scena)
+	CameraDellaStella.spessori_di_adesso = PackedFloat32Array()
+
+
 ## Una partita che la scena apre senza prologo e senza offline.
 func _salva_per_la_scena(run: int) -> void:
 	var p := _partita_alla_run(run)
@@ -547,6 +760,9 @@ func _apri_la_scena() -> Node:
 func _fai_il_giro_del_salvataggio(scena: Node) -> void:
 	scena._dal_salvataggio = scena.OGNI_QUANTO_SALVARE
 	con_errori_attesi(func(): scena._process(0.0), "alvataggio")
+	# Il giro fa un passo per fotogramma.
+	while Salvataggio.in_corso():
+		con_errori_attesi(func(): scena._process(0.0), "alvataggio")
 	for i in 2:
 		await prove.process_frame
 

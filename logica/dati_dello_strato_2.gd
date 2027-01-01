@@ -21,7 +21,7 @@ const CAMPI_DI_UNA_VOCE := {
 	"Raggio cosmico": ["Che cosa sono", "Dove nasce"],
 }
 
-## Quali dati sono un numero (R-GEN-493): per voce e campo, l'inizio della frase da scrivere in grande; il resto della
+## Quali dati sono un numero (R-GEN-569): per voce e campo, l'inizio della frase da scrivere in grande; il resto della
 ## frase va sotto, e dove non resta niente va il nome del campo. Un dato che non sta qui resta una frase: quelli lunghi,
 ## che in grande non si leggerebbero meglio, e quelli che non sono una quantità. L'inizio deve essere quello della frase,
 ## parola per parola (una prova lo controlla).
@@ -427,7 +427,7 @@ const DATI_DELLO_STRATO_2 := {
 		"Dimensione": "Larga circa 1,2 unità astronomiche; il sasso più grande, Cerere, misura circa 940 km",
 		"Massa": "Dal 3 al 4% della Luna, e la sola Cerere ne è un terzo",
 		"Di cosa è fatto": "Sassi di argilla e silicati, i più; poi di silicati e ferro, e di metallo, ferro e nichel"},
-	"Cerere": {"Distanza dal Sole": "2,77 unità astronomiche, 413 milioni di km in media",
+	"Cerere": {"Distanza dal Sole": "2,77 unità astronomiche, 414 milioni di km in media",
 		"Dimensione": "Circa 965 per 961 per 891 km",
 		"Massa": "Poco più dell'1% della Luna",
 		"Di cosa è fatto": "Un nucleo di roccia sotto un guscio di ghiaccio, silicati e sali; forse fino a un quarto è acqua"},
@@ -435,7 +435,7 @@ const DATI_DELLO_STRATO_2 := {
 		"Dimensione": "Un anello largo circa 20 unità astronomiche, 3 miliardi di km",
 		"Massa": "Non si sa con certezza: circa 2 centesimi della Terra in una stima, non più di un decimo per la NASA",
 		"Di cosa è fatto": "Corpi di roccia e ghiaccio d'acqua, con ammoniaca e metano ghiacciati"},
-	"Plutone": {"Distanza dal Sole": "39,5 unità astronomiche in media, da 29,7 a 48,8",
+	"Plutone": {"Distanza dal Sole": "39,5 unità astronomiche in media, da 29,7 a 49,3",
 		"Dimensione": "Diametro 2.377 km, due terzi della Luna",
 		"Massa": "Circa 2 millesimi della Terra, poco più di un sesto della Luna",
 		"Di cosa è fatto": "Un nucleo di roccia e un mantello di ghiaccio d'acqua, forse con un oceano; in superficie ghiacci di azoto e metano"},

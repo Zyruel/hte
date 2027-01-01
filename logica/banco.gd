@@ -13,13 +13,13 @@ extends RefCounted
 ## - il buco nero supermassiccio centrale, con 25 copie di buco nero stellare, due in meno a ogni livello del nodo
 ##   Crescita per accrescimento (R-COS-583, R-COS-589, R-COS-976): da la sua voce;
 ## - la Fusione con una galassia nana, con due galassie nane satellite (R-COS-916, R-COS-917): da la sua voce, l'Alone
-##   stellare e la spinta, che moltiplica per 1,5 la produzione di tutti i generatori della stella nella run dopo,
-##   nelle due run dopo con il nodo Spinta lunga (R-COS-977, R-COS-1007).
+##   stellare e un bonus per sempre alla produzione di tutti i generatori della stella, che si somma a quello delle
+##   Fusioni di prima fino a un tetto; con il nodo Spinta lunga ogni Fusione vale di più (R-COS-2310, R-COS-2300).
 ## Dal capitolo 7 le ricette sono cinque (sessione 9b-12):
 ## - la galassia ellittica, con due galassie a disco arrivate al nodo di casa della ragnatela (R-COS-439, R-COS-483):
 ##   da la sua voce. Le galassie a disco degli altri nodi restano copie, e non vanno al banco.
 ## Il banco fa al massimo una ricetta per run (R-COS-664), due con il nodo Inviluppo comune (R-COS-973); offline,
-## con il nodo Reset automatico, le fa da solo appena ci sono le copie: la kilonova, se no la Ia (R-COS-578). Le
+## con la Stella dopo automatica, le fa da solo appena ci sono le copie: la kilonova, se no la Ia (R-COS-2268). Le
 ## ricette del capitolo 4 offline non le fa: il giocatore simulato le fa solo quando c'e (R-COS-919).
 ##
 ## E logica, senza schermo: la partita lo tiene e lo chiama; la vista (vista/pagina_del_banco.gd, con cio che dice in
@@ -49,7 +49,7 @@ const GALASSIA_A_DISCO := "Galassia a disco"
 ## Le voci che le ricette del capitolo 4 consumano.
 const BUCO_NERO_STELLARE := "Buco nero stellare"
 const GALASSIA_NANA_SATELLITE := "Galassia nana satellite"
-## Le ricette, nell'ordine delle righe della finestra. Offline il banco prova prima la kilonova (R-COS-578,
+## Le ricette, nell'ordine delle righe della finestra. Offline il banco prova prima la kilonova (R-COS-2268,
 ## PARAMETRI['capitolo_4']['ordine_delle_ricette'] del simulatore).
 const RICETTE := [IA, KILONOVA, BUCO_NERO_CENTRALE, FUSIONE, ELLITTICA]
 const ORDINE_OFFLINE := [KILONOVA, IA]
@@ -64,9 +64,12 @@ const COPIE_PER_RICETTA := 2
 ## PARAMETRI['ritaratura']['numeri']['copie_buco_nero_centrale']. Il nodo Crescita per accrescimento ne toglie due a
 ## livello (Albero.copie_del_buco_nero_centrale).
 const COPIE_DEL_BUCO_NERO_CENTRALE := 25
-## Le galassie nane satellite che la Fusione consuma, e la spinta che da (R-COS-917, PARAMETRI['eventi']['galassia_nana']).
+## Le galassie nane satellite che la Fusione consuma, quanto aggiunge ogni Fusione, con e senza il nodo Spinta lunga, e
+## il tetto della somma (R-COS-917, R-COS-2310, PARAMETRI['eventi']['galassia_nana']).
 const COPIE_PER_LA_FUSIONE := 2
-const SPINTA := 1.5
+const BONUS_PER_FUSIONE := 0.05
+const BONUS_CON_SPINTA_LUNGA := 0.075
+const TETTO_DELLE_FUSIONI := 0.5
 ## Le nane bianche della Ia, nell'ordine in cui il banco le usa: prima quelle di carbonio e ossigeno (R-COS-272).
 ## Quella di ossigeno, neon e magnesio vale come una qualsiasi (R-COS-271).
 const NANE := [Compagno.NANA_CO, Compagno.NANA_ONEMG]
@@ -125,7 +128,7 @@ var ricette_della_run := 0
 ## Il pacchetto di metallicita di una Ia fatta a run partita: entra al reset di questa run.
 var pacchetto_in_attesa := 0
 ## I Lampi gamma e onda gravitazionale che aspettano di comparire: uno per ogni kilonova (R-COS-340), anche fatta
-## offline, che compare con la Run davanti (R-COS-911; esplosioni_del_capitolo_3.gd). Un Lampo preso, raccolto o
+## offline, che compare con la Run davanti (R-COS-2284; esplosioni_del_capitolo_3.gd). Un Lampo preso, raccolto o
 ## mancato esce dall'attesa.
 var lampi_in_attesa := 0
 ## Il capitolo 4: i buchi neri centrali e le Fusioni fatte in tutta la partita.
@@ -133,11 +136,11 @@ var buchi_neri_centrali_totali := 0
 var fusioni_totali := 0
 ## Il capitolo 7: le galassie ellittiche fatte in tutta la partita.
 var ellittiche_totali := 0
-## La spinta della Fusione (R-COS-916): quante run devono ancora riceverla, e se la run di adesso ce l'ha. La run la
-## prende quando parte, con il primo tocco sulla nube: cosi una Fusione fatta durante la run vale dalla run dopo, e una
-## fatta dal riepilogo, prima che la run nuova parta, vale per quella, come nel simulatore, che fa le ricette al reset.
-var spinta_in_attesa := 0
-var spinta_della_run := false
+## Il bonus delle Fusioni nella run di adesso (R-COS-2310): 0,1 vuol dire il 10% in più. La run lo prende quando parte,
+## con il primo tocco sulla nube: cosi una Fusione fatta durante la run vale dalla run dopo, e una fatta dal riepilogo,
+## prima che la run nuova parta, vale per quella, come nel simulatore, che fa le ricette al reset. Le Fusioni fatte si
+## contano dalle copie della voce nell'album: non serve altro nel salvataggio.
+var bonus_delle_fusioni_della_run := 0.0
 
 
 ## Il pacchetto di metallicita di una Ia (R-COS-566): 17.
@@ -372,12 +375,13 @@ func fai(partita: Partita, ricetta: String) -> Dictionary:
 		album.aggiungi_copia(FUSIONE)
 		album.aggiungi_copia(ALONE_STELLARE)
 		esito["voci"].append(ALONE_STELLARE)
-		# La spinta riparte da capo, senza sommarsi a quella che c'e (R-COS-1007).
-		spinta_in_attesa = partita.albero.run_della_spinta()
-		esito["spinta"] = SPINTA
-		esito["run_della_spinta"] = spinta_in_attesa
-		# Fatta prima che la run parta, la spinta vale gia per la run che sta per partire.
-		esito["spinta_da_questa_run"] = not partita.run_partita()
+		# Quanto danno adesso tutte le Fusioni, e quanto ha aggiunto questa: zero con il tetto gia pieno (R-COS-2308).
+		var tutte := album.copie_di(FUSIONE)
+		var con_spinta_lunga := partita.albero.livello("spinta_lunga") > 0
+		esito["bonus"] = bonus_delle_fusioni(con_spinta_lunga, tutte)
+		esito["bonus_aggiunto"] = esito["bonus"] - bonus_delle_fusioni(con_spinta_lunga, tutte - 1)
+		# Fatta prima che la run parta, il bonus vale gia per la run che sta per partire.
+		esito["da_questa_run"] = not partita.run_partita()
 		esito["elementi"] = {}
 		return esito
 	if ricetta == IA:
@@ -397,11 +401,14 @@ func fai(partita: Partita, ricetta: String) -> Dictionary:
 		kilonove_totali += 1
 		run_dell_ultima_kilonova = partita.numero_run
 		esito["numero"] = kilonove_totali
-		# Il suo Lampo gamma e onda gravitazionale compare dopo, con la Run davanti (R-COS-340, R-COS-911).
+		# Il suo Lampo gamma e onda gravitazionale compare dopo, con la Run davanti (R-COS-340, R-COS-2284).
 		lampi_in_attesa += 1
 		album.aggiungi_copia(KILONOVA)
 		esito["gruppo"] = gruppo_della_kilonova(kilonove_totali)
 		elementi = elementi_della_kilonova(kilonove_totali, partita.albero)
+		# Il bonus per sempre del Lampo sulla materia della cattura rapida (R-COS-2193).
+		for e in elementi:
+			elementi[e] *= BonusDegliEventi.fattore(partita, BonusDegliEventi.CATTURA_RAPIDA)
 		if kilonove_totali >= GRUPPI.size():
 			album.aggiungi_copia(PLUTONIO_244)
 			esito["voci"].append(PLUTONIO_244)
@@ -417,8 +424,8 @@ func fai(partita: Partita, ricetta: String) -> Dictionary:
 	return esito
 
 
-## Offline, con il nodo Reset automatico, il banco fa da solo la ricetta della run appena ci sono le copie: la
-## kilonova, se no la Ia (R-COS-578, R-COS-664). Vuoto se non ne fa nessuna.
+## Offline, con la Stella dopo automatica, il banco fa da solo la ricetta della run appena ci sono le copie: la
+## kilonova, se no la Ia (R-COS-2268, R-COS-664). Vuoto se non ne fa nessuna.
 func fai_da_solo(partita: Partita) -> Dictionary:
 	for ricetta in ORDINE_OFFLINE:
 		if puo_fare(partita, ricetta):
@@ -426,21 +433,26 @@ func fai_da_solo(partita: Partita) -> Dictionary:
 	return {}
 
 
-## La run nuova parte, con il primo tocco sulla nube: prende la spinta, se ce n'e una che aspetta.
-func alla_partenza_della_run() -> void:
-	spinta_della_run = spinta_in_attesa > 0
-	if spinta_della_run:
-		spinta_in_attesa -= 1
+## Il bonus di tante Fusioni, con o senza il nodo Spinta lunga, fino al tetto (R-COS-2310).
+static func bonus_delle_fusioni(con_spinta_lunga: bool, fusioni: int) -> float:
+	var per_fusione := BONUS_CON_SPINTA_LUNGA if con_spinta_lunga else BONUS_PER_FUSIONE
+	return minf(TETTO_DELLE_FUSIONI, fusioni * per_fusione)
 
 
-## La run nuova e pronta e non e ancora partita: la spinta della run finita non vale piu.
+## La run nuova parte, con il primo tocco sulla nube: prende il bonus delle Fusioni fatte fin qui.
+func alla_partenza_della_run(partita: Partita) -> void:
+	bonus_delle_fusioni_della_run = bonus_delle_fusioni(partita.albero.livello("spinta_lunga") > 0,
+		partita.album.copie_di(FUSIONE))
+
+
+## La run nuova e pronta e non e ancora partita.
 func nuova_run() -> void:
-	spinta_della_run = false
+	bonus_delle_fusioni_della_run = 0.0
 
 
-## Per quanto la spinta moltiplica adesso la produzione dei generatori della stella: 1,5 o 1.
-func fattore_della_spinta() -> float:
-	return SPINTA if spinta_della_run else 1.0
+## Per quanto le Fusioni moltiplicano adesso la produzione dei generatori della stella: 1 senza.
+func fattore_delle_fusioni() -> float:
+	return 1.0 + bonus_delle_fusioni_della_run
 
 
 ## Al reset: il pacchetto che aspettava entra adesso. Restituisce quanto.
@@ -458,7 +470,7 @@ func a_dizionario() -> Dictionary:
 		"ricette_della_run": ricette_della_run, "run_dell_ultima_kilonova": run_dell_ultima_kilonova,
 		"pacchetto_in_attesa": pacchetto_in_attesa, "lampi_in_attesa": lampi_in_attesa,
 		"buchi_neri_centrali_totali": buchi_neri_centrali_totali, "fusioni_totali": fusioni_totali, "ellittiche_totali": ellittiche_totali,
-		"spinta_in_attesa": spinta_in_attesa, "spinta_della_run": spinta_della_run}
+		"bonus_delle_fusioni_della_run": bonus_delle_fusioni_della_run}
 
 
 static func da_dizionario(d: Dictionary) -> Banco:
@@ -475,10 +487,9 @@ static func da_dizionario(d: Dictionary) -> Banco:
 	# Una partita salvata prima della 2.3.2 non ha i Lampi: quelli delle sue kilonove, che il simulatore conta, compaiono
 	# adesso.
 	b.lampi_in_attesa = int(d.get("lampi_in_attesa", b.kilonove_totali))
-	# Il capitolo 4 (2.7.0): un salvataggio di prima non ha ricette del capitolo 4, ne spinta.
+	# Il capitolo 4 (2.7.0): un salvataggio di prima non ha ricette del capitolo 4.
 	b.buchi_neri_centrali_totali = int(d.get("buchi_neri_centrali_totali", 0))
 	b.fusioni_totali = int(d.get("fusioni_totali", 0))
 	b.ellittiche_totali = int(d.get("ellittiche_totali", 0))
-	b.spinta_in_attesa = int(d.get("spinta_in_attesa", 0))
-	b.spinta_della_run = bool(d.get("spinta_della_run", false))
+	b.bonus_delle_fusioni_della_run = float(d.get("bonus_delle_fusioni_della_run", 0.0))
 	return b

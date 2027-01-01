@@ -45,7 +45,8 @@ var modo := Modo.A_CAPO:
 ## La forma corta, per le celle che si tagliano (Modo.TAGLIA): se il testo intero non ci sta, si
 ## mostra lei al posto dei puntini, cosi nessuna parola resta tagliata a meta. Nella tabella dei
 ## generatori e il solo tassello, "Fusione {1}" o "{2}" (scelta di design, R-GEN-344 e A-COS-159):
-## il soprannome che non ci sta intero non si scrive. Vuota, la cella si taglia con i puntini.
+## il soprannome che non ci sta intero non si scrive. Vuota, la cella si taglia con i puntini. La stellina in fondo al
+## testo intero (CODA) non passa da sola alla forma corta.
 var testo_corto := "":
 	set(nuovo):
 		if nuovo == testo_corto:
@@ -68,7 +69,7 @@ var vertical_alignment := VERTICAL_ALIGNMENT_TOP:
 
 ## Quanto spazio visibile c'e tra un tassello e il testo che lo segue dopo uno spazio, in punti; con 0 resta lo spazio
 ## della lettera, che con il carattere dei numeri e largo. Serve dove il tassello dice di chi e il numero accanto, le
-## scorte (R-COS-2046).
+## scorte (R-COS-2241).
 var stacco_dopo_il_tassello := 0.0:
 	set(nuovo):
 		if nuovo == stacco_dopo_il_tassello:
@@ -99,6 +100,14 @@ var _tasselli := {}
 var _paragrafo_corto := TextParagraph.new()
 var _tasselli_corti := {}
 var _usa_il_corto := false
+## La stellina in fondo a un testo che si taglia, con il suo spazio: sta in un paragrafo suo, cosi si accorcia il nome e
+## lei resta (R-COS-1851). In fondo allo stesso paragrafo sparirebbe con il taglio, e con lei i puntini: Godot prende il
+## loro carattere dall'ultimo pezzo, e una stellina disegnata non ne ha. Vale per i testi a sinistra; un testo che si
+## taglia e finisce con un tassello avrebbe ancora quel difetto: oggi non ce n'e.
+const CODA := " " + STELLINA
+var _paragrafo_della_coda := TextParagraph.new()
+var _stellina_della_coda := {}
+var _con_la_coda := false
 ## La larghezza per cui il paragrafo e stato sistemato l'ultima volta.
 var _larghezza := -1.0
 
@@ -137,7 +146,12 @@ func _dimensione() -> int:
 
 ## Rifa il paragrafo da capo: i pezzi di testo e gli spazi dei tasselli.
 func _componi() -> void:
-	_tasselli = componi(_paragrafo, text, _font(), _dimensione(), modo, horizontal_alignment, stacco_dopo_il_tassello)
+	_con_la_coda = modo == Modo.TAGLIA and horizontal_alignment == HORIZONTAL_ALIGNMENT_LEFT and text.ends_with(CODA)
+	_tasselli = componi(_paragrafo, text.trim_suffix(CODA) if _con_la_coda else text, _font(), _dimensione(), modo,
+		horizontal_alignment, stacco_dopo_il_tassello)
+	if _con_la_coda:
+		_stellina_della_coda = componi(_paragrafo_della_coda, CODA, _font(), _dimensione(), Modo.INTERO,
+			HORIZONTAL_ALIGNMENT_LEFT)
 	_tasselli_corti = componi(_paragrafo_corto, testo_corto, _font(), _dimensione(), modo, horizontal_alignment,
 		stacco_dopo_il_tassello)
 	_larghezza = -1.0
@@ -151,9 +165,9 @@ func _sistema_la_larghezza() -> void:
 	_usa_il_corto = false
 	if modo == Modo.TAGLIA and testo_corto != "":
 		_paragrafo.width = -1.0
-		_usa_il_corto = _paragrafo.get_size().x > size.x
-	_paragrafo.width = -1.0 if modo == Modo.INTERO else maxf(size.x, 1.0)
-	_paragrafo_corto.width = _paragrafo.width
+		_usa_il_corto = _paragrafo.get_size().x + _larghezza_della_coda() > size.x
+	_paragrafo.width = -1.0 if modo == Modo.INTERO else maxf(size.x - _larghezza_della_coda(), 1.0)
+	_paragrafo_corto.width = -1.0 if modo == Modo.INTERO else maxf(size.x, 1.0)
 	update_minimum_size()
 	queue_redraw()
 
@@ -161,6 +175,10 @@ func _sistema_la_larghezza() -> void:
 ## Vero se adesso si vede la forma corta (per le prove).
 func mostra_la_forma_corta() -> bool:
 	return _usa_il_corto
+
+
+func _larghezza_della_coda() -> float:
+	return _paragrafo_della_coda.get_size().x if _con_la_coda else 0.0
 
 
 ## La misura che il nodo chiede ai contenitori. Un testo intero chiede tutta la sua larghezza; uno
@@ -188,6 +206,11 @@ func _draw() -> void:
 			dove.x = vuoto
 	disegna(self, paragrafo, tasselli, dove, get_theme_color("font_color"), _font(), _dimensione(), contorno,
 		colore_del_contorno)
+	if _con_la_coda and not _usa_il_corto:
+		# Subito dopo il nome, al centro della sua riga: senza tasselli la coda e piu bassa.
+		dove += Vector2(paragrafo.get_line_width(0), (paragrafo.get_size().y - _paragrafo_della_coda.get_size().y) / 2.0)
+		disegna(self, _paragrafo_della_coda, _stellina_della_coda, dove, get_theme_color("font_color"), _font(),
+			_dimensione(), contorno, colore_del_contorno)
 
 
 ## Mette un testo in un paragrafo: i pezzi normali come lettere, al posto di ogni tassello uno spazio
@@ -217,7 +240,7 @@ static func componi(paragrafo: TextParagraph, testo: String, font: Font, dimensi
 	for p in Nomi.pezzi(testo):
 		if p.get("dopo", false):
 			# Il valore al livello dopo (R-COS-1667): un pezzo che il paragrafo non colora, quindi uno spazio della sua
-			# misura, come il tassello, dove poi si scrive il testo in celeste. Alto come una riga, cosi sta in linea.
+			# misura, come il tassello, dove poi si scrive il testo d'oro. Alto come una riga, cosi sta in linea.
 			var chiave_dopo := tasselli.size()
 			tasselli[chiave_dopo] = {"scritta": p["testo"]}
 			paragrafo.add_object(chiave_dopo, Vector2(font.get_string_size(p["testo"], HORIZONTAL_ALIGNMENT_LEFT, -1,
@@ -227,6 +250,17 @@ static func componi(paragrafo: TextParagraph, testo: String, font: Font, dimensi
 			var massa: String = p.get("massa", "")
 			tasselli[chiave] = {"numero": p["testo"], "massa": massa}
 			paragrafo.add_object(chiave, misura_del_tassello(font, dimensione, p["testo"], massa), INLINE_ALIGNMENT_CENTER)
+		elif STELLINA in p["testo"]:
+			# La stellina della metallicita si disegna, perche il carattere non ce l'ha.
+			var parti: PackedStringArray = (p["testo"] as String).split(STELLINA)
+			for i in parti.size():
+				if i > 0:
+					var chiave := tasselli.size()
+					tasselli[chiave] = {"stellina": true}
+					paragrafo.add_object(chiave, Vector2.ONE * roundf(dimensione * LATO_DELLA_STELLINA),
+						INLINE_ALIGNMENT_CENTER)
+				if parti[i] != "":
+					paragrafo.add_string(parti[i], font, dimensione)
 		else:
 			var scritta: String = p["testo"]
 			# Lo spazio dopo il tassello diventa un vuoto della misura voluta; il filo ai lati del tassello ne fa parte.
@@ -242,7 +276,7 @@ static func componi(paragrafo: TextParagraph, testo: String, font: Font, dimensi
 
 
 ## Le lettere del tassello: la massa (zero per un elemento) e il numero. Nessuna sotto il minimo
-## (R-GEN-346). In un isotopo la massa e piu piccola del numero, come in "12C" (R-COS-787): se il
+## (R-GEN-574). In un isotopo la massa e piu piccola del numero, come in "12C" (R-COS-787): se il
 ## minimo alza la massa, il numero sale con lei nella stessa proporzione, cosi i due non si confondono.
 static func lettere(dimensione: int, con_la_massa: bool) -> Vector2i:
 	var numero := Stile.lettere_del_tassello(dimensione, Stile.TASSELLO_LETTERE)
@@ -253,34 +287,30 @@ static func lettere(dimensione: int, con_la_massa: bool) -> Vector2i:
 	return Vector2i(massa, numero)
 
 
-## Quanto la massa sta piu in alto del numero: la sua riga di base sale di questa parte dell'altezza
-## delle cifre del numero. E quanto le cifre sono alte rispetto alla grandezza delle lettere: una
-## misura del font di Godot (Open Sans), presa a occhio sui fotogrammi.
-const SALITA_DELLA_MASSA := 0.45
-const ALTEZZA_DELLE_CIFRE := 0.72
+## Quanto le cifre di Barlow sono alte rispetto alla grandezza delle lettere: la misura scritta nel suo file.
+const ALTEZZA_DELLE_CIFRE := 0.7
+## La stellina della metallicita nei testi, e quanto e grande rispetto alle lettere.
+const STELLINA := Nomi.STELLINA
+const LATO_DELLA_STELLINA := 0.8
 
 
-## L'altezza delle cifre di un isotopo, dalla cima della massa al fondo del numero.
-static func _altezza_dell_isotopo(lettere_: Vector2i) -> float:
-	var cifre_del_numero := ALTEZZA_DELLE_CIFRE * lettere_.y
-	return maxf(cifre_del_numero, SALITA_DELLA_MASSA * cifre_del_numero + ALTEZZA_DELLE_CIFRE * lettere_.x)
-
-
-## La misura del tassello di un numero, per la grandezza delle lettere del testo attorno: alto come
-## una riga, largo almeno quanto e alto (un quadratino), di piu se il numero ha piu cifre. Il
-## tassello di un isotopo e piu largo della massa, che sta a sinistra del numero, e piu alto se la
-## massa in alto non ci sta.
+## La misura del tassello di un numero, per la grandezza delle lettere del testo attorno: una pietra poco piu alta di una
+## riga, larga di piu solo se il numero ha tante cifre. La massa di un isotopo sta fuori, a sinistra in alto, come in
+## "12C", e prende altro spazio.
 static func misura_del_tassello(font: Font, dimensione: int, numero: String, massa: String = "") -> Vector2:
 	var l := lettere(dimensione, massa != "")
-	var larghezza_del_numero := font.get_string_size(numero, HORIZONTAL_ALIGNMENT_LEFT, -1, l.y).x
-	var altezza := roundf(dimensione * Stile.TASSELLO_ALTEZZA)
+	var larghezza := _larghezza_della_pietra(font, dimensione, l.y, numero)
 	if massa != "":
-		larghezza_del_numero += _larghezza_della_massa(font, l.x, massa)
-		# Un filo di spazio sopra e sotto le cifre.
-		altezza = maxf(altezza, ceilf(_altezza_dell_isotopo(l) + 2.0 * Stile.TASSELLO_STACCO))
-	var larghezza := maxf(altezza, larghezza_del_numero + 2.0 * dimensione * Stile.TASSELLO_MARGINE)
+		larghezza += _larghezza_della_massa(font, l.x, massa, dimensione)
 	# Un filo di spazio ai lati, cosi il tassello non tocca le lettere vicine.
-	return Vector2(larghezza + 2.0 * Stile.TASSELLO_STACCO, altezza)
+	return Vector2(larghezza + 2.0 * Stile.TASSELLO_STACCO, roundf(dimensione * Stile.TASSELLO_ALTEZZA))
+
+
+## Il numero sta tra i due tagli della pietra: con tre cifre la pietra si allarga.
+static func _larghezza_della_pietra(font: Font, dimensione: int, lettere_del_numero: int, numero: String) -> float:
+	var alta := roundf(dimensione * Stile.TASSELLO_ALTEZZA)
+	return maxf(alta * Stile.LARGHEZZA_DELLA_PIETRA,
+		font.get_string_size(numero, HORIZONTAL_ALIGNMENT_LEFT, -1, lettere_del_numero).x + alta * 0.44)
 
 
 ## Il solo bordo attorno alle lettere di un paragrafo, e dei valori scritti al posto di un tassello. Chi ha tante
@@ -307,13 +337,14 @@ static func disegna(dove_disegnare: CanvasItem, paragrafo: TextParagraph, tassel
 	if contorno > 0:
 		disegna_il_bordo(dove_disegnare, paragrafo, tasselli, dove, font, dimensione, contorno, colore_del_contorno)
 	paragrafo.draw(tela, dove, colore)
-	var colore_del_numero := Color(Stile.C_NUMERO_NEL_TASSELLO, colore.a)
+	# Sopra un bottone chiaro le lettere sono scure: la pietra tiene il suo colore, dentro un castone scuro (R-COS-2429).
+	var su_un_bottone := colore.get_luminance() < 0.2
 	for riga in paragrafo.get_line_count():
 		for chiave in paragrafo.get_line_objects(riga):
 			if not tasselli.has(chiave) or tasselli[chiave].has("vuoto"):
 				continue
 			if tasselli[chiave].has("scritta"):
-				# Il valore al livello dopo, in celeste come i titoli di sezione, sulla stessa riga di base del testo.
+				# Il valore al livello dopo, d'oro, sulla stessa riga di base del testo.
 				var posto := paragrafo.get_line_object_rect(riga, chiave)
 				posto.position += dove
 				font.draw_string(tela, Vector2(posto.position.x, posto.position.y + font.get_ascent(dimensione)),
@@ -323,31 +354,29 @@ static func disegna(dove_disegnare: CanvasItem, paragrafo: TextParagraph, tassel
 			var spazio := paragrafo.get_line_object_rect(riga, chiave)
 			spazio.position += dove + Vector2(Stile.TASSELLO_STACCO, 0.0)
 			spazio.size.x -= 2.0 * Stile.TASSELLO_STACCO
-			Stile.disegna_tassello(dove_disegnare, spazio, colore.a)
+			if tasselli[chiave].has("stellina"):
+				Stile.disegna_la_stellina(dove_disegnare, spazio.get_center(), spazio.size.y * 0.55, colore.a, su_un_bottone)
+				continue
 			var numero: String = tasselli[chiave]["numero"]
 			var massa: String = tasselli[chiave]["massa"]
 			var l := lettere(dimensione, massa != "")
-			if massa == "":
-				# Il numero al centro del tassello: la riga di base delle lettere sta sotto il centro di
-				# meta della loro altezza (ascent e descent sono le parti sopra e sotto la riga di base).
-				var base := spazio.position.y + (spazio.size.y + font.get_ascent(l.y) - font.get_descent(l.y)) / 2.0
-				font.draw_string(tela, Vector2(spazio.position.x, base), numero,
-					HORIZONTAL_ALIGNMENT_CENTER, spazio.size.x, l.y, colore_del_numero)
-				continue
-			# Un isotopo: la massa piccola in alto a sinistra, poi il numero; tutti e due al centro del
-			# tassello, come un pezzo solo. Le cifre dei due, insieme, stanno al centro dell'altezza: la
-			# riga di base del numero e il fondo delle cifre, quella della massa sale sopra di lei.
-			var larga := _larghezza_della_massa(font, l.x, massa)
-			var largo := font.get_string_size(numero, HORIZONTAL_ALIGNMENT_LEFT, -1, l.y).x
-			var x := spazio.position.x + (spazio.size.x - larga - largo) / 2.0
-			var base := spazio.position.y + (spazio.size.y + _altezza_dell_isotopo(l)) / 2.0
-			var base_della_massa := base - SALITA_DELLA_MASSA * ALTEZZA_DELLE_CIFRE * l.y
-			font.draw_string(tela, Vector2(x, base_della_massa), massa, HORIZONTAL_ALIGNMENT_LEFT, -1, l.x,
-				colore_del_numero)
-			font.draw_string(tela, Vector2(x + larga, base), numero, HORIZONTAL_ALIGNMENT_LEFT, -1, l.y,
-				colore_del_numero)
+			if massa != "":
+				font.draw_string(tela, spazio.position + Vector2(0.0, ALTEZZA_DELLE_CIFRE * l.x), massa,
+					HORIZONTAL_ALIGNMENT_LEFT, -1, l.x, colore)
+				var via := _larghezza_della_massa(font, l.x, massa, dimensione)
+				spazio.position.x += via
+				spazio.size.x -= via
+			var pietra := ColoriDegliOggetti.colore_dell_elemento(numero.to_int())
+			Stile.disegna_la_pietra(dove_disegnare, spazio, pietra, colore.a, su_un_bottone)
+			var del_numero := Color(Stile.colore_del_numero(pietra), colore.a)
+			# Le cifre al centro della pietra: la loro riga di base sta sotto il centro di meta della loro altezza.
+			var base := spazio.get_center().y + ALTEZZA_DELLE_CIFRE * l.y / 2.0
+			var carattere := Stile.carattere_dei_numeri()
+			carattere.draw_string(tela, Vector2(spazio.position.x, base), numero, HORIZONTAL_ALIGNMENT_CENTER,
+				spazio.size.x, l.y, del_numero)
 
 
-## La larghezza della massa di un isotopo nel tassello, con un filo di spazio prima del numero.
-static func _larghezza_della_massa(font: Font, lettere_della_massa: int, massa: String) -> float:
-	return font.get_string_size(massa, HORIZONTAL_ALIGNMENT_LEFT, -1, lettere_della_massa).x + 1.0
+## La larghezza della massa di un isotopo accanto alla pietra, con un filo di spazio prima di lei.
+static func _larghezza_della_massa(font: Font, lettere_della_massa: int, massa: String, dimensione: int) -> float:
+	return font.get_string_size(massa, HORIZONTAL_ALIGNMENT_LEFT, -1, lettere_della_massa).x \
+		+ dimensione * Stile.STACCO_DELLA_MASSA

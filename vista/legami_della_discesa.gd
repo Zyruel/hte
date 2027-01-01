@@ -1,67 +1,156 @@
 class_name LegamiDellaDiscesa
 extends Node2D
-## I legami della discesa (prompt 138, R-COS-1933, R-COS-1934), sotto i nodi di AlberoDisegnato, in punti della discesa.
-## Le gallerie scure da un nodo al suo genitore, con un filo chiaro dentro verso un nodo aperto, a puntini verso uno
-## chiuso, dorato e piu spesso nel tronco; sopra, le linee tratteggiate delle seconde vie del nodo con la scheda aperta
-## (R-COS-1444, R-COS-1628). I filoni, le correnti dei legami lunghi, stanno sotto, in correnti_della_discesa.gd.
+## I legami dell'albero (R-COS-2345), sotto i nodi di AlberoDisegnato, in punti della discesa: un filo da un nodo al suo
+## genitore, avorio verso un nodo aperto o che si compra, blu spento verso uno chiuso; quello che si stacca da un filone
+## parte dal colore della scia e sfuma nel suo (R-COS-2459). Il tronco, dall'Idrogeno alla supernova, e una corda d'oro a
+## facce. Lo scavo attorno al filo e nella roccia (RocciaDellaDiscesa). I nodi attaccati al
+## getto dell'esplosione hanno solo l'ultimo pezzo del filo, e gli elementi in fila su un guscio della kilonova nessuno: il
+## guscio dice gia che stanno insieme. Sopra, le linee tratteggiate delle seconde vie del nodo con la scheda aperta
+## (R-COS-1444, R-COS-1628). I filoni, i legami lunghi, stanno sotto, in correnti_della_discesa.gd.
 
-## Sopra questa altezza della discesa le gallerie sono scavate nella stella, piu larghe e piu scure.
-const FONDO_DELLA_STELLA := 3800.0
+const SPESSORE_DEL_FILO := 6.0
+const RAGGIO_DELLA_CORDA := 6.4
+## Ogni quanti punti la corda ha un giro di facce.
+const PASSO_DELLA_CORDA := 11.0
+## Quanto e lungo il filo che si stacca dal getto dell'esplosione, in altezza.
+const STACCO_DAL_GETTO := 120.0
+## Quanta strada di un filo staccato da un filone passa dal colore della scia al suo.
+const SFUMATURA_DALLA_SCIA := 130.0
+
+static var _corde := {}
 
 var _albero: AlberoDisegnato
+## Prima i fili, poi la corda del tronco, in cima le seconde vie.
+var _fili := FasceDellaDiscesa.new(_disegna_i_fili, _tratto_del_legame)
+var _tronco := FasceDellaDiscesa.new(_disegna_il_tronco, _tratto_del_legame)
+var _seconde := Node2D.new()
 
 
 func _init(albero: AlberoDisegnato) -> void:
 	_albero = albero
+	_seconde.draw.connect(_disegna_le_seconde_vie)
+	for strato in [_fili, _tronco, _seconde]:
+		add_child(strato)
 
 
-func _draw() -> void:
-	_disegna_le_gallerie()
-	_disegna_le_seconde_vie()
-
-
-func _disegna_le_gallerie() -> void:
-	var a := _albero.partita.albero
+## I legami dei nodi che si vedono; "cambiati" i nodi che hanno cambiato stato, livello o aspetto.
+func rifai(cambiati: Array) -> void:
 	var tronco := FormaDellAlbero.tronco()
-	var gallerie := []
-	for id in _albero.visibili:
+	var con_il_legame := _albero.visibili.filter(func(id):
 		var l := FormaDellAlbero.legame(id)
-		if l.is_empty() or l["tipo"] == "filone":
-			continue
-		var g := String(Albero.nodo_dell_albero(id).get("genitore", ""))
-		if l["tipo"] == "galleria" and not g in _albero.visibili:
-			continue
-		var punti: PackedVector2Array = taglia(l["punti"], _albero.parte_della_linea(id))
+		if l.is_empty() or l["tipo"] in ["filone", "guscio"]:
+			return false
+		return l["tipo"] != "galleria" or String(Albero.nodo_dell_albero(id).get("genitore", "")) in _albero.visibili)
+	var nel_tronco := func(id): return id in tronco and _albero.acceso(id)
+	_fili.metti(con_il_legame.filter(func(id): return not nel_tronco.call(id)), cambiati)
+	_tronco.metti(con_il_legame.filter(nel_tronco), cambiati)
+	_seconde.queue_redraw()
+
+
+func ridisegna(ids: Array) -> void:
+	for strato in [_fili, _tronco]:
+		strato.ridisegna(ids)
+
+
+func ridisegna_le_seconde_vie() -> void:
+	_seconde.queue_redraw()
+
+
+func in_vista(alto: float, basso: float) -> void:
+	for strato in [_fili, _tronco]:
+		strato.in_vista(alto, basso)
+
+
+static func _tratto_del_legame(id: String) -> Vector2:
+	var tratto := Vector2(INF, -INF)
+	for p: Vector2 in FormaDellAlbero.legame(id)["punti"]:
+		tratto = Vector2(minf(tratto.x, p.y), maxf(tratto.y, p.y))
+	return tratto + Vector2(-RAGGIO_DELLA_CORDA, RAGGIO_DELLA_CORDA)
+
+
+## I punti del filo di un nodo, quanti se ne vedono adesso.
+func _punti(id: String) -> PackedVector2Array:
+	return taglia(strada_del_filo(id), _albero.parte_della_linea(id))
+
+
+## La strada del filo di un nodo: tutto il legame, o solo l'ultimo pezzo se parte dal getto dell'esplosione.
+static func strada_del_filo(id: String) -> PackedVector2Array:
+	var punti: PackedVector2Array = FormaDellAlbero.legame(id)["punti"]
+	if not _dal_getto(id):
+		return punti
+	var da := FormaDellAlbero.posizioni()[id].y - STACCO_DAL_GETTO as float
+	return PackedVector2Array(Array(PezziDelFondale.a_passi(punti, 6.0)).filter(func(p): return p.y > da))
+
+
+static func _dal_getto(id: String) -> bool:
+	return Albero.nodo_dell_albero(id).get("genitore", "") == FormaDellAlbero.NODO_CHE_APRE_LA_STELLA
+
+
+## Quanta strada all'inizio di un filo staccato passa dalla polvere della scia al filo: un filo corto ne lascia una parte.
+static func quanto_sfuma(id: String) -> float:
+	return minf(SFUMATURA_DALLA_SCIA, CorrentiDellaDiscesa.lunghezza(strada_del_filo(id)) * 0.75)
+
+
+## Il colore di ogni punto del filo di un nodo: quello del suo stato. Un filo che si stacca da un filone invece affiora
+## dalla polvere della scia (CorrentiDellaDiscesa): all'inizio non si vede, e prende corpo passando dal colore di lei al suo.
+func colori_del_filo(id: String, punti: PackedVector2Array) -> PackedColorArray:
+	var i := FormaDellAlbero.filone_dello_stacco(id)
+	var ha_la_scia := i >= 0 and CorrentiDellaDiscesa.c_e(FormaDellAlbero.filoni()[i], _albero)
+	var colore := Stile.C_FILO_CHIUSO
+	if _albero.acceso(id):
+		colore = ColoriDegliOggetti.STRATO_DI_NEON if _dal_getto(id) and not ha_la_scia else Stile.C_FILO_APERTO
+	var colori := PackedColorArray()
+	colori.resize(punti.size())
+	colori.fill(colore)
+	if not ha_la_scia:
+		return colori
+	var scia: Color = FormaDellAlbero.filoni()[i]["colore"]
+	var sfuma := quanto_sfuma(id)
+	var fatta := 0.0
+	for k in punti.size():
+		if k > 0:
+			fatta += punti[k - 1].distance_to(punti[k])
+		colori[k] = Color(scia.lerp(colore, smoothstep(sfuma * 0.5, sfuma, fatta)), smoothstep(sfuma * 0.55, sfuma, fatta))
+	return colori
+
+
+func _disegna_i_fili(su: CanvasItem, ids: Array) -> void:
+	for id: String in ids:
+		var punti := _punti(id)
 		if punti.size() < 2:
 			continue
-		gallerie.append([id, punti, l["tipo"] == "galleria" and punti[0].y < FONDO_DELLA_STELLA
-			and FormaDellAlbero.posizioni()[id].y < FONDO_DELLA_STELLA])
-	# Prima tutte le gallerie, poi tutti i fili: un filo non resta coperto dalla galleria di un altro.
-	for g in gallerie:
-		if g[2]:
-			draw_polyline(g[1], Stile.C_GALLERIA_NELLA_STELLA, 30.0, true)
-		else:
-			draw_polyline(g[1], Stile.C_GALLERIA_FUORI, 18.0, true)
-	var dorati := []
-	for g in gallerie:
-		if not AlberoDegliElementi.aperto(a, g[0]):
-			draw_multiline(trattini(g[1], [2.0, 12.0]), Stile.C_FILO_CHIUSO, 4.0)
-		elif g[0] in tronco:
-			dorati.append(g[1])
-		else:
-			draw_polyline(g[1], Stile.C_FILO_APERTO, 4.0, true)
-	for punti in dorati:
-		draw_polyline(punti, Stile.C_ORO_DELL_ALBERO, 9.0, true)
+		su.draw_polyline_colors(punti, colori_del_filo(id, punti), SPESSORE_DEL_FILO, true)
+
+
+func _disegna_il_tronco(su: CanvasItem, ids: Array) -> void:
+	for id: String in ids:
+		# Mentre cresce e un filo, la corda si modella una volta sola.
+		if _albero.parte_della_linea(id) >= 1.0:
+			su.draw_mesh(corda(id), null)
+		elif _punti(id).size() >= 2:
+			su.draw_polyline(_punti(id), ColoriDegliOggetti.STRATO_DI_OSSIGENO, RAGGIO_DELLA_CORDA * 2.0, true)
+
+
+## La corda d'oro del tronco fino a un nodo.
+static func corda(id: String) -> ArrayMesh:
+	if not _corde.has(id):
+		var t := PezziDelFondale.Tavolozza.new()
+		t.scala = 1.0
+		FacceASchermo.new(t).tubo(PezziDelFondale.a_passi(strada_del_filo(id), PASSO_DELLA_CORDA),
+			func(_u: float) -> float: return RAGGIO_DELLA_CORDA,
+			func(_u: float) -> Color: return ColoriDegliOggetti.STRATO_DI_OSSIGENO)
+		_corde[id] = t.forma()
+	return _corde[id]
 
 
 func _disegna_le_seconde_vie() -> void:
 	var posizioni := FormaDellAlbero.posizioni()
 	for l in seconde_vie(_albero.nodo_della_scheda, _albero.visibili):
-		# Con il bordo scuro si vede anche dove corre accanto a una galleria.
+		# Con il bordo scuro si vede anche sopra la roccia chiara.
 		var tratti := trattini(PackedVector2Array([posizioni[l[0]], posizioni[l[1]]]),
 			[Stile.TRATTO_DELLE_LINEE_TRATTEGGIATE * 2.0, Stile.TRATTO_DELLE_LINEE_TRATTEGGIATE * 1.5])
-		draw_multiline(tratti, Stile.C_CAVITA_DELL_ALBERO, 12.0)
-		draw_multiline(tratti, Stile.C_SECONDA_VIA, 6.0)
+		_seconde.draw_multiline(tratti, Stile.C_NOTTE, 12.0)
+		_seconde.draw_multiline(tratti, Stile.C_SECONDA_VIA, 6.0)
 
 
 ## Le linee tratteggiate da disegnare: quelle del nodo con la scheda aperta, se tutti e due i loro nodi si vedono; nessuna

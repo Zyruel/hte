@@ -99,7 +99,7 @@ func _ready() -> void:
 				continue
 			forma[kv[0]] = true if kv[1] == "si" else (false if kv[1] == "no" else kv[1])
 		var lastra := PanelContainer.new()
-		lastra.add_theme_stylebox_override("panel", Stile.lastra(Stella.FONDO))
+		lastra.add_theme_stylebox_override("panel", Stile.cielo(Stella.FONDO))
 		var dentro := VBoxContainer.new()
 		lastra.add_child(dentro)
 		var im := ImmagineDellaVoce.new(forma)

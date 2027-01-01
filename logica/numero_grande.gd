@@ -57,6 +57,10 @@ func _normalizza() -> void:
 	if mantissa == 0.0:
 		esponente = 0
 		return
+	# Gia a posto, il caso piu comune: il conto qui sotto non cambierebbe niente.
+	var assoluta := absf(mantissa)
+	if assoluta > 1.0 + 2.0 * TOLLERANZA_DI_ARROTONDAMENTO and assoluta < 9.999:
+		return
 	if is_nan(mantissa) or is_inf(mantissa):
 		push_error("NumeroGrande: il valore non e un numero finito")
 		mantissa = 0.0

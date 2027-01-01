@@ -9,12 +9,13 @@ extends "res://prove/base_delle_prove.gd"
 const CL := preload("res://logica/cattura_lenta.gd")
 
 
-## Una partita di intermedia con l'acquisto automatico (il nodo Rotazione, R-COS-561), che compra come il
+## Una partita di intermedia con la Rotazione al massimo e la Cattura lenta automatica, che compra come il
 ## giocatore simulato (R-COS-759), accesa e pronta a giocare.
 func _intermedia_accesa() -> Partita:
 	var p := _partita_di_oggi()
 	p.classe = Classi.INTERMEDIA
-	p.albero.livelli["rotazione"] = 1
+	p.albero.livelli["rotazione"] = 7
+	p.albero.livelli["cattura_auto"] = 1
 	var t0 := p.soglia_di_innesco() / (R.TAP_AL_SECONDO * R.IDROGENO_PER_TAP)
 	p.avanza(t0)
 	p.tieni_premuto(t0)
@@ -238,7 +239,8 @@ func prova_del_reset_dell_intermedia() -> void:
 	p.metallicita_totale = NumeroGrande.da(40.0)
 	p.al_reset = true
 	controlla(p.scegli_classe(Classi.INTERMEDIA), "l'intermedia si sceglie dal capitolo 2")
-	p.albero.livelli["rotazione"] = 1
+	p.albero.livelli["rotazione"] = 7
+	p.albero.livelli["cattura_auto"] = 1
 	p.albero.livelli["venti"] = 3
 	var t0 := p.soglia_di_innesco() / (R.TAP_AL_SECONDO * R.IDROGENO_PER_TAP)
 	p.avanza(t0)
@@ -298,7 +300,7 @@ func prova_della_nana_rara() -> void:
 	controlla(p.album.falliti.get("Nana bianca di carbonio e ossigeno", 0) == 1, "che conta un'occasione andata a vuoto")
 
 
-# ---------- offline e Reset automatico (R-COS-555, R-COS-556) ----------
+# ---------- offline e Reset automatico (R-COS-555, R-COS-2270) ----------
 
 func prova_dell_offline_dell_intermedia() -> void:
 	# Il carbonio della chiusura, dal simulatore.
@@ -317,6 +319,7 @@ func prova_dell_offline_dell_intermedia() -> void:
 	# Il tempo offline basta a due run intere, innesco compreso: con la fase lunga una run dura di piu (A-COS-090).
 	var q := _intermedia_accesa()
 	q.albero.livelli["reset_auto"] = 1
+	q.albero.livelli["stella_dopo"] = 1
 	var chiusura_della_run: float = caso("stella_intermedia/prima_run/secondo_della_chiusura")
 	var due_run := 2.0 * (50.0 + chiusura_della_run) + 100.0
 	var e2 := q.gioca_offline(due_run)
@@ -345,7 +348,7 @@ func prova_del_salvataggio_dell_intermedia() -> void:
 # ---------- gli strati ----------
 
 ## L'intermedia ha le fusioni dell'idrogeno e dell'elio e, dopo, la cattura lenta, lo strato piu vicino al cuore
-## (R-COS-1975).
+## (R-COS-2258).
 func prova_degli_strati_dell_intermedia() -> void:
 	var p := _intermedia_accesa()
 	p.avanza_con_acquisti(100000.0, true)
@@ -368,7 +371,7 @@ func prova_della_tavola_e_dei_nomi() -> void:
 				return c["stato"]
 		return -1
 	controlla(stato_di.call("piombo") == Tavola.Stato.CHIUSA, "nel capitolo 1 il piombo e chiuso")
-	# Il capitolo 2 si apre con il nodo Stella molto massiccia (R-COS-1450).
+	# Il capitolo 2 si apre con il nodo di una stella (R-COS-2456).
 	p.metallicita_totale = NumeroGrande.da(40.0)
 	_apri_l_albero(p)
 	controlla(stato_di.call("piombo") == Tavola.Stato.SAGOMA and stato_di.call("tecnezio") == Tavola.Stato.SAGOMA,

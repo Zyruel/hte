@@ -14,7 +14,6 @@ var _massimo: float
 var _raggio: float
 var _verso: float
 var _gira := false
-var _dall_ultimo_passo := 0.0
 
 
 ## "raggio_massimo" fa la misura del riquadro; "gira" la fa girare piano, se le animazioni non sono ridotte.
@@ -65,14 +64,11 @@ func _process(delta: float) -> void:
 	if cresce:
 		_raggio = move_toward(_raggio, _verso, _massimo * delta / Stile.SECONDI_PER_CAMBIARE_STELLA)
 		_corpo.scale = Vector3.ONE * (_raggio / _massimo)
-	_dall_ultimo_passo += delta
-	# Girando piano bastano pochi disegni al secondo; mentre cambia misura, uno per fotogramma.
-	if cresce or (_gira and _dall_ultimo_passo >= Stile.PASSO_DEL_GIRO_DELLA_SFERA):
-		if _gira:
-			_corpo.rotate_y(deg_to_rad(Stile.GRADI_AL_SECONDO_DELLA_SFERA) * _dall_ultimo_passo)
-		_dall_ultimo_passo = 0.0
+	if _gira:
+		_corpo.rotate_y(deg_to_rad(Stile.GRADI_AL_SECONDO_DELLA_SFERA) * delta)
+	if cresce or _gira:
 		_finestra.render_target_update_mode = SubViewport.UPDATE_ONCE
-	elif not _gira:
+	else:
 		set_process(false)
 
 

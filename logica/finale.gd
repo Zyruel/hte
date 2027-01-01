@@ -40,7 +40,9 @@ const OROLOGI := [
 ## Un livello piu alto di ogni tratto, per i totali che non stanno nei numeri interi (_livello).
 const LIVELLO_MOLTO_ALTO := 1000
 ## Il fattore sulla soglia degli undici orologi radioattivi, non del protone e dei buchi neri (R-COS-638).
-const FATTORE_DEGLI_OROLOGI := 4.2
+const FATTORE_DEGLI_OROLOGI := 7.5
+## Il fattore dei salvataggi che non lo dicono.
+const FATTORE_SE_NON_E_SCRITTO := 4.2
 ## Le tappe che danno una voce dell'album Destini stellari (R-COS-410, R-COS-516, R-COS-413).
 const VOCI_DELLE_DECADI := {13: "Nana bianca di elio", 17: "Nana nera", 98: "Buco nero che evapora"}
 ## La galassia nata dalla fusione (R-COS-407, R-COS-626): un tentativo alla partenza con il 50%, certa alla decade 11.
@@ -73,6 +75,9 @@ var entrata := 10
 var fine := 10
 var decade := 10
 var inizio := NumeroGrande.zero()
+## Il fattore con cui e cominciato il tratto di adesso: un tratto cominciato prima di un cambio del fattore va avanti con
+## il suo, perche con quello nuovo l'orologio resterebbe fermo finche la produzione non recupera.
+var fattore_del_tratto := FATTORE_DEGLI_OROLOGI
 ## Gli orologi saltati perche il loro elemento non era ancora prodotto (R-COS-511): continua quello di prima.
 var continuati: Array = []
 var grande_freddo := false
@@ -153,7 +158,7 @@ func _livello(p: Partita, o: Dictionary) -> int:
 	var soglia := Tavola.soglia(String(o["elemento"]))
 	if soglia <= 0.0:
 		return 0
-	var fattore := FATTORE_DEGLI_OROLOGI if String(o["voce"]) != "" else 1.0
+	var fattore := fattore_del_tratto if String(o["voce"]) != "" else 1.0
 	var letto := Tavola.totale(p, String(o["elemento"])).meno(inizio)
 	# Oltre 10^18 volte la soglia il livello non sta in un numero intero; un tratto ha al massimo 33 decadi, quindi
 	# basta dire "molto": l'orologio si ferma comunque alla fine del tratto.
@@ -175,6 +180,7 @@ func apri(p: Partita, fusione_riuscita: bool) -> Array:
 	fine = int(o["a"])
 	decade = entrata
 	inizio = _inizio_di(p, o)
+	fattore_del_tratto = FATTORE_DEGLI_OROLOGI
 	var voci := [String(o["voce"])]
 	p.album.aggiungi_copia(String(o["voce"]))
 	if fusione_riuscita:
@@ -211,6 +217,7 @@ func avanza(p: Partita) -> Dictionary:
 		entrata = int(dopo["da"])
 		fine = int(dopo["a"])
 		inizio = _inizio_di(p, dopo)
+		fattore_del_tratto = FATTORE_DEGLI_OROLOGI
 		var voce := String(dopo["voce"])
 		if voce == "" and dopo.get("nome", "") == "protone":
 			voce = VOCE_DEL_PROTONE
@@ -269,7 +276,7 @@ func verso_la_decade_dopo(p: Partita) -> float:
 	else:
 		soglia = Tavola.soglia(String(o["elemento"]))
 		if String(o["voce"]) != "":
-			soglia *= FATTORE_DEGLI_OROLOGI
+			soglia *= fattore_del_tratto
 		letto = Tavola.totale(p, String(o["elemento"])).meno(inizio)
 	if soglia <= 0.0 or letto.e_zero():
 		return 0.0
@@ -307,7 +314,7 @@ static func era_della_decade(d: int) -> String:
 
 func a_dizionario() -> Dictionary:
 	return {"aperto": aperto, "indice": indice, "prossimo": prossimo, "entrata": entrata, "fine": fine,
-		"decade": decade, "inizio": inizio.a_dizionario(), "continuati": continuati.duplicate(),
+		"decade": decade, "inizio": inizio.a_dizionario(), "fattore_del_tratto": fattore_del_tratto, "continuati": continuati.duplicate(),
 		"grande_freddo": grande_freddo, "grande_freddo_visto": grande_freddo_visto, "decade_all_arrivo": decade_all_arrivo.duplicate(),
 		"pagine_da_mostrare": pagine_da_mostrare.duplicate()}
 
@@ -322,6 +329,7 @@ static func da_dizionario(d: Dictionary) -> Finale:
 	f.decade = int(d.get("decade", 10))
 	if d.has("inizio"):
 		f.inizio = NumeroGrande.da_dizionario(d["inizio"])
+	f.fattore_del_tratto = float(d.get("fattore_del_tratto", FATTORE_SE_NON_E_SCRITTO))
 	f.continuati = Array(d.get("continuati", [])).map(func(x): return String(x))
 	f.grande_freddo = bool(d.get("grande_freddo", false))
 	# Una partita della 2.20.0 gia oltre il Grande Freddo non ha la chiave: non lo ha visto, e lo vede ora.

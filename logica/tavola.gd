@@ -84,7 +84,7 @@ static func stato(partita: Partita, casella: Dictionary) -> Stato:
 	return Stato.SAGOMA
 
 
-## Vero se il nodo dell'elemento e comprato ma l'elemento non e ancora arrivato (R-COS-1892, prompt 133): la sua casella e
+## Vero se il nodo dell'elemento e comprato ma l'elemento non e ancora arrivato (R-COS-1892): la sua casella e
 ## una sagoma, accesa. Un elemento senza nodo nell'albero (il nettunio) non e mai acceso.
 static func acceso_dall_albero(partita: Partita, elemento: String) -> bool:
 	if aperta(partita, elemento):
@@ -93,31 +93,18 @@ static func acceso_dall_albero(partita: Partita, elemento: String) -> bool:
 		and AlberoDegliElementi.elemento_aperto(partita.albero, elemento)
 
 
-## Le caselle della fila, nell'ordine, ognuna con il suo stato e il suo livello.
+## Le caselle della fila, nell'ordine, ognuna con il suo stato.
 static func caselle(partita: Partita) -> Array:
-	var risultato := []
-	for c in D.FILA:
-		risultato.append({"protoni": c["protoni"], "elemento": c["elemento"],
-			"stato": stato(partita, c), "livello": livello_di(partita, c["elemento"]),
-			"in_copie": in_copie(c["elemento"]), "copie": partita.album.copie_dell_elemento(c["elemento"]),
-			"acceso": acceso_dall_albero(partita, c["elemento"]),
-			"quota": avanzamento(partita, c["elemento"])["quota"]})
-	return risultato
+	return D.FILA.map(func(c): return casella(partita, c))
 
 
-## Fin dove arriva il filo chiaro della strada (R-COS-2063): quante pietre di fila, dalla prima, sono arrivate, cioe il
-## numero di protoni dell'ultimo elemento prima del primo che manca.
-static func senza_mancanze(partita: Partita) -> int:
-	var quante := 0
-	for c in D.FILA:
-		if not aperta(partita, c["elemento"]):
-			break
-		quante += 1
-	return quante
+static func casella(partita: Partita, c: Dictionary) -> Dictionary:
+	return {"protoni": c["protoni"], "elemento": c["elemento"],
+		"stato": stato(partita, c), "acceso": acceso_dall_albero(partita, c["elemento"])}
 
 
 ## Confronta la Tavola di adesso con quella vista l'ultima volta (partita.tavola_vista) e tiene in partita.tavola_ultimo
-## l'ultimo elemento cambiato, cioe arrivato o salito di livello (R-COS-2065). Se ne cambiano piu insieme, come al reset,
+## l'ultimo elemento cambiato, cioe arrivato o salito di livello (R-COS-2358). Se ne cambiano piu insieme, come al reset,
 ## vince un elemento arrivato su uno salito; tra arrivati l'ultimo arrivato (album.elementi_visti e in ordine di arrivo),
 ## tra saliti quello con piu protoni. Un elemento arrivato aspetta anche il suo lampo. La chiamano tutte le strade da cui
 ## arriva un elemento o sale un livello, e la Tavola quando si apre.
@@ -154,7 +141,7 @@ static func ricorda_la_tavola(partita: Partita) -> void:
 	partita.elementi_accesi_di_recente = lampi
 
 
-## Cio che la Tavola dice in alto dell'elemento scelto (R-COS-2065): il titolo (il soprannome, solo se l'elemento e
+## Cio che la Tavola dice in alto dell'elemento scelto (R-COS-2358): il titolo (il soprannome, solo se l'elemento e
 ## arrivato), la riga sotto, la quota della barra (meno di 0: senza barra) e se ha la scheda (un elemento di un capitolo
 ## non ancora aperto non la ha, R-GEN-158).
 static func in_alto(partita: Partita, elemento: String) -> Dictionary:
@@ -166,13 +153,12 @@ static func in_alto(partita: Partita, elemento: String) -> Dictionary:
 	var d := {"elemento": elemento, "protoni": casella["protoni"], "stato": s, "quota": -1.0,
 		"ha_la_scheda": s != Stato.CHIUSA}
 	if s == Stato.APERTA:
-		var soprannome := Nomi.soprannome(elemento)
-		d["titolo"] = soprannome.left(1).to_upper() + soprannome.substr(1)
+		d["titolo"] = Nomi.soprannome(elemento)
 		if in_copie(elemento):
 			var copie := partita.album.copie_dell_elemento(elemento)
 			d["riga"] = "1 copia" if copie == 1 else "%d copie" % copie
 		else:
-			d["riga"] = "Livello %d" % livello_di(partita, elemento)
+			d["riga"] = "livello %d" % livello_di(partita, elemento)
 		if in_copie(elemento) or soglia(elemento) > 0.0:
 			d["quota"] = avanzamento(partita, elemento)["quota"]
 	else:
@@ -201,7 +187,7 @@ static func testi(elemento: String) -> Dictionary:
 
 
 ## Come si ottiene l'elemento, per lo strato 1: la fusione che lo produce, la cattura lenta o il reset. Con "breve" una riga
-## sola sulla strada principale, per la scheda del nodo nell'albero (prompt 131).
+## sola sulla strada principale, per la scheda del nodo nell'albero.
 static func come_si_ottiene(elemento: String, breve := false) -> String:
 	var testo := _come_si_ottiene(elemento, breve)
 	if breve:
@@ -336,9 +322,7 @@ static func righe(partita: Partita, elemento: String) -> Array:
 			var m := RigheDellaTavola.moltiplicatore(livelli[elemento])
 			if not logica.is_empty():
 				m = RigheDellaTavola.moltiplicatore_della_riga(logica, livelli)
-			# Una riga della run del Sole prima della chiusura non agisce ancora: il numero senza "adesso".
-			var ferma: bool = logica.get("dove", "") == "sole" and not partita.sole_fatto
-			accanto = "%s×%s" % ["" if ferma else "adesso ", NumeroGrande.da(m).testo()]
+			accanto = "×%s" % NumeroGrande.da(m).testo()
 			if m >= RigheDellaTavola.TETTO:
 				accanto += ", al tetto"
 			# Le righe della run del Sole agiscono alla sua chiusura e poi sulla pagina fissa (R-COS-720, R-COS-721).
@@ -403,7 +387,7 @@ static func dati_dello_strato_2(elemento: String) -> Array:
 	return risultato
 
 
-## Il numero che un dato di un elemento scrive in grande (R-GEN-493), l'inizio del suo valore; "" se il dato e una
+## Il numero che un dato di un elemento scrive in grande (R-GEN-569), l'inizio del suo valore; "" se il dato e una
 ## frase. Dove finisce il numero lo dicono i dati, campo per campo (FINE_DEL_NUMERO).
 static func numero_del_dato(campo: String, valore: String) -> String:
 	var fine := valore.length()
@@ -434,14 +418,10 @@ static func _scheda(partita: Partita, elemento: String) -> Dictionary:
 		d["copie"] = copie
 		d["meta"] = meta_c
 		d["quota"] = clampf(float(copie) / servono, 0.0, 1.0)
-		if l == 0:
-			d["obiettivo"] = "Lo strato 2 arriva alla copia %d: ne hai %d." % [servono, copie]
-		else:
-			d["obiettivo"] = "La prossima tappa è il livello %d, alla copia %d: ne hai %d." % [meta_c, servono, copie]
+		d["meta_in_breve"] = "%d a %d copie" % [meta_c, servono]
 		return d
 	if s <= 0.0:
 		# Un elemento che nessuna run produce non ha una scala.
-		d["obiettivo"] = ""
 		d["quota"] = 0.0
 		return d
 	# La barra va verso il prossimo traguardo: lo strato 2 (il livello 1), poi la prossima tappa.
@@ -449,9 +429,6 @@ static func _scheda(partita: Partita, elemento: String) -> Dictionary:
 	var serve := totale_del_livello(s, meta)
 	d["meta"] = meta
 	d["serve"] = serve
+	d["meta_in_breve"] = "%d a %s" % [meta, serve.testo()]
 	d["quota"] = clampf(t.diviso(serve).a_float(), 0.0, 1.0)
-	if l == 0:
-		d["obiettivo"] = "Lo strato 2 arriva a un totale di %s." % serve.testo()
-	else:
-		d["obiettivo"] = "La prossima tappa è il livello %d, a un totale di %s." % [meta, serve.testo()]
 	return d

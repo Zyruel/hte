@@ -197,7 +197,7 @@ func prova_della_riga_dell_idrogeno() -> void:
 
 func prova_dell_offline_e_del_salvataggio() -> void:
 	# Offline con il Reset automatico e la Rotazione le run intere vanno avanti, e le novae anche.
-	var p := _partita_con({"reset_auto": 1, "rotazione": 1})
+	var p := _partita_con({"reset_auto": 1, "rotazione": 7, "stella_dopo": 1})
 	p.metallicita_totale = NumeroGrande.da(40.0)
 	p.apri_il_capitolo(3)
 	p.album.copie[NANA_CO] = 1

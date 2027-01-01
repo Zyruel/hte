@@ -4,6 +4,18 @@ extends "res://prove/base_delle_prove.gd"
 ## 2026-11-23 (A-GEN-090): il testo delle prove e quello di prima.
 
 
+# ---------- le impostazioni del progetto ----------
+
+## Le impostazioni di project.godot valgono davvero: un commento con il cancelletto entra nel nome di quella sotto, che
+## torna al valore di Godot, e su Android il gesto indietro chiude il gioco (R-GEN-354).
+func prova_delle_impostazioni_del_progetto() -> void:
+	controlla(ProjectSettings.get_setting("application/config/quit_on_go_back") == false,
+		"il gesto indietro non chiude il gioco")
+	controlla(ProjectSettings.get_setting("application/config/icon") == "res://icona/icona.svg", "l'icona del gioco si legge")
+	var rotte := ProjectSettings.get_property_list().map(func(p): return p["name"]).filter(func(nome): return "#" in nome)
+	controlla(rotte.is_empty(), "nessun commento finito nel nome di un'impostazione: %s" % [rotte])
+
+
 # ---------- i conti che la vista legge dalla logica (R-GEN-327, prompt 81) ----------
 
 ## Il riepilogo, l'avviso di fine vita, le righe dei generatori e la scheda della voce rifacevano qualche conto nella
@@ -80,7 +92,7 @@ func prove_dei_nomi() -> void:
 	controlla(Nomi.senza_segni(Nomi.elemento("ossigeno")) == "8 quello che torna", "senza segni il numero torna com'era")
 
 
-# ---------- le grandezze dei caratteri (R-GEN-345, R-GEN-346, R-GEN-495) ----------
+# ---------- le grandezze dei caratteri (R-GEN-345, R-GEN-574, R-GEN-495) ----------
 
 func prove_dei_caratteri() -> void:
 	controlla(Stile.CARATTERE_TITOLO > Stile.CARATTERE_TESTO and Stile.CARATTERE_TESTO > Stile.CARATTERE_PICCOLO
@@ -110,7 +122,7 @@ func prove_dei_caratteri() -> void:
 	controlla(colpevoli.is_empty(), "grandezze delle lettere solo in stile.gd, trovate: %s" % [colpevoli])
 	# Il bottone di riga segue la grandezza delle lettere: ci sta il costo piu lungo a Testo con i margini della lastra,
 	# e non e piu largo di cosi di oltre 8 punti (quando i caratteri scendono, scende anche lui).
-	var costo := Stile.larghezza_della_colonna(Stile.CAMPIONE_DEL_COSTO, Stile.CARATTERE_TESTO) - Stile.SPAZIO_TRA_LE_COLONNE
+	var costo := Stile.larghezza_della_colonna("9,99e99 {26}", Stile.CARATTERE_TESTO) - Stile.SPAZIO_TRA_LE_COLONNE
 	var serve := costo + 2.0 * Stile.MARGINE_DELLA_LASTRA
 	controlla(Stile.LARGHEZZA_DEL_BOTTONE >= serve and Stile.LARGHEZZA_DEL_BOTTONE <= serve + 8.0,
 		"il bottone di riga e largo quanto il costo piu lungo e i margini: %d, ne servono %d" % [Stile.LARGHEZZA_DEL_BOTTONE, serve])
@@ -133,6 +145,57 @@ func prova_dell_elenco_al_secondo() -> void:
 	controlla(vicini(p.produzione_al_secondo_di("magnesio").a_float(), atteso.a_float())
 		and atteso.a_float() > 0.0, "l'elenco dice il magnesio al secondo delle due fusioni insieme")
 	controlla(p.produzione_al_secondo_di("ferro").e_zero(), "senza la fusione del silicio il ferro al secondo e zero")
+	_le_produzioni_tornano(p, "massiccia")
+	controlla(not p.produzioni_al_secondo().has("ferro"), "chi non si produce non c'e")
+	_l_elenco_scrive_la_produzione(p)
+	# Un elemento chiuso nell'albero non esce, da nessuno dei due conti.
+	controlla(p.produzioni_al_secondo().has("sodio"), "la fusione del carbonio fa il sodio")
+	p.albero.livelli.erase(AlberoDegliElementi.nodo_dell_elemento("sodio"))
+	controlla(not AlberoDegliElementi.elemento_aperto(p.albero, "sodio"), "tolto il suo nodo il sodio e chiuso")
+	controlla(not p.produzioni_al_secondo().has("sodio"), "chiuso, non si produce piu")
+	_le_produzioni_tornano(p, "massiccia col sodio chiuso")
+	# L'intermedia dopo l'avviso, con la cattura lenta: i suoi elementi e quelli delle fusioni insieme.
+	var intermedia := _partita_di_oggi()
+	intermedia.classe = Classi.INTERMEDIA
+	intermedia.fase = Partita.Fase.ACCESA
+	intermedia.avviso = true
+	for k in [0, 1, 2, CatturaLenta.INDICE]:
+		intermedia.livelli[k] = 30
+	_le_produzioni_tornano(intermedia, "intermedia")
+	controlla(intermedia.produzioni_al_secondo().has("stronzio"), "con la cattura lenta c'e lo stronzio")
+
+
+## La colonna "Al secondo" dell'elenco, com'e scritta a schermo, appena aperto e dopo un acquisto.
+func _l_elenco_scrive_la_produzione(p: Partita) -> void:
+	p.avanza(1.0)
+	var elenco := ElencoDegliElementi.new(p)
+	for volta in ["appena aperto", "dopo un acquisto"]:
+		var elementi := p.elementi_della_run()
+		controlla(elementi.size() > 3 and elenco.get_child_count() == elementi.size(), "%s: una riga per elemento" % volta)
+		controlla(p.produzioni_al_secondo().size() > 3, "%s: piu di tre elementi si producono" % volta)
+		for i in elementi.size():
+			var atteso := p.produzione_al_secondo_di(elementi[i])
+			var scritto: String = elenco.get_child(i).get_child(2).text
+			controlla(scritto == atteso.testo(),
+				"%s, %s al secondo: scritto %s, atteso %s" % [volta, elementi[i], scritto, atteso.testo()])
+		for k in 5:
+			p.livelli[k] += 5
+		Passi.falli(elenco.passi_dell_aggiornamento())
+	for pezzo in elenco.righe_della_finestra():
+		pezzo.free()
+
+
+## Il conto di tutti gli elementi in un giro solo da lo stesso numero di quello di un elemento per volta.
+func _le_produzioni_tornano(p: Partita, quale: String) -> void:
+	var insieme := p.produzioni_al_secondo()
+	for e in R.elementi_in_ordine():
+		var uno := p.produzione_al_secondo_di(e).a_float()
+		var suo: float = insieme[e].a_float() if insieme.has(e) else 0.0
+		controlla(vicini(uno, suo), "%s, %s al secondo: %f da solo, %f nel giro" % [quale, e, uno, suo])
+		for k in p.generatori():
+			controlla(p.fa_l_elemento(k, e) == p.produzione_degli_elementi(k).any(func(c: Array) -> bool: return c[0] == e),
+				"%s: se il generatore %d fa %s lo dicono uguale le due funzioni" % [quale, k, e])
+	controlla(insieme.keys().all(func(e: String) -> bool: return e in R.elementi_in_ordine()), "%s: solo elementi veri" % quale)
 
 
 # ---------- il re-design dell'interfaccia (prompt 73) ----------
@@ -143,12 +206,11 @@ func prove_del_re_design() -> void:
 	p.tieni_premuto(50.0)
 	p.compra(0, p.quanti_al_massimo(0))
 	p.avanza(1.0)
-	# Il bottone spento (R-COS-834): la parte coperta e il tempo che manca, rifatti qui a mano.
+	# Il bottone spento (R-COS-834): il tempo che manca, rifatto qui a mano.
 	var prezzo := p.costo(0, 5).a_float()
 	var soldi := p.disponibile("idrogeno").a_float()
 	var al_secondo := p.produzione_al_secondo_di("idrogeno").a_float()
 	controlla(soldi < prezzo, "con 5 livelli dell'accrescimento l'idrogeno non basta")
-	controlla(vicini(p.parte_coperta(0, 5), soldi / prezzo), "la parte coperta e il disponibile sul costo")
 	controlla(vicini(p.secondi_per_pagare(0, 5), (prezzo - soldi) / al_secondo),
 		"il tempo che manca: %.3f secondi, a mano %.3f" % [p.secondi_per_pagare(0, 5), (prezzo - soldi) / al_secondo])
 	controlla(p.secondi_per_pagare(0, 0) == 0.0 or p.secondi_per_pagare(0, 1) >= 0.0, "il tempo non e mai negativo")
@@ -330,6 +392,19 @@ func prove_della_scala_grande() -> void:
 	cella.notification(Control.NOTIFICATION_RESIZED)
 	controlla(cella.mostra_la_forma_corta(), "troppo stretto: il solo tassello")
 	cella.free()
+	# Un elemento con il suo effetto nella Run (R-COS-1851): si accorcia il nome, con i puntini, e la stellina resta.
+	var con_il_segno := Stile.cella(ElencoDegliElementi.testi_della_riga("sodio", [], true)[0])
+	var lettere := TextServerManager.get_primary_interface()
+	for larga in [2000.0, 150.0, 110.0]:
+		con_il_segno.size = Vector2(larga, 40.0)
+		con_il_segno.notification(Control.NOTIFICATION_RESIZED)
+		var riga := con_il_segno._paragrafo.get_line_rid(0)
+		var fine := con_il_segno._paragrafo.get_line_width(0) + con_il_segno._larghezza_della_coda()
+		controlla(fine > 0.0 and fine <= larga, "la stellina sta nella cella larga %d: finisce a %.1f" % [larga, fine])
+		controlla((lettere.shaped_text_get_ellipsis_pos(riga) >= 0) == (larga < 2000.0), "larga %d: il nome si accorcia solo se serve" % larga)
+		for puntino in lettere.shaped_text_get_ellipsis_glyphs(riga):
+			controlla((puntino["font_rid"] as RID).is_valid(), "larga %d: i puntini hanno il loro carattere" % larga)
+	con_il_segno.free()
 	var scena := Vector2(554.0, 300.0)
 	# Un grumo preso appena entrato, in alto: la scritta di quattro righe parte dal margine e non sale.
 	var in_alto := EventiASchermo.angolo_della_scritta(Vector2(277.0, 5.0), 0.5, 120.0, 20.0, scena)

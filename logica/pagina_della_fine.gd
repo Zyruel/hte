@@ -11,8 +11,19 @@ const R := preload("res://logica/regole_capitolo_1.gd")
 
 ## La frase della prima massiccia che muore rossa (R-COS-2110, R-COS-2111).
 const FRASE_DELLA_MORTE_ROSSA := "Il gas ha ormai abbastanza metalli: la stella muore rossa."
-## Quante cose sta la fila "che cosa e uscito" (R-COS-2037).
+## Quante caselle ha la fila "che cosa e uscito", con quella che apre Tutta la run (R-COS-2420).
 const COSE_NELLA_FILA := 4
+## Le stelle del disegno del capitolo 2 (R-COS-2041), dalla piu grande.
+const STELLE_DEL_CAPITOLO_2 := [Classi.MOLTO_MASSICCIA, Classi.INTERMEDIA, Classi.NUBE_TROPPO_PICCOLA]
+## La frase della pagina di ogni capitolo che si apre (R-COS-2041).
+const FRASI_DEI_CAPITOLI := {
+	2: "Da adesso scegli la massa di ogni stella. La massa decide come finisce, e che cosa lascia.",
+	3: "Le tue stelle non sono più sole. Il compagno si sceglie con la stella, il Banco sta sotto di lei.",
+	4: "Ogni stella che muore costruisce la galassia. La sua massa decide quale parte.",
+	5: "Attorno a ogni stella resta un disco di gas e polvere. Con il bottone Disco ne fai pianeti.",
+	6: "La prossima run si gioca una volta sola: il Sole si accende, non muore, e nasce il nostro sistema.",
+	7: "La nostra galassia è piena. Da adesso la massa delle stelle scorre lungo la ragnatela che le unisce tutte.",
+	Finale.CAPITOLO: "Si apre Futuro: ogni run porta avanti l'orologio dell'universo, da oggi fino al buio."}
 const ORDINALI := ["prima", "seconda", "terza", "quarta"]
 
 ## Che cosa vola via nell'esplosione (la tabella "Ogni fine ha il suo moto", da R-COS-2020). "" e per le pagine senza
@@ -22,6 +33,10 @@ const SUPERNOVA := "supernova"
 const COLLASSO := "collasso"
 const MAGNETOROTAZIONALE := "magnetorotazionale"
 const NEBULOSA := "nebulosa"
+## Come si chiama nella pagina ogni resto, e la voce d'album che ne da il disegno; della nana bianca la voce la dice il
+## riepilogo, perche ce ne sono di piu tipi.
+const NOME_DEL_RESTO := {"stella di neutroni": "Stella di neutroni", "magnetar": "Magnetar", "buco nero": "Buco nero",
+	"nana bianca": "Nana bianca"}
 
 
 ## Il reset e gia avvenuto (R-COS-2043): la pagina si scrive nella partita, cosi il salvataggio la tiene. "stella" e
@@ -52,7 +67,7 @@ static func frasi_viste(p: Partita, frasi: Array) -> void:
 
 
 ## Vero se i nodi del tronco che la pagina aspettava sono stati presi altrove: allora il testo dice che cosa fanno
-## (R-COS-2039).
+## (R-COS-2421).
 static func tronco_preso(p: Partita, c: Dictionary) -> bool:
 	if not c.has("tronco") or not p.tronco_da_prendere().is_empty():
 		return false
@@ -70,6 +85,16 @@ static func da_mostrare(p: Partita) -> Dictionary:
 ## La pagina com'e nel salvataggio, nella forma che il disegno legge: il JSON porta la fase come numero con la
 ## virgola, e una pagina scritta prima che la stella invecchiasse dice il colore con una parola sola.
 static func aggiornata(c: Dictionary) -> Dictionary:
+	if c.is_empty():
+		return c
+	# Una pagina scritta prima dei disegni ha le righe del capitolo e non la frase (R-COS-2041).
+	var capitolo: Dictionary = c.get("capitolo", {})
+	if capitolo.has("righe"):
+		if capitolo.get("frase", "") == "":
+			capitolo["frase"] = FRASI_DEI_CAPITOLI[int(capitolo["numero"])]
+			c["tutta"] = c.get("tutta", []) + capitolo["righe"].map(func(riga): return {"tipo": "testo", "testo": riga})
+		capitolo.erase("righe")
+	c["fila"] = con_l_ultima_casella(c.get("fila", []), not c.get("tutta", []).is_empty())
 	var stella: Dictionary = c.get("stella", {})
 	if stella.is_empty():
 		return c
@@ -89,9 +114,8 @@ static func stato_della_stella(p: Partita) -> Dictionary:
 	var s := StratiDellaRun.stato_del_disegno(p)
 	var strati := []
 	for riga in s["strati"]:
-		strati.append({"acceso": bool(riga["acceso"]), "comprabile": false, "fronte": float(riga["fronte"])})
-	return {"accrescimento": {"fronte": float(s["accrescimento"]["fronte"])}, "strati": strati,
-		"cuore": float(s["cuore"]), "pieno": bool(s["pieno"]), "superficie": s["superficie"], "spessori": s["spessori"],
+		strati.append({"acceso": bool(riga["acceso"])})
+	return {"strati": strati, "cuore": float(s["cuore"]), "pieno": bool(s["pieno"]), "superficie": s["superficie"], "spessori": s["spessori"],
 		"gas": false,
 		# Con il compagno o il disco la stella nella Run e piu piccola (R-COS-1985).
 		"compagno": p.quota_del_compagno() > 0.0, "disco": p.disco.attivo}
@@ -115,7 +139,7 @@ static func dal_reset(p: Partita, r: Dictionary) -> Dictionary:
 		"strada": strada(p, r["totale_dopo"]),
 		# Una riga sola, quella del capitolo piu recente (R-COS-2034); le altre stanno in Tutta la run.
 		"riga": "" if righe.is_empty() else righe[0],
-		"capitolo": _capitolo(capitolo),
+		"capitolo": _capitolo(capitolo, p),
 		"tutta": _tutta_la_run(p, r, righe.slice(1)),
 	}
 	return c
@@ -124,7 +148,7 @@ static func dal_reset(p: Partita, r: Dictionary) -> Dictionary:
 ## Quale moto ha l'esplosione (da R-COS-2020), dal riepilogo.
 static func tipo_della_fine(r: Dictionary) -> String:
 	if r.get("classe", "") == Classi.PRIME_STELLE:
-		# La quarta delle prime stelle esplode davvero e si chiama Supernova (prompt 93).
+		# La quarta delle prime stelle esplode davvero e si chiama Supernova.
 		return DEBOLE if r["nome"] == Classi.profilo(Classi.PRIME_STELLE)["nome_del_reset"] else SUPERNOVA
 	if r.has("nana_bianca"):
 		return NEBULOSA
@@ -141,37 +165,25 @@ static func _sotto(r: Dictionary) -> String:
 	return String(Classi.profilo(r["classe"])["nome"])
 
 
-## Che cosa resta al centro e la riga sotto (R-COS-2025). "tipo" dice quale disegno, "nel_cielo" se il resto si e
-## guadagnato (R-COS-1651): senza il suo nodo la riga dice solo che cosa e successo.
+## Che cosa resta al centro e il suo nome (R-COS-2374). "tipo" dice che cosa e, "voce" di quale voce d'album e il disegno,
+## "nel_cielo" se il resto si e guadagnato (R-COS-1651). "frase" c'e solo quando non resta niente.
 static func _resto(p: Partita, r: Dictionary) -> Dictionary:
 	var fine := tipo_della_fine(r)
-	match fine:
-		DEBOLE:
-			return {"tipo": "buco nero", "nel_cielo": false, "frase": "Quasi tutto è ricaduto nel buco nero."}
-		COLLASSO:
-			return {"tipo": "buco nero", "nel_cielo": _lasciato(p, "buco nero"),
-				"frase": "Senza esplosione: tutto è ricaduto in un buco nero."}
-	if r.get("classe", "") == Classi.PRIME_STELLE:
-		return {"tipo": "", "nel_cielo": false, "frase": "La stella è esplosa tutta, ferro compreso."}
-	var tipo: String = Classi.profilo(r["classe"])["resto"]
-	var lasciato := _lasciato(p, tipo)
-	var nome := ""
-	match tipo:
-		"stella di neutroni":
-			nome = "una stella di neutroni"
-		"buco nero":
-			nome = "un buco nero"
-		"nana bianca":
-			nome = "una nana bianca"
+	if r.get("classe", "") == Classi.PRIME_STELLE and fine != DEBOLE:
+		return {"tipo": "", "voce": "", "nome": "", "nel_cielo": false, "frase": "La stella è esplosa tutta, ferro compreso."}
+	var tipo: String = "buco nero" if fine in [DEBOLE, COLLASSO] else Classi.profilo(r["classe"])["resto"]
 	if fine == MAGNETOROTAZIONALE:
-		nome = "una magnetar"
 		tipo = "magnetar"
-	var frase := ""
-	if fine == NEBULOSA:
-		frase = "Resta %s." % Nomi.voce(r["nana_bianca"]) if lasciato else "Il cuore scoperto è %s." % nome
-	else:
-		frase = "Resta %s." % nome if lasciato else "Il cuore è diventato %s." % nome
-	return {"tipo": tipo, "nel_cielo": lasciato, "frase": frase}
+	var lasciato := fine != DEBOLE and _lasciato(p, Classi.profilo(r["classe"])["resto"] if tipo == "magnetar" else tipo)
+	var voce := String(r.get("nana_bianca", voce_del_resto(tipo)))
+	return {"tipo": tipo, "voce": voce,
+		"nome": Nomi.voce(voce) if tipo == "nana bianca" and lasciato else NOME_DEL_RESTO[tipo],
+		"nel_cielo": lasciato, "frase": ""}
+
+
+## La voce d'album che da il disegno di un resto.
+static func voce_del_resto(tipo: String) -> String:
+	return "Magnetar" if tipo == "magnetar" else Classi.voce_del_resto(tipo)
 
 
 static func _lasciato(p: Partita, resto: String) -> bool:
@@ -186,8 +198,8 @@ static func _frasi(r: Dictionary) -> Array:
 	return TestiDellAlbero.RIQUADRI_DELLE_PRIME_STELLE[stadio - 1]["frasi"].map(func(f): return Nomi.nel_testo(f))
 
 
-## La fila "che cosa e uscito" (R-COS-2031, R-COS-2037): prima gli elementi nuovi, poi i processi, poi le voci nuove,
-## poi le copie. Con piu di quattro cose, la quarta dice quante ne mancano.
+## La fila "che cosa e uscito" (R-COS-2031, R-COS-2420): prima gli elementi nuovi, poi i processi, poi le voci nuove,
+## poi le copie. L'ultima casella apre Tutta la run.
 static func _fila(p: Partita, r: Dictionary) -> Array:
 	var cose := []
 	var nuovi: Array = (r.get("elementi_nuovi", []) as Array).duplicate()
@@ -198,11 +210,17 @@ static func _fila(p: Partita, r: Dictionary) -> Array:
 		cose.append({"tipo": "processo", "chiave": String(processo),
 			"nome": Nomi.nodo(EffettiDegliElementi.nome_del_processo(processo)), "sotto": "completo"})
 	cose.append_array(_voci(p, r.get("voci", [])))
-	if cose.size() > COSE_NELLA_FILA:
-		var quante := cose.size() - (COSE_NELLA_FILA - 1)
-		cose = cose.slice(0, COSE_NELLA_FILA - 1)
-		cose.append({"tipo": "altre", "chiave": "", "nome": "altre %d" % quante, "sotto": ""})
-	return cose
+	return con_l_ultima_casella(cose, true)
+
+
+## L'ultima casella della fila e la sola strada per Tutta la run (R-COS-2420): dice quante cose mancano, o "dettagli" se
+## la fila le ha gia tutte. Senza niente da aprire non c'e. Una fila che l'ha gia resta com'e.
+static func con_l_ultima_casella(cose: Array, da_aprire: bool) -> Array:
+	if not da_aprire or cose.any(func(cosa): return cosa["tipo"] == "altre"):
+		return cose
+	var mancano := maxi(cose.size() - (COSE_NELLA_FILA - 1), 0)
+	var nome := "dettagli" if mancano == 0 else "un'altra" if mancano == 1 else "altre %d" % mancano
+	return cose.slice(0, COSE_NELLA_FILA - 1) + [{"tipo": "altre", "chiave": "", "nome": nome, "sotto": ""}]
 
 
 ## Le voci degli album arrivate con il reset, una volta ciascuna: prima quelle nuove, poi le copie. Nuova se le copie
@@ -242,24 +260,18 @@ static func _contorno(a: Dictionary) -> String:
 static func premio_dell_achievement(a: Dictionary) -> String:
 	if a.has("metallicita"):
 		return "+%s di metallicità spendibile" % a["metallicita"].testo()
-	if a.has("passo"):
-		# Gli achievement dei tocchi sugli eventi (R-GEN-180): un passo che resta.
-		return "un passo in più, per sempre, sulla garanzia di " + Nomi.voce(a["evento"])
-	if a.has("idrogeno"):
-		return "alla run dopo una scorta di %s: %s" % [Nomi.elemento("idrogeno"), a["idrogeno"].testo()]
+	if a.has("evento"):
+		# Gli achievement dei tocchi sugli eventi: il bonus per sempre (R-GEN-549).
+		return "+%d%% %s, dalla run dopo e per sempre" % [roundi(BonusDegliEventi.VALORE * 100.0),
+			BonusDegliEventi.a_che_cosa(BonusDegliEventi.cosa_della_voce(a["evento"]))]
 	if a.has("copie"):
 		return "una copia in più di " + "; ".join(a["copie"].map(func(v): return Nomi.voce(v)))
 	if a.has("album"):
 		# Un album al 100% (R-COS-1084): il premio e cosmetico e non e ancora deciso (scelta di design della 9b-16).
 		return "tutte le voci dell'album %s. Il suo premio arriva nel gioco più avanti" % a["album"]
-	var parti := []
-	for e in R.elementi_in_ordine():
-		if a["scorta"].has(e):
-			parti.append("%s: %s" % [Nomi.elemento(e), a["scorta"][e].testo()])
-	if parti.is_empty():
-		# La fusione del silicio da solo ferro, che non paga nessun generatore: la scorta e vuota.
-		return "nessuna scorta, perché " + Nomi.elemento("ferro") + " non paga nessun generatore"
-	return "alla run dopo una scorta di " + "; ".join(parti)
+	# Un gruppo di risorse (R-COS-2306).
+	return "+%d%% alla %s, per sempre" % [roundi(Achievement.BONUS_DEL_GRUPPO * 100.0),
+		Nomi.generatore_breve(int(a.get("generatore", 2)))]
 
 
 ## Le righe dei capitoli dal 4 in poi (R-COS-2034), dalla piu recente: orologio, ragnatela, decadimento, disco,
@@ -293,24 +305,25 @@ static func righe_dei_capitoli_successivi(r: Dictionary, p: Partita) -> Array:
 
 
 ## La pagina del capitolo che si apre (R-COS-2041), o vuota.
-static func _capitolo(n: int) -> Dictionary:
+static func _capitolo(n: int, p: Partita) -> Dictionary:
 	if n == 0:
 		return {}
 	var finale := n == Finale.CAPITOLO
 	return {"numero": n,
+		# Nel disegno del capitolo 2 la stella non ancora comprata e spenta (R-COS-2463).
+		"stelle": STELLE_DEL_CAPITOLO_2.filter(p.classe_aperta) if n == 2 else [],
 		"sopra": "Si apre il finale" if finale else "Si apre il capitolo %d" % n,
 		"nome": Classi.NOMI_DEI_CAPITOLI[n],
-		# Per il capitolo 2 una frase e il disegno delle tre masse; gli altri hanno le righe di prima.
-		"frase": "Da adesso scegli la massa di ogni stella. La massa decide come finisce, e che cosa lascia." if n == 2 else "",
-		"righe": [] if n == 2 else righe_del_capitolo(n)}
+		# Una frase; il resto lo dice il disegno (scene_dei_capitoli.gd), e le righe stanno in Tutta la run.
+		"frase": FRASI_DEI_CAPITOLI[n]}
 
 
-## Il foglio Tutta la run (R-COS-2026, R-COS-2029, R-COS-2035, R-COS-2036): tutto cio che il riepilogo di prima diceva
+## Il foglio Tutta la run (R-COS-2419, R-COS-2029, R-COS-2035, R-COS-2036): tutto cio che il riepilogo di prima diceva
 ## e la pagina non mostra. Una lista di blocchi, ognuno con il suo "tipo".
 static func _tutta_la_run(p: Partita, r: Dictionary, altre_righe: Array) -> Array:
 	var fine_vita: String = r["elemento_della_fine"]
 	var righe := [["Run", str(int(r["numero_run"]))],
-		["Vita della stella", "%s minuti" % _decimale(r["minuti"])],
+		["Vita della stella", durata(r["minuti"])],
 		["%s prodotto" % Nomi.numero(fine_vita), r["prodotto_della_fine"].testo()]]
 	if r.has("crescita_del_nucleo"):
 		righe.append(["Nucleo cresciuto", "%s%%" % _decimale(r["crescita_del_nucleo"] * 100.0)])
@@ -330,12 +343,11 @@ static func _tutta_la_run(p: Partita, r: Dictionary, altre_righe: Array) -> Arra
 		var t: Dictionary = TestiDellAlbero.RIQUADRI_DELLE_PRIME_STELLE[stadio - 1]
 		blocchi.append({"tipo": "titolo", "testo": t["titolo"]})
 		testo.call(Nomi.nel_testo(t["testo"]))
-	if int(r.get("capitolo_nuovo", 0)) == 2:
-		for riga in righe_del_capitolo(2):
-			testo.call(riga)
+	for riga in righe_del_capitolo(int(r.get("capitolo_nuovo", 0)), p):
+		testo.call(riga)
 	for riga in altre_righe:
 		testo.call(riga)
-	# La run dopo e la run del Sole (R-COS-606): la stella non si sceglie.
+	# La run dopo e la run del Sole (R-COS-2285): la stella non si sceglie.
 	if r.get("prossima_run_del_sole", false):
 		testo.call("La prossima run è la run del Sole: si gioca una volta sola, con la stella di massa intermedia.")
 	# Il compagno della run e le sue novae (R-COS-563, R-COS-564).
@@ -347,11 +359,12 @@ static func _tutta_la_run(p: Partita, r: Dictionary, altre_righe: Array) -> Arra
 		if r.get("pacchetto_della_ia", 0) > 0:
 			del_banco += " Il suo pacchetto entra ora: metallicità +%d." % r["pacchetto_della_ia"]
 		testo.call(del_banco)
-	# La spinta della Fusione con una galassia nana che vale dalla run nuova (R-COS-1323).
-	if r.get("spinta_in_attesa", 0) > 0:
-		var x := "×" + _decimale(Banco.SPINTA)
-		testo.call("La spinta della Fusione: la prossima run produce %s%s." % [x,
-			", e anche quella dopo" if r["spinta_in_attesa"] > 1 else ""])
+	# Il bonus delle Fusioni con una galassia nana preso con questa run (R-COS-2308).
+	if r.get("bonus_delle_fusioni", 0.0) > 0.0:
+		# Il Sole non ha generatori: il bonus conta nelle run di stella dopo (R-COS-2305).
+		testo.call("Le Fusioni con una galassia nana: %sla stella produce il %s%% in più, per sempre." % [
+			"dopo la run del Sole " if r.get("prossima_run_del_sole", false) else "",
+			_decimale(r["bonus_delle_fusioni"] * 100.0).trim_suffix(",0")])
 	# La nebulosa planetaria: la nana bianca che resta e la cattura lenta della run.
 	if r.has("nana_bianca"):
 		testo.call("Resta: %s." % Nomi.voce(r["nana_bianca"]))
@@ -366,7 +379,7 @@ static func _tutta_la_run(p: Partita, r: Dictionary, altre_righe: Array) -> Arra
 	# Cio che le righe della tavola hanno dato in piu (R-COS-771).
 	if not r.get("dalle_righe", {}).is_empty():
 		blocchi.append(_tabella("In più dalle righe della tavola:", "In più", r["dalle_righe"]))
-	# La fila della pagina ne tiene quattro: qui ci sono tutti (R-COS-2037).
+	# La fila della pagina ne tiene tre: qui ci sono tutti (R-COS-2420).
 	var nuovi: Array = (r.get("elementi_nuovi", []) as Array).duplicate()
 	if not nuovi.is_empty():
 		nuovi.sort_custom(func(a, b): return Nomi.protoni(a) < Nomi.protoni(b))
@@ -397,9 +410,9 @@ static func _tabella(titolo: String, testa: String, elementi: Dictionary) -> Dic
 
 ## La chiusura della run del Sole (R-COS-612): la durata, i corpi nati, la galassia, la Vita e la strada.
 static func dalla_run_del_sole(p: Partita, r: Dictionary) -> Dictionary:
-	var righe := [["Run", str(int(r["numero_run"]))], ["Durata", "%s minuti" % _decimale(r["minuti"])]]
+	var righe := [["Run", str(int(r["numero_run"]))], ["Durata", durata(r["minuti"])]]
 	if r["completata"]:
-		righe.append(["Completata al minuto", _decimale(r["minuti_al_completamento"])])
+		righe.append(["Completata dopo", durata(r["minuti_al_completamento"])])
 	var tutta := [{"tipo": "righe", "righe": righe}]
 	var testo := func(frase: String): tutta.append({"tipo": "testo", "testo": frase})
 	if not r.get("corpi", []).is_empty():
@@ -418,7 +431,7 @@ static func dalla_run_del_sole(p: Partita, r: Dictionary) -> Dictionary:
 		vita = "Il Sistema Solare e gli elementi della biologia ci sono: qui si aprirebbe la Vita, il mondo dopo il Cosmo. Nel gioco arriva più avanti."
 	return {"tipo": "sole", "fine": "", "titolo": "Run del Sole", "sotto": "Il Sistema Solare", "guadagno": "",
 		"resto": {"tipo": "", "nel_cielo": false, "frase": ""}, "disegno": "Sole", "frasi": frasi,
-		"fila": _voci(p, r.get("corpi", [])).slice(0, COSE_NELLA_FILA), "achievement": {},
+		"fila": con_l_ultima_casella(_voci(p, r.get("corpi", [])), true), "achievement": {},
 		"strada": strada(p, r["totale_dopo"]), "riga": vita, "capitolo": {}, "tutta": tutta}
 
 
@@ -428,8 +441,7 @@ static func dalla_nube(p: Partita) -> Dictionary:
 	var copie := p.album.copie_di("Nana bruna")
 	return {"tipo": "nube", "fine": "", "titolo": Classi.NUBE["nome"], "sotto": "", "guadagno": "",
 		"resto": {"tipo": "", "nel_cielo": false, "frase": ""}, "disegno": "Nana bruna",
-		"frasi": ["Il %s ha brillato per un attimo, ma la nube è troppo piccola: la fusione dell'idrogeno non è partita."
-			% Nomi.voce("Deuterio"), "Niente reset e niente metallicità."],
+		"frasi": [Nomi.nel_testo("Il Deuterio ha brillato per un attimo, ma la nube è troppo piccola: la fusione dell'idrogeno non è partita."), "Niente reset e niente metallicità."],
 		"fila": [{"tipo": "voce" if copie <= 1 else "copia", "chiave": "Nana bruna", "nome": Nomi.voce("Nana bruna"),
 			"sotto": "nell'album" if copie <= 1 else "×%d nell'album" % copie}],
 		"achievement": {}, "strada": {}, "riga": "", "capitolo": {}, "tutta": [], "stella": {}}
@@ -437,30 +449,31 @@ static func dalla_nube(p: Partita) -> Dictionary:
 
 # ---------- i bottoni ----------
 
-## I bottoni della pagina, adesso (R-COS-2039, R-COS-2040): cambiano quando il giocatore prende il tronco o compra.
-## Ognuno: {"azione", "testo", "sotto", "veste" ("arancio", "avorio", "blu" o "testo"), "pallino"}.
+## I bottoni della pagina, adesso (R-COS-2421, R-COS-2422): cambiano quando il giocatore prende il tronco o compra.
+## Ognuno: {"azione", "testo", "sotto", "veste" ("arancio", "avorio" o "blu"), "pallino"}.
 static func bottoni(p: Partita, c: Dictionary) -> Array:
 	if c.get("tipo", "") == "nube":
 		return [_bottone("nuova", "Scegli la stella", "avorio")]
 	var tronco := p.tronco_da_prendere()
-	# Con un nodo del tronco da prendere il bottone e uno solo (R-COS-2039): la stella nuova aspetta il tronco
+	# Con un nodo del tronco da prendere il bottone principale e uno solo (R-COS-2421): la stella nuova aspetta il tronco
 	# (R-COS-1768). Se la metallicita non bastasse, i bottoni restano quelli di sempre, e il primo tap della run nuova
 	# prende il tronco (R-COS-1769): cosi la partita non resta ferma.
 	if not tronco.is_empty() and p.puo_prendere_il_tronco():
-		return [_bottone("tronco", _nome_del_bottone_del_tronco(tronco), "arancio",
-				"costa %s, ne hai %s" % [str(p.costo_del_tronco()), p.metallicita_spendibile.testo()]),
-			_bottone("albero", "Guarda prima l'albero", "testo")]
+		return [_bottone("albero", "Guarda l'albero", "blu"),
+			_bottone("tronco", _nome_del_bottone_del_tronco(tronco), "arancio",
+				"costa %s, ne hai %s" % [str(p.costo_del_tronco()), p.metallicita_spendibile.testo()])]
 	var comprabile := qualcosa_da_comprare(p)
 	var albero := _bottone("albero", "Spendi nell'albero", "avorio" if comprabile else "blu",
 		"hai %s di metallicità" % p.metallicita_spendibile.testo())
 	var nuova := _bottone("nuova", "Run del Sole" if p.e_la_run_del_sole else "Nuova stella",
 		"blu" if comprabile else "avorio")
-	var bottoni_ := [albero, nuova] if comprabile else [nuova, albero]
+	# I posti sono fissi, l'albero a sinistra e la stella nuova a destra: il principale lo dice il colore.
+	var bottoni_ := [albero, nuova]
 	# Dal capitolo 3 il banco sta accanto a Nuova stella: una ricetta fatta qui e della run nuova (R-COS-934).
 	if Banco.aperto(p):
 		var banco := _bottone("banco", "Banco", "blu")
 		banco["pallino"] = p.banco.una_si_puo_fare(p)
-		bottoni_.insert(bottoni_.find(nuova) + 1, banco)
+		bottoni_.insert(1, banco)
 	return bottoni_
 
 
@@ -586,9 +599,9 @@ static func frase_della_strada(p: Partita, totale: NumeroGrande) -> String:
 		return "Capitolo 4, Generazioni e galassia: %s, e alla metallicità totale %d." % [
 			kilonova, int(Classi.SOGLIA_DEL_CAPITOLO_4)]
 	if p.capitolo() < 2:
-		# Con l'albero degli elementi il capitolo 2 si apre con il nodo della stella molto massiccia (R-COS-1450).
-		return "Capitolo 2, Destini stellari: con %s nell'albero, dalla metallicità totale %d." % [
-			Nomi.nodo("Stella molto massiccia"), int(Classi.SOGLIA_DEL_CAPITOLO_2)]
+		# Con l'albero degli elementi il capitolo 2 si apre con il nodo della prima stella comprata (R-COS-2456).
+		return "Capitolo 2, Destini stellari: con %s o %s nell'albero, dalla metallicità totale %d." % [
+			Nomi.nodo("Stella di massa intermedia"), Nomi.nodo("Stella molto massiccia"), int(Classi.SOGLIA_DEL_CAPITOLO_2)]
 	var mancano: Array = Classi.resti_che_mancano(p.album).map(func(v): return Nomi.voce(v))
 	var parti := []
 	if not mancano.is_empty():
@@ -603,42 +616,47 @@ static func frase_della_strada(p: Partita, totale: NumeroGrande) -> String:
 
 # ---------- le righe dei capitoli che si aprono (R-COS-744) ----------
 
-## Che cosa porta il capitolo "n", riga per riga: la pagina del capitolo che si apre e l'albero le mostrano.
-static func righe_del_capitolo(n: int) -> Array:
+## Che cosa porta il capitolo "n", riga per riga: stanno in Tutta la run, e dal 3 anche nell'annuncio
+## dell'albero. Le stelle del capitolo 2 si comprano una per una: "p" serve a dire solo quelle comprate.
+static func righe_del_capitolo(n: int, p: Partita = null) -> Array:
 	match n:
 		2:
-			# La nube troppo piccola arriva con la terza sessione del prompt 75 (R-GEN-356).
-			return ["A ogni nuova stella scegli la sua massa: la massa decide come finisce e che cosa lascia.",
-				"Si apre la stella molto massiccia: uno sprint che lascia un buco nero.",
-				"Si apre la stella di massa intermedia: una run lenta che lascia una nana bianca e, con la cattura lenta di neutroni, elementi nuovi.",
-				"Tra le stelle da scegliere c'è anche la nube troppo piccola: non si accende, e lascia una nana bruna."]
+			var righe := ["A ogni nuova stella scegli la sua massa: la massa decide come finisce e che cosa lascia."]
+			var stelle := {
+				Classi.MOLTO_MASSICCIA: "Si apre la stella molto massiccia: uno sprint che lascia un buco nero.",
+				Classi.INTERMEDIA: "Si apre la stella di massa intermedia: una run lenta che lascia una nana bianca e, con la cattura lenta di neutroni, elementi nuovi.",
+				Classi.NUBE_TROPPO_PICCOLA: "Tra le stelle da scegliere c'è anche la nube troppo piccola: non si accende, e lascia una nana bruna."}
+			for classe in stelle:
+				if p.classe_aperta(classe):
+					righe.append(stelle[classe])
+			return righe
 		3:
 			# Il posto "compagno" e le novae (R-COS-260), il banco, la binaria a raggi X, la Supernova
-			# magnetorotazionale e il Lampo gamma (R-COS-941, prompt 78).
+			# magnetorotazionale e il Lampo gamma (R-COS-941).
 			return [Nomi.nel_testo("Accanto alla stella c'è un posto per un compagno: un resto dell'album, che prende un decimo del suo idrogeno."),
 				Nomi.nel_testo("Una nana bianca al posto lo brucia in novae che si ripetono, e non si consuma: ogni nova lascia litio, con una sua copia, e una voce nuova."),
 				"Il compagno si sceglie in Scegli la stella, insieme alla stella.",
-				"In alto a sinistra della stella c'è il banco: due stelle di neutroni fanno una kilonova, e dalla metallicità totale %d due nane bianche fanno una supernova di tipo Ia. Una ricetta per run." % int(Banco.SOGLIA_DELLA_IA),
+				"In basso a sinistra, sotto la stella, c'è il bottone Banco: due stelle di neutroni fanno una kilonova, e dalla metallicità totale %d due nane bianche fanno una supernova di tipo Ia. Una ricetta per run." % int(Banco.SOGLIA_DELLA_IA),
 				"Una stella di neutroni accanto alla stella molto massiccia le prende gas: è la binaria a raggi X.",
 				"Con il nodo Rotazione la stella massiccia può finire, per caso, in una supernova magnetorotazionale, che lascia una magnetar.",
-				"Dopo ogni kilonova passa un lampo gamma con la sua onda gravitazionale: dura un istante, toccalo."]
+				"Dopo ogni kilonova passa un lampo gamma con la sua onda gravitazionale: toccalo."]
 		4:
 			return ["Le stelle che muoiono costruiscono la galassia, in tre parti: il Disco lo nutre la stella massiccia, Ammassi e alone la stella di massa intermedia, il Centro la stella molto massiccia.",
 				"Il censimento galattico le conta dalla prima stella: sta in cima all'album Galassia, che si apre ora, e ogni parte dà le sue voci.",
 				"Alle soglie della metallicità totale arrivano le stelle povere e poi quelle ricche di metalli.",
 				"Ogni strato dell'album Galassia trattiene più metalli: il reset dà più metallicità.",
 				Nomi.nel_testo("A ogni reset di una stella che non è di massa intermedia, le stelle piccole della galassia fanno la loro cattura lenta: stronzio, ittrio, zirconio, bario e piombo nella Tavola."),
-				"Al banco: il buco nero centrale, con tanti buchi neri della stella molto massiccia, e la fusione con una piccola galassia, che dà una spinta alla run dopo.",
-				"Lontano, sotto la fascia della galassia, passa a volte una piccola galassia in arrivo: dura un istante, toccala. Ogni tocco dà una piccola galassia in orbita, per la fusione.",
+				"Al banco: il buco nero centrale, con tanti buchi neri della stella molto massiccia, e la fusione con una piccola galassia, che fa produrre di più la stella, per sempre.",
+				"Lontano, sotto la fascia della galassia, passa a volte una piccola galassia in arrivo: toccala. Ogni tocco dà una piccola galassia in orbita, per la fusione.",
 				"Nell'albero ci sono i nodi del capitolo 4."]
 		5:
 			return ["Quando la stella si accende resta un disco di gas e polvere: la polvere cresce con la metallicità totale.",
-				"Nel pannello c'è la scheda Disco: la zona calda e la zona fredda si comprano con la polvere, e fanno crescere il nucleo di un pianeta.",
+				"In basso a destra, sotto la stella, c'è il bottone Disco: la zona calda e la zona fredda si comprano con la polvere, e fanno crescere il nucleo di un pianeta.",
 				"Il gas del disco finisce presto: i pianeti di gas crescono solo finché c'è. Attorno alla stella di massa intermedia dura di più.",
 				"Al reset ogni zona dà il pianeta del gradino più alto raggiunto dal suo nucleo. L'album Pianeti si apre ora.",
 				"Con un resto al posto del compagno il disco fa meno polvere, ma i suoi pianeti girano attorno a due stelle. Ora anche la pulsar e il buco nero possono stare al posto.",
 				Nomi.nel_testo("Ogni strato dell'album Pianeti pesa di più ferro, ossigeno, silicio e magnesio nella Tavola."),
-				"Quando il gas è finito, sul disco si accende a volte una nube di polvere: è uno scontro nel disco, dura un istante, toccala. Dà polvere e un disco di polvere e ghiaccio.",
+				"Quando il gas è finito, sul disco si accende a volte una nube di polvere: è uno scontro nel disco. Toccala. Dà polvere e un disco di polvere e ghiaccio.",
 				"Nell'albero ci sono i nodi del capitolo 5."]
 		6:
 			return ["La prossima run è la run del Sole: una run sola, guidata, in cui nasce il nostro sistema. Il Sole si accende e non muore.",
@@ -694,7 +712,8 @@ static func riga_dell_orologio(f: Dictionary) -> String:
 
 
 ## La riga della mappa nel riepilogo: quanto e scorso, su quale filamento, che cosa si e acceso. A mappa ferma (dalla
-## decade 11) i filamenti non portano niente, e la riga dice solo quanto e caduto sui nodi gia accesi (R-COS-1837).
+## decade 11) i filamenti non portano niente, e la riga dice solo quanto e caduto sui nodi gia accesi (R-COS-1837). Con uno
+## Scontro preso dice anche quanta massa ha spinto sugli ammassi (R-COS-304).
 static func riga_della_ragnatela(g: Dictionary) -> String:
 	var testo := "La ragnatela: sono scorse %s masse solari" % NumeroGrande.da(float(g["flusso"])).testo()
 	if g.get("mappa_ferma", false):
@@ -710,6 +729,10 @@ static func riga_della_ragnatela(g: Dictionary) -> String:
 			testo += ", metà sul filamento %s · %s" % [String(Ragnatela.NOMI_DEI_NODI[f[0]]).trim_prefix("Nodo "),
 				String(Ragnatela.NOMI_DEI_NODI[f[1]]).trim_prefix("Nodo ")]
 		testo += "."
+	# Una fine salvata da una versione di prima non ha la spinta.
+	var spinta := float(g.get("spinta_dello_scontro", 0.0))
+	if spinta > 0.0:
+		testo += " Lo %s ha portato %s masse solari ai nodi che brillano." % [Nomi.voce(Ragnatela.SCONTRO), NumeroGrande.da(spinta).testo()]
 	var accese: Array = (g["voci"] as Array).filter(func(v): return v in [Ragnatela.GRUPPO_LOCALE, Ragnatela.FILAMENTO,
 		Ragnatela.GRANDE_ATTRATTORE, Ragnatela.AMMASSO, Ragnatela.LANIAKEA])
 	if not accese.is_empty():
@@ -753,6 +776,11 @@ static func eta_in_parole(anni: float) -> String:
 	if anni >= 1e6:
 		return "%s milioni di anni" % _decimale(anni / 1e6)
 	return "%s anni" % _decimale(anni)
+
+
+## Quanto e durata una run: in minuti, e da due ore in su in ore, perche quella del Sole dura giorni.
+static func durata(minuti: float) -> String:
+	return "%s minuti" % _decimale(minuti) if minuti < 120.0 else "%s ore" % _decimale(minuti / 60.0)
 
 
 static func _decimale(x: float) -> String:

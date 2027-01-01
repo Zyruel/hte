@@ -9,6 +9,19 @@ extends RefCounted
 
 ## Dalla piu recente alla piu vecchia. "voci" sono frasi brevi, una per cambiamento.
 const VERSIONI := [
+	{"versione": "1.0.0-alpha.5", "data": "2027-01-01", "voci": [
+		"Su Android il gesto indietro non chiude più il gioco: chiude la scheda o la finestra aperta.",
+		"Tutto il gioco ha un disegno nuovo: la stella, l'albero scavato nella roccia, la Tavola, gli album, il Banco e la fine della run.",
+		"Tocca l'immagine di una voce o di un elemento: fa ciò che rappresenta. Le schede degli album sono riscritte, e spiegano il perché delle cose.",
+		"Gli eventi sulla stella arrivano uno per volta e restano circa 3 secondi: se non li tocchi sono persi, finché non compri il nodo che li raccoglie da solo. Questo nodo ora ha un livello solo: se avevi tutti i livelli di prima ce l'hai già, se ne avevi alcuni la metallicità ti è tornata.",
+		"I premi che valevano solo per la run dopo ora sono bonus per sempre. Valgono anche le Fusioni che hai già fatto, al posto della spinta che aspettava.",
+		"Nel disco i pianeti crescono più piano man mano che la metallicità sale, e la run del Sole dura di più. Quelle già in corso continuano.",
+		"La stella si scalda scorrendo il dito sul suo bordo, e il gas segue il dito. La Pulsazione non c'è più: la metallicità spesa ti è tornata.",
+		"Ci sono due automatismi nuovi: la Cattura lenta automatica e la Stella dopo automatica, che fa partire la run nuova da sola. Ognuno si accende e si spegne.",
+		"Un elemento si compra dopo la cosa che migliora, e il capitolo 2 si apre già con la prima delle sue due stelle.",
+		"Il capitolo 7 è più vicino: il censimento galattico deve arrivare a 3.960 masse solari, non più a 8.110. Se eri già a metà strada, il censimento basta.",
+		"Le scritte hanno un carattere nuovo, più stretto. È Barlow Semi Condensed, del Barlow Project, con licenza SIL Open Font License 1.1.",
+	]},
 	{"versione": "1.0.0-alpha.4", "data": "2026-12-26", "voci": [
 		"La stella è in 3D: la guardi da fuori, scendi tra i suoi strati per comprare e la vedi cambiare mentre invecchia.",
 		"L'albero è una discesa dentro la stella, dagli strati fino all'esplosione, e tocca un nodo per la sua scheda.",
@@ -268,7 +281,7 @@ const VERSIONI := [
 		"Le liste scorrono anche se il dito parte da un bottone o da un riquadro: Scegli la stella, i generatori, la Tavola, gli album e l'albero. Un tocco preme il bottone, un trascinamento fa scorrere e non preme niente.",
 	]},
 	{"versione": "prototipo 2.2.2", "data": "2026-11-23", "voci": [
-		"Il capitolo 2 è completo. In Scegli la stella c'è la nube troppo piccola: la comprimi per pochi secondi, brilla il deuterio, ma la fusione non parte e resta una stella mancata. Niente reset e niente metallicità.",
+		"Il capitolo 2 è completo. In Scegli la stella c'è la nube troppo piccola: la comprimi per pochi secondi, brilla il Deuterio, ma la fusione non parte e resta una stella mancata. Niente reset e niente metallicità.",
 		"Alla metallicità totale 40 arriva la nana rossa. Da lì, con la stella accesa, a volte una piccola stella rossa lontana ha un lampo: toccalo e avrai la sua voce e un'altra copia della nana rossa. Dura un istante, e ogni volta che lo manchi dura un po' di più.",
 		"Le righe della Tavola del capitolo 2 agiscono: aiutano la cattura lenta e gli altri elementi della stella di massa intermedia. Con il {10} allo strato 2 e il {38} nella Tavola, la stella massiccia lascia un filo di {29}, {30}, {31}, {32}, {33}, {37} e {38}, e il {10|22}.",
 		"Quando lo {40} arriva al livello 5 si apre la porta del suo picco: la cattura lenta comincia a dare {41}, {42} e {44}. Più avanti si aprono le porte del {56} e del {82}.",

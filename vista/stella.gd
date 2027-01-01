@@ -1,12 +1,11 @@
 class_name Stella
 extends Node3D
-## La stella del Plastico (R-GEN-334) quando non e quella della Run, da sola al centro della sua scena, vista a 3/4, su
-## un fondo blu notte: la nube dell'innesco che gira, la nube troppo piccola con il suo bagliore e il Sole della run del
-## Sole. La stella accesa delle altre run e il solido di StellaSolida (stella_solida.gd, R-COS-1991).
+## La nube da cui nasce la stella della Run, da sola al centro della sua scena e vista a 3/4: la nube dell'innesco che
+## gira, la nube troppo piccola con il suo bagliore, e il Sole della run del Sole. La stella accesa delle altre run e il
+## solido di StellaSolida (stella_solida.gd, R-COS-1991).
 ##
-## Le facce hanno un colore pieno scelto quando si costruisce la forma, in base a quanto guardano verso una luce finta:
-## niente luci vere da calcolare, il modo piu leggero di disegnare (R-GEN-320). I colori vengono dalle tavole di stile
-## (mockup/hte_tavole_stile.html, Plastico).
+## La nube e gas: nuvole morbide, senza facce (GasInVolo). Il Sole e il modello dell'album. Niente luci vere da
+## calcolare, il modo piu leggero di disegnare (R-GEN-320).
 
 ## Si anima solo quando si vede: con l'elenco degli elementi aperto sopra si ferma, e la scena non
 ## si ridisegna.
@@ -18,19 +17,12 @@ var al_posto_la_solida := false:
 		if _camera != null:
 			_camera.current = not valore
 
-## Il carattere Morbido (R-COS-1675): la nube liscia, con i vertici tutti alla stessa distanza dal centro,
-## invece che scabra. Vale anche per il suo bagliore e per il Sole della run del Sole, fatti con lo stesso poliedro.
-## Morbido, scelta di design su un foglio di prova. Si legge quando la stella si costruisce; l'opzione di
-## prova --stella-morbida= la cambia (opzioni_di_prova.gd).
-static var nube_morbida := true
-
 const FONDO := Color("#05070d")
 ## I colori stanno con quelli di tutti gli oggetti (colori_degli_oggetti.gd): la stella qualunque, la molto massiccia,
 ## la nube dell'innesco, gli elementi e il bagliore del deuterio della nube troppo piccola (R-COS-224).
 const COLORI_DELLA_STELLA := ColoriDegliOggetti.STELLA
 const COLORI_DELLA_STELLA_AZZURRA := ColoriDegliOggetti.STELLA_AZZURRA
-const COLORI_DELLA_NUBE := ColoriDegliOggetti.NUBE
-const COLORI_DEGLI_ELEMENTI := ColoriDegliOggetti.ELEMENTI
+const COLORI_DELLA_NUBE := ColoriDegliOggetti.GAS_DELLA_NUBE
 const COLORI_DEL_BAGLIORE := ColoriDegliOggetti.STELLA_NANA_BRUNA
 ## Da dove arriva la luce finta: dall'alto, da sinistra e un po' da davanti.
 const LUCE := PezziDelleImmagini.LUCE
@@ -40,9 +32,6 @@ const RAGGIO_DELLA_STELLA := 2.1
 ## fuori da lei.
 const RAGGIO_DELLA_NUBE := 1.45
 const NUBE_ALL_INIZIO := 1.35
-## Di quanto si stringe la stella nel momento piu stretto della Pulsazione: un ventesimo (R-COS-813). La leggono il
-## solido (stella_solida.gd) e l'anello che si chiude (tocco_a_schermo.gd), che finisce sul bordo della stella stretta.
-const STRETTA_DELLA_PULSAZIONE := 0.05
 ## Con le animazioni ridotte (R-GEN-458) quante volte al secondo gira la nube: ogni passo fa ridisegnare la scena, quindi
 ## pochi passi consumano meno batteria (R-GEN-320). Numero del prototipo.
 const PASSI_AL_SECONDO := 15.0
@@ -53,12 +42,20 @@ var _perno := Node3D.new()
 ## piu piccolo della stella delle altre run, perche nella scena ci stia il sistema.
 ## Licenza: il Sole vero e molto piu piccolo delle orbite, e gira in circa un mese; la misura e la velocita sono del gioco.
 const SCALA_DEL_SOLE := 0.42
+const GRANDEZZA_DEL_SOLE := SCALA_DEL_SOLE * RAGGIO_DELLA_STELLA / ImmaginiDeiCorpi.RAGGIO_DEL_SOLE
 const GIRO_DEL_SOLE := 0.3   # radianti al secondo
-var _sole := MeshInstance3D.new()
+## Fin dove si allarga il gas del Sole appena nato: la sua scena e bassa, e piu largo si taglierebbe al bordo.
+const GAS_DEL_SOLE := 1.15
+var _sole := Node3D.new()
 var _e_il_sole := false
 var _nube := MeshInstance3D.new()
 var _bagliore := MeshInstance3D.new()
 var _accesa := false
+## Il Sole che nasce dalla nube: da quanti secondi, e quanto era grande la nube.
+var _nascita := NascitaDellaStella.DURATA
+var _nube_alla_nascita := 1.0
+var _arrivo := Vector2.INF
+var _quanto_all_arrivo := 1.0
 ## L'angolo della camera, in gradi, sul lato piu corto della scena (R-COS-1912).
 const ANGOLO_DELLA_CAMERA := 40.0
 var _camera: Camera3D
@@ -93,16 +90,16 @@ func _ready() -> void:
 
 	# La nube dell'innesco gira attorno al perno.
 	add_child(_perno)
-	_nube.mesh = _poliedro(RAGGIO_DELLA_NUBE, COLORI_DELLA_NUBE, 11)
+	_nube.mesh = GasInVolo.nube(RAGGIO_DELLA_NUBE, COLORI_DELLA_NUBE, 11)
 	_perno.add_child(_nube)
 	# Il bagliore della nube troppo piccola: la stessa nube, di rosso cupo, al posto dell'altra.
-	_bagliore.mesh = _poliedro(RAGGIO_DELLA_NUBE, COLORI_DEL_BAGLIORE, 11)
+	_bagliore.mesh = GasInVolo.nube(RAGGIO_DELLA_NUBE, COLORI_DEL_BAGLIORE, 11)
 	_bagliore.visible = false
 	_perno.add_child(_bagliore)
 
-	# Il Sole della run del Sole: la stessa tavolozza della stella, intero, a facce.
-	_sole.mesh = _poliedro(RAGGIO_DELLA_STELLA, COLORI_DELLA_STELLA, 5)
-	_sole.scale = Vector3.ONE * SCALA_DEL_SOLE
+	# Il Sole della run del Sole: lo stesso dell'album, con la grana e i getti ad arco.
+	_sole.add_child(ImmagineDellaVoce.modello(FormeDelleVoci.della_voce("Sole")))
+	_sole.scale = Vector3.ONE * GRANDEZZA_DEL_SOLE
 	_sole.visible = false
 	add_child(_sole)
 
@@ -110,6 +107,7 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if not animata or al_posto_la_solida:
 		return
+	_avanza_la_nascita(delta)
 	# Il Sole gira a ogni fotogramma: e la scena viva della run del Sole (scelta di design, "Isometrica fluida").
 	if _accesa:
 		if _e_il_sole:
@@ -152,6 +150,72 @@ func centro_e_raggio_a_schermo() -> Array:
 	return [centro, centro.distance_to(di_lato)]
 
 
+## La nube come si vede adesso, per la stella che nasce da lei (R-COS-2412): la mesh, il centro e il raggio nella finestra
+## in 3D, e come e girata verso la camera.
+func nube_a_schermo() -> Dictionary:
+	var misura := centro_e_raggio_a_schermo()
+	return {"mesh": _nube.mesh, "centro": misura[0],
+		"raggio": float(misura[1]) * RAGGIO_DELLA_NUBE * _nube.scale.x / RAGGIO_DELLA_STELLA,
+		"girata": _camera.global_transform.basis.inverse() * _perno.basis}
+
+
+## Il Sole della run del Sole si accende dalla nube, nello stesso modo.
+func fai_nascere_il_sole() -> void:
+	_nascita = 0.0
+	_arrivo = Vector2.INF
+	_nube_alla_nascita = _nube.scale.x
+	_nube.material_override = _nube.mesh.surface_get_material(0).duplicate()
+
+
+func sta_nascendo() -> bool:
+	return _nascita < NascitaDellaStella.DURATA
+
+
+func nascita() -> float:
+	return _nascita
+
+
+## Dove finisce il Sole che nasce, in pixel di questa scena, e quanto piu piccolo: la sua scena si accorcia (principale.gd).
+func va_verso(punto: Vector2, quanto: float) -> void:
+	_arrivo = punto
+	_quanto_all_arrivo = quanto
+
+
+## Sposta la nube e il Sole verso l'arrivo mentre la nube si stringe. Restituisce quanto sono piu piccoli li.
+func _vai_verso_l_arrivo() -> float:
+	if _arrivo == Vector2.INF:
+		return 1.0
+	var parte := smoothstep(0.0, NascitaDellaStella.STRETTA, _nascita)
+	var qui := centro_e_raggio_a_schermo()
+	var un_pixel := RAGGIO_DELLA_STELLA * SCALA_DEL_SOLE / float(qui[1])
+	var via: Vector2 = (_arrivo - qui[0]) * parte * un_pixel
+	var base := _camera.global_transform.basis
+	_perno.position = base.x * via.x - base.y * via.y
+	_sole.position = _perno.position
+	return lerpf(1.0, _quanto_all_arrivo, parte)
+
+
+func _avanza_la_nascita(delta: float) -> void:
+	if _nascita >= NascitaDellaStella.DURATA:
+		return
+	_nascita = minf(_nascita + delta, NascitaDellaStella.DURATA)
+	var finita := _nascita >= NascitaDellaStella.DURATA or not _accesa
+	_nube.visible = not finita or not _accesa
+	var quanto := _vai_verso_l_arrivo()
+	_sole.scale = Vector3.ONE * GRANDEZZA_DEL_SOLE * quanto * maxf(NascitaDellaStella.stella(_nascita), 0.001)
+	if finita:
+		_nascita = NascitaDellaStella.DURATA
+		_sole.scale = Vector3.ONE * GRANDEZZA_DEL_SOLE
+		_sole.position = Vector3.ZERO
+		_perno.position = Vector3.ZERO
+		_nube.material_override = null
+		return
+	_nube.scale = Vector3.ONE * _nube_alla_nascita * quanto * minf(NascitaDellaStella.nube(_nascita), GAS_DEL_SOLE)
+	var m := _nube.material_override as ShaderMaterial
+	m.set_shader_parameter("calore", NascitaDellaStella.calore(_nascita))
+	m.set_shader_parameter("quanto_si_vede", NascitaDellaStella.gas(_nascita))
+
+
 ## Mostra la nube durante l'innesco, piu grande man mano che si comprime, e il Sole acceso nella run del Sole.
 func mostra(accesa: bool, quota_dell_innesco: float) -> void:
 	_bagliore.visible = false
@@ -180,45 +244,3 @@ func mostra_nube_piccola(quota: float, luce: float, spenta: bool) -> void:
 ## La run del Sole: la stella accesa e il Sole intero che gira.
 func mostra_sole(si: bool) -> void:
 	_e_il_sole = si
-
-
-# ---------- le forme ----------
-
-## Il materiale di tutte le forme: niente luce, il colore e quello scritto nei vertici.
-static func _materiale() -> StandardMaterial3D:
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.vertex_color_use_as_albedo = true
-	m.vertex_color_is_srgb = true
-	# Si disegnano tutte e due le facce dei triangoli: cosi non conta in che verso girano i vertici.
-	m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	return m
-
-
-## "centro" e un punto dentro la forma: la normale della faccia deve guardare dalla parte opposta.
-static func _triangolo(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, colori: Array,
-		centro: Vector3) -> void:
-	var normale := (b - a).cross(c - a).normalized()
-	if normale.dot((a + b + c) / 3.0 - centro) < 0.0:
-		normale = -normale
-	st.set_color(PezziDelleImmagini.colore_della_faccia(normale, colori))
-	st.set_normal(normale)
-	for v in [a, b, c]:
-		st.add_vertex(v)
-
-
-## Un icosaedro diviso una volta (80 facce), con i vertici spostati un po' a caso: la nube.
-static func _poliedro(raggio: float, colori: Array, seme: int) -> ArrayMesh:
-	var solido := PezziDelleImmagini.icosaedro(1)
-	var punti: Array = solido[0]
-	var caso := RandomNumberGenerator.new()
-	caso.seed = seme
-	for i in punti.size():
-		var scarto := caso.randf_range(0.9, 1.08)
-		punti[i] = punti[i].normalized() * raggio * (1.0 if nube_morbida else scarto)
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for f in solido[1]:
-		_triangolo(st, punti[f[0]], punti[f[2]], punti[f[1]], colori, Vector3.ZERO)
-	st.set_material(_materiale())
-	return st.commit()

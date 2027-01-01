@@ -9,9 +9,11 @@ extends "res://prove/base_delle_prove.gd"
 ## Si confrontano solo gli oggetti e i posti scritti qui sotto. Tutto il resto non si guarda:
 ## - le costanti degli oggetti che nessuna prova nomina (per esempio la kilonova, le nubi rosa, le stelle delle
 ##   galassie, il guscio della nova, il disco sulla nana bianca);
+## - il Sole e i pianeti della discesa, che prendono la pelle dalle voci dell'album (ImmaginiDeiCorpi) e non hanno colori
+##   loro;
 ## - i colori scelti dentro una funzione. Fanno eccezione le funzioni che danno un colore, che la prova chiama
 ##   (fascia di Scegli la stella, nana dello sfondo, stella per fase, temperatura, Big Bang), e i pezzi che disegna
-##   per leggerne il colore: il Sole e i pianeti della discesa, le stelle morte del passaggio della kilonova (salgono
+##   per leggerne il colore: le stelle morte del passaggio della kilonova (salgono
 ##   ed escono), le palle delle tre masse di fine capitolo (non i loro resti). Restano fuori, tra gli altri: il
 ##   compagno, gli altri scenari e passaggi della discesa, il fondale, il Grande Freddo, la mappa della ragnatela, le
 ##   schegge e il cuore di ferro della stella, il prologo, il resto e il lampo della fine della run, e alcuni pezzi
@@ -66,41 +68,26 @@ func _nella_tavolozza(oggetto: String, atteso: String, dove: Array) -> void:
 
 func prova_delle_stelle_morte() -> void:
 	_uguali("la nana bianca", "98b4ff", [["al posto del compagno", CompagnoASchermo.C_NANA_BIANCA],
-		["nelle esplosioni del Banco", EsplosioneDelBanco.C_NANA_BIANCA],
-		["nella voce Nova", ImmaginiDeiGusci.C_NANA_DELLA_NOVA],
 		["appena nata nello sfondo", SfondoGalassia.colore_della_nana(SfondoGalassia.MISURA_NUOVA)]])
-	_uguali("la stella di neutroni", "98b4ff", [["al posto del compagno", CompagnoASchermo.C_STELLA_DI_NEUTRONI],
-		["nelle esplosioni del Banco", EsplosioneDelBanco.C_STELLA_DI_NEUTRONI],
-		["nella binaria a raggi X", ImmaginiDeiDischi.C_STELLA_DI_NEUTRONI],
-		["nello sfondo", SfondoGalassia.C_NEUTRONI],
-		["alla fine della run", FineDellaRun.COLORI_DEL_RESTO["stella"]]])
-	_nella_tavolozza("la nana bianca e la stella di neutroni", "98b4ff", [
-		["nella voce della nana bianca", ImmaginiDeiCorpi.TAVOLOZZE["nana_bianca"]],
-		["nella voce della stella di neutroni", ImmaginiDeiCorpi.TAVOLOZZE["stella_di_neutroni"]]])
+	_uguali("la stella di neutroni", "9a94f0", [["al posto del compagno", CompagnoASchermo.C_STELLA_DI_NEUTRONI],
+		["nello sfondo", SfondoGalassia.C_NEUTRONI], ["nel file dei colori, per il Banco", O.STELLA_DI_NEUTRONI]])
 
 
 func prova_del_buco_nero_e_del_suo_gas() -> void:
 	_uguali("il buco nero", "05070d", [["nel Banco", EsplosioneDelBanco.C_OMBRA_DEL_BUCO],
-		["nello sfondo", SfondoGalassia.C_OMBRA_DEL_BUCO], ["alla fine della run", FineDellaRun.COLORI_DEL_RESTO["ombra"]]])
+		["nello sfondo", SfondoGalassia.C_OMBRA_DEL_BUCO], ["nel file dei colori, per la discesa", O.BUCO_NERO]])
 	_uguali("l'orlo del buco nero", "c9b4ff", [["in Futuro", Stile.C_ORLO_DEL_BUCO_NERO],
 		["nel file dei colori, per la discesa", O.ORLO_DEL_BUCO_NERO]])
-	_uguali("l'anello del buco nero", "ffb04f", [["nel Banco", EsplosioneDelBanco.C_ANELLO_DI_LUCE],
-		["nello sfondo", SfondoGalassia.C_ANELLO], ["alla fine della run", FineDellaRun.COLORI_DEL_RESTO["anello"]]])
-	_uguali("il gas piu caldo attorno al buco nero", "ffd896", [["nel disco dell'album", ImmaginiDeiDischi.DISCO[4]],
-		["nel Banco", EsplosioneDelBanco.C_DISCO_CALDO], ["alla fine della run", FineDellaRun.COLORI_DEL_RESTO["arco"]]])
-	_uguali("il gas che cade nel buco nero", "ffb04f", [["nel disco dell'album", ImmaginiDeiDischi.DISCO[3]],
-		["nel Banco", EsplosioneDelBanco.C_GAS_CHE_CADE]])
+	_uguali("l'anello del buco nero", "f6bd55", [["nel Banco", EsplosioneDelBanco.C_ANELLO_DI_LUCE],
+		["nello sfondo", SfondoGalassia.C_ANELLO]])
 
 
 func prova_delle_stelle() -> void:
-	_uguali("la nana rossa", "ffc482", [["nell'evento", EventiASchermo.C_NANA_ROSSA],
+	_uguali("la nana rossa", "e2623a", [["nel file dei colori, per l'evento", O.NANA_ROSSA],
 		["in Scegli la stella", SceltaDellaStella.colore_della_fascia(Classi.NANA_ROSSA)]])
-	_nella_tavolozza("la nana rossa", "ffc482", [["nella sua voce", ImmaginiDeiCorpi.TAVOLOZZE["nana_rossa"]],
-		["compagna di un'altra stella", ImmaginiDeiCorpi.STELLA_ROSSA]])
-	_uguali("la nana bruna", "ffb777",
+	_uguali("la nana bruna", "b0603c",
 		[["in Scegli la stella", SceltaDellaStella.colore_della_fascia(Classi.NUBE_TROPPO_PICCOLA)]])
-	_nella_tavolozza("la nana bruna", "ffb777", [["nella sua voce", ImmaginiDeiCorpi.TAVOLOZZE["nana_bruna"]],
-		["nel bagliore della Run", Stella.COLORI_DEL_BAGLIORE]])
+	_nella_tavolozza("la nana bruna", "b0603c", [["nel bagliore della Run", Stella.COLORI_DEL_BAGLIORE]])
 	_uguali("il Sole", "ff8a3d", [["nella Run", _nella_run(Classi.INTERMEDIA, StellaCheInvecchia.Fase.GIGANTE)],
 		["nei pezzi del colore di classe", O.SOLE]])
 	_nella_tavolozza("il Sole", "ff8a3d", [["nelle immagini", Stella.COLORI_DELLA_STELLA]])
@@ -113,7 +100,6 @@ func prova_delle_stelle() -> void:
 	for classe in [Classi.PRIME_STELLE, Classi.MOLTO_MASSICCIA, Classi.MASSICCIA, Classi.INTERMEDIA]:
 		for colore in O.COLORI_PER_CLASSE[classe]:
 			controlla(O.CON_LA_SUPERFICIE.has(colore), "%s: %s ha il suo labbro e il suo gas" % [classe, colore.to_html(false)])
-	_uguali("la gigante rossa", "ff8e62", [["tra le giganti della Galassia", ImmaginiDegliSciami.C_GIGANTI_ROSSE]])
 
 
 ## Il colore della superficie della stella della Run di quella classe in quella fase.
@@ -128,8 +114,8 @@ func prova_della_stella_che_cambia_vivendo() -> void:
 		Classi.MOLTO_MASSICCIA: ["9cbdff", "9cbdff", "9cbdff", "9cbdff"],
 		Classi.MASSICCIA: ["6f8dff", "6f8dff", "ffd75e", "ff8e62"],
 		Classi.INTERMEDIA: ["cfe3ff", "ff8a3d", "ffd75e", "ff8e62"],
-		Classi.NANA_ROSSA: ["ffc482", "ffc482", "ffc482", "ffc482"],
-		Classi.NUBE_TROPPO_PICCOLA: ["ffb777", "ffb777", "ffb777", "ffb777"],
+		Classi.NANA_ROSSA: ["e2623a", "e2623a", "e2623a", "e2623a"],
+		Classi.NUBE_TROPPO_PICCOLA: ["b0603c", "b0603c", "b0603c", "b0603c"],
 	}
 	var fasi := StellaCheInvecchia.Fase.values()
 	for classe in attesi:
@@ -148,40 +134,19 @@ func prova_del_colore_dalla_temperatura() -> void:
 	_uguali("il Big Bang", "ffa954", [["alla fine", O.colore_del_big_bang(1.0)]])
 
 
+## Gli strati della stella hanno gli stessi colori nella Run, nella Tavola e nella discesa: la materia e la stessa.
 func prova_del_ferro_e_degli_strati() -> void:
-	_uguali("il ferro", "94b1ff", [["nella Run e nelle immagini a strati", Stella.COLORI_DEGLI_ELEMENTI["ferro"]],
-		["nella zona dell'albero", ZoneDellAlbero.ZONE[4]["colore"]], ["nelle schegge della discesa", FondaleDellaDiscesa.C_SCHEGGE[0]],
-		["nella Tavola", Stile.C_TERRENO_DEL_FERRO]])
-	var strati := [["idrogeno", "a83a26", 0, 4, 0], ["elio", "d4562a", 1, 3, 1], ["carbonio", "ea7f30", 2, 2, 2],
-		["silicio", "f2d27c", 3, 1, 4]]
-	for s in strati:
-		_uguali("lo strato di %s" % s[0], s[1], [["nella zona dell'albero", ZoneDellAlbero.ZONE[s[2]]["colore"]],
-			["nelle schegge della discesa", FondaleDellaDiscesa.C_SCHEGGE[s[3]]],
-			["nella Tavola", Stile.C_TERRENI_DELLA_TAVOLA[s[4]]]])
+	_uguali("il ferro", "94b1ff", [["nel file dei colori", O.FERRO]])
+	for s in [["idrogeno", "6f86dc", O.STRATO_DI_IDROGENO], ["elio", "c0452e", O.STRATO_DI_ELIO],
+			["carbonio", "dc6a33", O.STRATO_DI_CARBONIO], ["neon", "ec9440", O.STRATO_DI_NEON],
+			["ossigeno", "f6bd55", O.STRATO_DI_OSSIGENO]]:
+		_uguali("lo strato di %s" % s[0], s[1], [["nel file dei colori", s[2]]])
 
 
 func prova_di_protoni_e_neutroni() -> void:
 	_uguali("il protone", "b8402a", [["nel prologo", ScenaDelPrologo.COLORE_DEL_PROTONE], ["in Futuro", Stile.C_PROTONE]])
 	_uguali("il neutrone", "a9b4cc",
 		[["nel prologo", ScenaDelPrologo.COLORE_DEL_NEUTRONE], ["in Futuro", Stile.C_NEUTRONE_NEL_TEMPO]])
-	_nella_tavolozza("il protone", "b8402a", [["nei nuclei dell'album", ImmaginiDeiNuclei.PROTONI]])
-	_nella_tavolozza("il neutrone", "a9b4cc", [["nei nuclei dell'album", ImmaginiDeiNuclei.NEUTRONI]])
-
-
-func prova_del_sole_e_dei_pianeti_nella_discesa() -> void:
-	var parti := []
-	ScenariDeiCapitoli._sole(parti)
-	var disegnati := {}
-	for parte in parti:
-		disegnati[parte[0]] = Array((parte[1] as PezziDelFondale.Tavolozza).colori)
-	_nella_tavolozza("il Sole", "ff8a3d", [["nella discesa", disegnati["sole"]]])
-	# I pianeti sono sfere tutte uguali, una dopo l'altra in quest'ordine: a ognuno la sua parte dei colori.
-	var pianeti := [["Mercurio", "8f8478"], ["Terra", "2f6fb6"], ["Giove", "d8c4a2"], ["Saturno", "c9b78f"],
-		["Urano", "7ad7fe"], ["Nettuno", "00bfff"]]
-	var per_uno: int = disegnati["pianeti"].size() / pianeti.size()
-	for i in pianeti.size():
-		_nella_tavolozza(pianeti[i][0], pianeti[i][1],
-			[["nella discesa", disegnati["pianeti"].slice(i * per_uno, (i + 1) * per_uno)]])
 
 
 func prova_delle_stelle_morte_che_salgono_nella_discesa() -> void:
@@ -192,19 +157,24 @@ func prova_delle_stelle_morte_che_salgono_nella_discesa() -> void:
 	# Poco dopo ne escono due stelle di neutroni, sui due filoni della spirale.
 	passaggio._disegna_le_sfere_che_arrivano(0.5)
 	controlla(passaggio.colori.size() == 4, "poi ne escono due (%d in tutto)" % passaggio.colori.size())
-	for c in passaggio.colori:
-		_uguali("la stella di neutroni e la nana bianca", "98b4ff", [["nella discesa", c]])
+	var toni := passaggio.colori.map(func(c: Color) -> String: return c.to_html(false))
+	controlla(toni.count("9a94f0") == 3 and toni.count("98b4ff") == 1, "tre stelle di neutroni e una nana bianca: %s" % [toni])
 	passaggio.free()
 
 
 func prova_delle_tre_masse_di_fine_capitolo() -> void:
 	var fine := PalleDellaFine.new()
-	var masse := fine._le_tre_masse()
-	var attesi := [["la stella molto massiccia", "9cbdff"], ["la gigante rossa", "ff8e62"], ["la nana bruna", "ffb777"]]
+	var masse := fine._le_tre_masse(PaginaDellaFine.STELLE_DEL_CAPITOLO_2)
+	var attesi := [["la stella molto massiccia", "9cbdff"], ["la gigante rossa", "ff8e62"], ["la nana bruna", "b0603c"]]
 	controlla(fine.colori.size() == attesi.size(), "tre masse, tre palle (%d)" % fine.colori.size())
 	for i in mini(fine.colori.size(), attesi.size()):
 		_uguali(attesi[i][0], attesi[i][1], [["nei Destini stellari di fine capitolo", fine.colori[i]]])
 	masse.free()
+	# La stella non ancora comprata c'e, spenta (R-COS-2463).
+	fine.colori.clear()
+	fine._le_tre_masse([Classi.INTERMEDIA]).free()
+	controlla(fine.colori == [Stile.C_FIGURA_SPENTA, ColoriDegliOggetti.GIGANTE_ROSSA, Stile.C_FIGURA_SPENTA],
+		"con la sola intermedia le altre due sono spente: %s" % [fine.colori])
 	fine.free()
 
 
@@ -218,21 +188,8 @@ func prova_dei_pianeti() -> void:
 
 
 func prova_di_cio_che_non_e_una_stella() -> void:
-	_uguali("il gas caldo degli ammassi", "ff7cc4", [["nello scontro tra ammassi", EventiASchermo.C_GAS_CALDO],
-		["nella voce Ammasso di galassie", ImmaginiDegliSciami.C_GAS_DELL_AMMASSO]])
-	_uguali("il calore del Giove caldo", "ffb264", [["nella sua voce", ImmaginiDeiCorpi.C_CALORE],
-		["nel file dei colori", O.CALORE_DEL_GIOVE_CALDO]])
-	_uguali("la lava", "ff7a2e", [["nelle immagini dei corpi", ImmaginiDeiCorpi.C_LAVA], ["dentro i pianeti", O.INTERNI["magma"]]])
-	_uguali("la materia oscura", "3a4a75", [["nello scontro tra ammassi", EventiASchermo.C_MASSA_DELLE_LENTI],
-		["nel file dei colori, per l'album", O.MATERIA_OSCURA]])
-	_uguali("le bolle di Fermi", "d9569c",
-		[["nella loro voce", ImmaginiDeiGusci.C_BOLLE], ["nello sfondo", SfondoGalassia.C_BOLLE]])
-	_uguali("l'onda gravitazionale", "9fb7ff",
-		[["nell'evento", EventiASchermo.C_ONDA], ["nella sua voce", ImmaginiDeiDisegniPropri.C_ONDA]])
-	_uguali("il campo della magnetar", "c39bff", [["nella sua voce", ImmaginiDeiCorpi.C_CAMPO],
-		["alla fine della run", FineDellaRun.COLORI_DEL_RESTO["magnetar"]]])
-	_uguali("il fascio della pulsar", "b9cff0", [["nella sua voce", ImmaginiDeiCorpi.FASCIO],
-		["nello sfondo", SfondoGalassia.C_FASCIO], ["alla fine della run", FineDellaRun.COLORI_DEL_RESTO["fascio"]]])
-	_uguali("la galassia di casa", "ffe6c8", [["nelle voci delle galassie", ImmaginiDelleGalassie.C_BIANCO_DELLA_GALASSIA],
-		["nello sfondo", SfondoGalassia.C_BIANCO_DELLA_GALASSIA], ["nella Fusione del Banco", EsplosioneDelBanco.C_GALASSIA],
-		["nella ragnatela dell'album", ImmaginiDelleReti.C_CASA]])
+	_uguali("le bolle di Fermi", "d9569c", [["nello sfondo", SfondoGalassia.C_BOLLE], ["nel file dei colori, per l'album", O.BOLLE_DI_FERMI]])
+	_uguali("il fascio della pulsar", "b9cff0", [["nello sfondo", SfondoGalassia.C_FASCIO],
+		["nel file dei colori, per l'album", O.FASCIO_DELLA_PULSAR]])
+	_uguali("la galassia di casa", "ffe6c8", [["nello sfondo", SfondoGalassia.C_BIANCO_DELLA_GALASSIA],
+		["nel file dei colori, per l'album", O.BIANCO_DELLA_GALASSIA]])

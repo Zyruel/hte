@@ -19,7 +19,8 @@ const R := preload("res://logica/regole_capitolo_1.gd")
 ## (accrescimento, fusione dell'idrogeno, dell'elio, del carbonio, del neon, dell'ossigeno, del silicio). Un generatore si
 ## accende solo se il suo elemento e quelli prima sono aperti.
 const ACCENDE := ["idrogeno", "elio", "carbonio", "neon", "magnesio", "silicio", "ferro"]
-## I nodi che aprono una zona della discesa con il suo passaggio animato (R-COS-1935), nell'ordine dei passaggi.
+## I nomi con cui si salvano i passaggi animati della discesa (R-COS-1935), nell'ordine dei passaggi: il nodo che apre
+## la zona, e per il capitolo 2 quello della stella di massa intermedia anche se la apre l'altra stella.
 const NODI_DEI_PASSAGGI := ["supernova_da_collasso", "stella_di_massa_intermedia", "capitolo_3_coppie_ed_esplosioni",
 	"capitolo_4_generazioni_e_galassia", "polvere", "run_del_sole", "capitolo_7_oltre_la_galassia"]
 
@@ -39,15 +40,17 @@ const COSTO_DI_UN_NODO_DEL_TRONCO := 1
 ## aperti dall'inizio stanno fuori dall'ordine. Copia di ORDINE del simulatore (albero_degli_elementi.py): le prove la
 ## confrontano con il caso progressione_dell_albero/ordine.
 const ORDINE_DEI_FIGLI := {
+	"cattura_lenta_di_neutroni": ["stronzio", "cattura_auto"],
 	"idrogeno": ["innesco", "tocco_gas", "grumo_di_gas_in_caduta"],
 	"grumo_di_gas_in_caduta": ["grumo_frequenza", "grumo_ricompensa", "grumo_raccolta"],
 	"elio": ["tocco_calore", "berillio_8"],
+	"tocco_calore": ["tocco_innesco", "tocco_termostato", "tocco_mano"],
 	"berillio_8": ["berillio_frequenza", "berillio_raccolta"],
 	"raffreddamento_del_gas": ["stella_di_massa_intermedia", "brillamento_di_nana_rossa", "nube_troppo_piccola"],
-	"supernova_da_collasso": ["stella_molto_massiccia", "stella_di_neutroni", "nichel", "titanio", "vanadio", "scandio",
-		"potassio", "raggio_cosmico", "arricchimento", "reset_auto"],
-	"raggio_cosmico": ["berillio", "boro", "raggio_frequenza", "raggio_raccolta"],
-	"ferro": ["venti", "tocco_pulsazione"],
+	"supernova_da_collasso": ["stella_molto_massiccia", "stella_di_neutroni", "nichel", "raggio_cosmico", "arricchimento",
+		"reset_auto", "titanio", "vanadio", "scandio", "potassio"],
+	"raggio_cosmico": ["berillio", "boro", "raggio_frequenza", "raggio_raccolta", "raggio_fortuna", "raggio_sicuro"],
+	"ferro": ["venti", "tocco_trattenuto"],
 	"neon": ["sodio", "alluminio", "fosforo", "cloro", "riga_del_neon"],
 	"riga_del_neon": ["rame", "rubidio"],
 	"silicio": ["zolfo", "polvere"],
@@ -91,8 +94,9 @@ const NODI_DEI_RESTI := {"stella di neutroni": "stella_di_neutroni", "buco nero"
 const NODI_DELLE_CLASSI := {Classi.MOLTO_MASSICCIA: "stella_molto_massiccia",
 	Classi.INTERMEDIA: "stella_di_massa_intermedia", Classi.NUBE_TROPPO_PICCOLA: "nube_troppo_piccola"}
 
-## Il nodo che apre il capitolo 2 (la stella molto massiccia) e quello del capitolo 3.
-const NODO_DEL_CAPITOLO_2 := "stella_molto_massiccia"
+## I nodi che aprono il capitolo 2, le due stelle: basta il primo comprato, perche nessuna delle due viene per forza prima
+## dell'altra. E quello del capitolo 3.
+const NODI_DEL_CAPITOLO_2 := [NODI_DELLE_CLASSI[Classi.MOLTO_MASSICCIA], NODI_DELLE_CLASSI[Classi.INTERMEDIA]]
 const NODO_DEL_CAPITOLO_3 := "capitolo_3_coppie_ed_esplosioni"
 
 ## I nodi degli eventi dei capitoli 1 e 2 (R-COS-1451): l'evento compare solo con il suo nodo comprato.
@@ -139,9 +143,20 @@ const LINEE_TRATTEGGIATE := [["arsenico", "selenio"], ["rutenio", "rodio"], ["pa
 	["oro", "mercurio"]]
 
 
+## Vero se il passaggio che si salva con il nome di "id" e aperto, e con lui la sua zona della discesa: basta il suo
+## nodo, e per quello del capitolo 2 il capitolo, che si apre con la prima delle due stelle.
+static func passaggio_aperto(a: Albero, id: String) -> bool:
+	return capitolo(a) >= 2 if id in NODI_DEL_CAPITOLO_2 else aperto(a, id)
+
+
+## I nodi che aprono il passaggio di "id".
+static func nodi_del_passaggio(id: String) -> Array:
+	return NODI_DEL_CAPITOLO_2 if id in NODI_DEL_CAPITOLO_2 else [id]
+
+
 ## I nodi dei passaggi gia aperti in questo albero.
 static func passaggi_aperti(a: Albero) -> Array:
-	return NODI_DEI_PASSAGGI.filter(func(id): return aperto(a, id))
+	return NODI_DEI_PASSAGGI.filter(func(id): return passaggio_aperto(a, id))
 
 
 # ---------- i nodi aperti ----------
@@ -262,9 +277,10 @@ static func classe_aperta(a: Albero, classe: String) -> bool:
 	return NODI_DELLE_CLASSI.has(classe) and aperto(a, NODI_DELLE_CLASSI[classe])
 
 
-## Il capitolo aperto, fino al 2: il capitolo 2 si apre con il nodo della stella molto massiccia (R-COS-1450).
+## Il capitolo aperto, fino al 2: il capitolo 2 si apre con il nodo della prima stella comprata, molto massiccia o di
+## massa intermedia (R-COS-2456).
 static func capitolo(a: Albero) -> int:
-	return 2 if aperto(a, NODO_DEL_CAPITOLO_2) else 1
+	return 2 if NODI_DEL_CAPITOLO_2.any(func(id): return aperto(a, id)) else 1
 
 
 ## Vero se la run lascia il suo resto (R-COS-1651): con il nodo del resto aperto. Una classe senza resto non ne lascia.
@@ -279,6 +295,12 @@ static func evento_comprato(a: Albero, evento: String) -> bool:
 
 # ---------- vedere e comprare un nodo (R-COS-1442, R-COS-1443, R-COS-1449, R-COS-1450) ----------
 
+## Il capitolo e i fratelli prima di ogni nodo, per id: dipendono solo dalle tabelle, e la mappa li chiede per tutti i
+## nodi. Si calcolano una volta.
+static var _capitoli := {}
+static var _fratelli := {}
+
+
 ## Gli altri nodi che un nodo chiede, oltre al genitore: gli "anche".
 static func nodi_chiesti(id: String) -> Array:
 	return Albero.nodo_dell_albero(id).get("anche", [])
@@ -287,15 +309,21 @@ static func nodi_chiesti(id: String) -> Array:
 ## Il capitolo da cui un nodo c'e: il suo "dal capitolo" nella tabella, o quello del nodo di oggi (R-COS-895). Un nodo di
 ## un capitolo non si vede prima del capitolo (R-COS-1442) e non si compra (come il simulatore, Modello.nodo_comprabile).
 static func capitolo_del_nodo(id: String) -> int:
-	return maxi(int(Albero.nodo_dell_albero(id).get("dal_capitolo", 1)), int(Albero.dati_del_nodo(id).get("dal_capitolo", 1)))
+	if not _capitoli.has(id):
+		_capitoli[id] = maxi(int(Albero.nodo_dell_albero(id).get("dal_capitolo", 1)),
+			int(Albero.dati_del_nodo(id).get("dal_capitolo", 1)))
+	return _capitoli[id]
 
 
 ## I fratelli che vengono prima del nodo nell'ordine dei figli (R-COS-1676). Vuoto per un nodo fuori dall'ordine: un
 ## figlio unico, un nodo del tronco o uno aperto dall'inizio (R-COS-1679).
 static func fratelli_prima(id: String) -> Array:
-	var figli: Array = ORDINE_DEI_FIGLI.get(String(Albero.nodo_dell_albero(id).get("genitore", "")), [])
-	var i := figli.find(id)
-	return figli.slice(0, i) if i > 0 else []
+	if not _fratelli.has(id):
+		var figli: Array = ORDINE_DEI_FIGLI.get(String(Albero.nodo_dell_albero(id).get("genitore", "")), [])
+		var i := figli.find(id)
+		_fratelli[id] = figli.slice(0, i) if i > 0 else []
+		_fratelli[id].make_read_only()
+	return _fratelli[id]
 
 
 ## I fratelli prima del nodo ancora chiusi: lo fermano, un figlio alla volta (R-COS-1676, R-COS-1679). Un fratello che
@@ -355,6 +383,13 @@ static func requisiti(p: Partita, id: String) -> Array:
 		lista.append([String(g["nome"]), aperto(a, g["id"])])
 	for altro in nodi_chiesti(id):
 		lista.append([String(Albero.nodo_dell_albero(altro)["nome"]), aperto(a, altro)])
+	# Un nodo che ne chiede un altro fino all'ultimo livello (R-COS-2166).
+	for altro in n.get("al_massimo", []):
+		lista.append(["%s al massimo" % Albero.nodo_dell_albero(altro)["nome"], a.livello(altro) >= Albero.livello_massimo(altro)])
+	# O almeno fino a un livello (R-COS-2278).
+	var al_livello: Dictionary = n.get("al_livello", {})
+	for altro in al_livello:
+		lista.append(["%s al livello %d" % [Albero.nodo_dell_albero(altro)["nome"], al_livello[altro]], a.livello(altro) >= al_livello[altro]])
 	if n.has("metallicita_totale"):
 		var soglia := float(n["metallicita_totale"])
 		lista.append([con_quanto_manca("metallicità totale almeno %d" % int(soglia), totale, soglia), totale >= soglia])

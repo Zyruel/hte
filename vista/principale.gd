@@ -43,13 +43,16 @@ var contatore: Contatore
 var schermate: Dictionary = {}
 ## La schermata che si vede adesso.
 var attiva := "Run"
-## Vero se i pannelli della Run coprono la stella: allora la stella non gira (R-GEN-320).
-var _run_coperta := false
 var _ultimo_istante := 0.0
 var _dal_salvataggio := 0.0
 ## Vero dopo che la finestra del salvataggio che non riesce si e vista, finche un salvataggio non riesce di nuovo.
 var _guasto_gia_detto := false
 var _dall_aggiornamento := 0.0
+## I passi del giro dei testi che restano, quanti erano, e quali viste della Run servivano quando e cominciato.
+var _passi: Array[Callable] = []
+var _passi_del_giro_intero := 0
+var _viste_del_giro: Array = []
+var _strati_del_giro: Array = []
 ## Vero dopo un'importazione confermata, fino a quando la scena riparte: niente piu salvataggi da qui.
 var _sostituita := false
 ## Per le prove a mano con --tocca: come si tocca la stella da soli, e da quanto l'ultimo tocco.
@@ -117,11 +120,12 @@ func _ready() -> void:
 	_collega_le_schermate()
 	_monta_le_schermate()
 	_apri_il_gioco(caricata, esito_offline)
+	partita.stella_accesa.connect(_la_stella_si_accende)
 
 
 ## Cio che deve essere a posto prima di costruire i nodi: il carattere, la scala e il risparmio.
 func _prepara_lo_schermo() -> void:
-	# Il carattere dell'interfaccia (R-GEN-404) anche per i nodi che stanno fuori dal tema delle schermate:
+	# Il carattere dell'interfaccia (R-GEN-571) anche per i nodi che stanno fuori dal tema delle schermate:
 	# ThemeDB.fallback_font e quello che Godot usa quando nessun tema ne dice uno.
 	ThemeDB.fallback_font = Stile.carattere_del_testo()
 	# La scala del gioco (R-GEN-495: oggi sempre 100, se non la chiede --scala), prima di costruire le schermate: cosi si dispongono gia sullo
@@ -170,25 +174,30 @@ func _costruisci_la_run(livello_run: CanvasLayer, livello_finestre: CanvasLayer,
 	disco_dietro = DiscoNellaScena.new(partita, interfaccia.eventi_a_schermo, false)
 	add_child(disco_dietro)
 	move_child(disco_dietro, sfondo.get_index() + 1)
+	# La parte degli eventi che passa dietro la stella sta sotto la finestra in 3D, come il disco.
+	var eventi_dietro := interfaccia.eventi_a_schermo.dietro
+	add_child(eventi_dietro)
+	move_child(eventi_dietro, disco_dietro.get_index() + 1)
 	interfaccia.area_della_stella_cambiata.connect(func(area: Rect2):
 		_area_della_stella = area
 		# Durante il prologo la nube sta dove la mette il prologo (_mostra_la_nube_del_prologo).
 		# Con la stella in 3D la finestra prende tutto lo schermo sopra la barra (_mostra_la_stella_solida).
-		if prologo_a_schermo == null and not stella_solida.visible:
+		# Mentre il Sole nasce la finestra resta quella dell'innesco, e lui va al posto nuovo (_dov_e_la_nube).
+		if prologo_a_schermo == null and not stella_solida.visible and not stella.sta_nascendo():
 			_contenitore_della_stella.position = area.position
 			_contenitore_della_stella.size = area.size
 		# Lo sfondo delle stelle chiuse ha sempre tutto lo schermo sopra la barra: il cielo sta fermo anche quando la
-		# scena della stella cambia misura (R-COS-1983).
+		# scena della stella cambia misura (R-COS-2402).
 		var schermo := get_viewport().get_visible_rect().size
 		sfondo.position = Vector2(0.0, Stile.margine_alto(get_viewport()))
 		sfondo.size = Vector2(schermo.x, schermo.y - Barra.ALTEZZA - sfondo.position.y)
 		disco_dietro.position = area.position
 		disco_dietro.size = area.size
+		interfaccia.eventi_a_schermo.dietro.position = area.position
+		interfaccia.eventi_a_schermo.dietro.size = area.size
 		contatore.position = area.position + Stile.POSTO_DEL_CONTATORE)
-	interfaccia.copertura_cambiata.connect(func(coperta: bool):
-		_run_coperta = coperta
-		_anima_la_stella())
 	_aggiungi_la_fine_della_run(livello_run)
+	interfaccia.giro_chiesto.connect(_chiedi_un_altro_giro)
 	interfaccia.spendi_nell_albero.connect(func(): mostra("Albero"))
 	interfaccia.porta_al_nodo.connect(func(id: String):
 		mostra("Albero")
@@ -239,7 +248,7 @@ func _collega_le_schermate() -> void:
 		# Dal capitolo 2 la stella nuova si sceglie (R-COS-219), anche arrivando dall'albero.
 		elif partita.puo_scegliere_la_classe():
 			interfaccia.apri_la_scelta())
-	# Il fondo di una scheda porta da un isotopo al suo elemento e ritorno (R-GEN-491).
+	# Il fondo di una scheda porta da un isotopo al suo elemento e ritorno (R-GEN-567).
 	schermate["Album"].apri_elemento.connect(func(elemento: String):
 		mostra("Tavola")
 		schermate["Tavola"].apri_la_scheda(elemento))
@@ -269,6 +278,8 @@ func _monta_le_schermate() -> void:
 			schermate["Tavola"].chiudi_la_scheda()
 		mostra(nome))
 	_livello_schermate.add_child(barra)
+	# Il premio di un evento vola fino alla barra, e sta sopra di lei.
+	_livello_schermate.add_child(PremioDellEvento.new(partita, interfaccia.eventi_a_schermo, barra))
 	# La fascia in alto, sotto la barra di stato e la fotocamera del telefono, resta nera (R-GEN-337).
 	var fascia := ColorRect.new()
 	_fascia = fascia
@@ -310,6 +321,7 @@ func _apri_il_gioco(caricata: Dictionary, esito_offline: Dictionary) -> void:
 		fine_della_run.mostra(di_prima, false)
 	_ultimo_istante = Time.get_unix_time_from_system()
 	OpzioniDiProva.dopo_l_avvio(self)
+	OpzioniDiProva.del_dito(self)
 
 
 func _misura_la_fascia(fascia: ColorRect) -> void:
@@ -333,6 +345,7 @@ func mostra(nome: String) -> void:
 	if nome != "Run" and not schermate.has(nome):
 		return
 	attiva = nome
+	_ricomincia_il_giro()
 	partita.barra.apri(nome)
 	barra.accendi(nome)
 	interfaccia.visible = nome == "Run"
@@ -340,6 +353,7 @@ func mostra(nome: String) -> void:
 	_contenitore_della_stella.visible = nome == "Run"
 	sfondo.visible = nome == "Run"
 	disco_dietro.visible = nome == "Run"
+	interfaccia.eventi_a_schermo.dietro.visible = nome == "Run"
 	fine_della_run.visible = nome == "Run" and fine_della_run.stato != FineDellaRun.Stato.NASCOSTA
 	_adatta_alla_fine()
 	for altro in schermate:
@@ -350,9 +364,10 @@ func mostra(nome: String) -> void:
 	_anima_la_stella()
 
 
-## La stella si anima solo quando si vede: nella Run, con l'elenco degli elementi chiuso.
+## La stella si anima solo quando si vede, nella Run; sotto una scheda continua a muoversi (R-COS-2221), sotto una pagina a
+## tutto schermo no.
 func _anima_la_stella() -> void:
-	stella.animata = attiva == "Run" and not _run_coperta
+	stella.animata = attiva == "Run" and _contenitore_della_stella.visible
 
 
 func _gioca_da_solo(secondi: float, basta := Callable()) -> void:
@@ -383,9 +398,14 @@ func _process(delta: float) -> void:
 			partita.tieni_premuto(delta, interfaccia.zona_premuta)
 		_tocca_per_le_prove(delta)
 		partita.avanza(delta)
+		# La Stella dopo automatica (R-COS-2275): i suoi secondi contano anche con un'altra schermata davanti, ma aspettano
+		# chi al reset sta leggendo la scheda di un nodo.
+		if not finestre.vuole_il_giocatore() and fine_della_run.lascia_partire() and not grande_freddo_a_schermo.attivo \
+				and not (partita.al_reset and schermate["Albero"].legge_un_nodo()):
+			Automatismi.avanza_la_partenza(partita, delta)
 		# Gli eventi a schermo avanzano solo con la Run davanti e senza finestre aperte: fuori dalla Run
-		# non si vedono, e una finestra copre il tocco (Proposta).
-		if attiva == "Run" and not finestre.aperta() and not fine_della_run.copre():
+		# non si vedono, e una finestra copre il tocco, come "Mentre eri via" sulla stella (Proposta).
+		if attiva == "Run" and not finestre.aperta() and not interfaccia.dice_l_assenza() and not fine_della_run.copre():
 			partita.avanza_eventi(delta)
 	# Dove sta la stella nella sua scena, per gli eventi che le cadono addosso: due proiezioni dalla
 	# camera, a ogni fotogramma, cosi la misura segue la scena quando cambia misura.
@@ -394,18 +414,21 @@ func _process(delta: float) -> void:
 	elif attiva == "Run":
 		# Con la stella in 3D lo dice _mostra_la_stella_solida.
 		if not stella_solida.visible:
-			var misura := stella.centro_e_raggio_a_schermo()
+			var misura := _dov_e_la_nube()
 			interfaccia.eventi_a_schermo.centro = misura[0]
 			interfaccia.eventi_a_schermo.raggio = misura[1]
 			interfaccia.arco_della_temperatura.attorno_a(misura[0], misura[1])
-		# Con il nodo Rotazione i generatori si comprano da soli (R-COS-561).
+	# Gli automatismi vanno avanti con qualunque scheda davanti (R-COS-2314).
+	if prologo_a_schermo == null:
+		# Cio che ha il suo automatismo si compra da solo (R-COS-2271).
 		partita.compra_da_solo()
-		# Con il nodo Reset automatico la supernova parte da sola all'avviso, con il suo riepilogo (R-COS-760). Non
-		# durante il Grande Freddo, che non fa reset (R-COS-425).
-		if partita.reset_automatico_pronto() and not finestre.aperta() and not grande_freddo_a_schermo.attivo:
+		# Con il nodo Reset automatico la supernova parte da sola all'avviso (R-COS-2051); fuori dalla Run la sua pagina
+		# aspetta li. Non durante il Grande Freddo, che non fa reset (R-COS-425).
+		if partita.reset_automatico_pronto() and not finestre.vuole_il_giocatore() and not interfaccia.dice_l_assenza() and not grande_freddo_a_schermo.attivo:
 			interfaccia.fai_reset()
 	# Le pagine dell'orologio che il reset ha aperto si mostrano dopo il riepilogo, quando nessuna finestra e aperta.
-	var libero := prologo_a_schermo == null and not finestre.aperta() and not pagina_dell_orologio.visible 		and not grande_freddo_a_schermo.attivo
+	var libero := prologo_a_schermo == null and not finestre.aperta() and not pagina_dell_orologio.visible \
+		and not grande_freddo_a_schermo.attivo
 	# Il resto nuovo vola al suo posto quando niente copre il cielo (R-COS-1984): anche mentre le schegge tornano nella
 	# nube, ma non sotto la pagina della fine.
 	sfondo.coperto = not libero or fine_della_run.stato == FineDellaRun.Stato.FINE
@@ -429,45 +452,141 @@ func _process(delta: float) -> void:
 		stella.mostra_sole(partita.e_la_run_del_sole)
 		stella.mostra(partita.fase == Partita.Fase.ACCESA,
 			partita.idrogeno_dei_tap / partita.soglia_di_innesco())
-	# La stella pulsa con il nodo Pulsazione e si gonfia con troppo calore (logica/tocco.gd).
-	var pulsa := partita.fase == Partita.Fase.ACCESA and partita.albero.livello("tocco_pulsazione") > 0
-	stella_solida.mostra_tocco(partita.tocco.compressione() if pulsa else 0.0, partita.tocco.gonfiore)
-	_dall_aggiornamento += delta
-	if _dall_aggiornamento >= OGNI_QUANTO_AGGIORNARE:
-		_dall_aggiornamento = 0.0
-		if prologo_a_schermo != null:
-			pass
-		elif attiva == "Run":
-			interfaccia.aggiorna()
-			# La logica dice strati e fronti di adesso, la stella li disegna (R-COS-1959).
-			if stella_solida.visible:
-				stella_solida.mostra(StratiDellaRun.stato_del_disegno(partita))
-			# Lo sfondo si ridisegna solo se e arrivato un resto (R-COS-851).
-			# La luce della galassia, con le voci dell'album Galassia arrivate (R-COS-1310).
-			sfondo.mostra(partita.resti_delle_stelle_chiuse(), partita.album.voci_dell_album("Galassia")
-				.filter(func(v): return partita.album.copie_di(v["nome"]) > 0).map(func(v): return v["nome"]))
-		else:
-			schermate[attiva].aggiorna()
-		barra.aggiorna()
+	# La stella si gonfia con troppo calore (logica/tocco.gd).
+	stella_solida.mostra_tocco(partita.tocco.gonfiore, partita.tocco.respira(partita.albero))
+	_aggiorna_un_poco(delta)
 	# Dopo l'aggiornamento: se qui sopra la stella ha cambiato forma, la camera la inquadra nello stesso fotogramma.
 	_mostra_la_stella_solida(delta)
 	_adatta_alla_fine()
 	_dal_salvataggio += delta
-	if _dal_salvataggio >= OGNI_QUANTO_SALVARE and not _sostituita:
+	if Salvataggio.in_corso():
+		var esito := Salvataggio.avanti()
+		if esito != SalvataggioAPassi.Esito.IN_CORSO:
+			_dopo_il_salvataggio(esito == SalvataggioAPassi.Esito.RIUSCITO)
+	elif _dal_salvataggio >= OGNI_QUANTO_SALVARE and not _sostituita:
 		_dal_salvataggio = 0.0
-		_salva()
+		Salvataggio.comincia(partita)
 
 
-## Salva la partita mentre si gioca. Se non riesce, per esempio a disco pieno, una finestra lo dice (R-GEN-510): la
+## Il giro dei testi, quattro volte al secondo, un poco per fotogramma e mai tutto insieme (R-GEN-556): a ogni
+## fotogramma tanti passi quanti ne servono per finire prima del giro dopo, a 60 al secondo di solito uno.
+func _aggiorna_un_poco(delta: float) -> void:
+	_dall_aggiornamento += delta
+	# La camera che parte verso una vista ferma da un po' comincia subito un giro, che la rilegge prima che si veda.
+	var viste := [interfaccia.serve_la_vista(0), interfaccia.serve_la_vista(1)] if attiva == "Run" else []
+	if viste != _viste_del_giro:
+		_viste_del_giro = viste
+		_ricomincia_il_giro()
+	# Uno strato che compare o sparisce cambia insieme la stella, le righe e la camera: qui il giro si fa tutto subito.
+	var strati := StratiDellaRun.strati_visibili(partita) if attiva == "Run" else _strati_del_giro
+	if strati != _strati_del_giro:
+		_strati_del_giro = strati
+		_passi.clear()
+		_dall_aggiornamento = 0.0
+		Passi.falli(_passi_del_giro())
+		return
+	if _passi.is_empty():
+		if _dall_aggiornamento < OGNI_QUANTO_AGGIORNARE:
+			return
+		_dall_aggiornamento = 0.0
+		_passi = _passi_del_giro()
+		_passi_del_giro_intero = _passi.size()
+	for i in ceili(_passi_del_giro_intero * delta / OGNI_QUANTO_AGGIORNARE):
+		# Un passo di una scheda che intanto si e chiusa non c'e piu.
+		var passo: Callable = _passi.pop_front() if not _passi.is_empty() else Callable()
+		if passo.is_valid():
+			passo.call()
+
+
+## Il giro a meta si lascia, e uno nuovo comincia al prossimo fotogramma: quando cambia cio che si vede.
+func _ricomincia_il_giro() -> void:
+	_passi.clear()
+	_dall_aggiornamento = OGNI_QUANTO_AGGIORNARE
+
+
+## Finito il giro in corso ne comincia subito un altro. Quello in corso non si lascia: chi compra piu in fretta di quanto
+## dura un giro non ne vedrebbe mai la fine.
+func _chiedi_un_altro_giro() -> void:
+	_dall_aggiornamento = OGNI_QUANTO_AGGIORNARE
+
+
+func _passi_del_giro() -> Array[Callable]:
+	if prologo_a_schermo != null:
+		return [barra.aggiorna]
+	var passi: Array[Callable] = []
+	if attiva == "Run":
+		passi.append_array(interfaccia.passi_dell_aggiornamento())
+		passi.append(_aggiorna_il_disegno_della_stella)
+		passi.append(_aggiorna_lo_sfondo)
+	else:
+		passi.append_array(schermate[attiva].passi_dell_aggiornamento())
+	passi.append(barra.aggiorna)
+	return passi
+
+
+## La logica dice strati e fronti di adesso, la stella li disegna (R-COS-1959).
+func _aggiorna_il_disegno_della_stella() -> void:
+	if stella_solida.visible:
+		stella_solida.mostra(StratiDellaRun.stato_del_disegno(partita))
+
+
+## Lo sfondo si ridisegna solo se e arrivato un resto (R-COS-851). La luce della galassia, con le voci dell'album
+## Galassia arrivate (R-COS-1310).
+func _aggiorna_lo_sfondo() -> void:
+	sfondo.mostra(partita.resti_delle_stelle_chiuse(), partita.album.voci_dell_album("Galassia")
+		.filter(func(v): return partita.album.copie_di(v["nome"]) > 0).map(func(v): return v["nome"]))
+
+
+## Salva la partita subito, tutta insieme: alla chiusura, e dopo cio che non si deve perdere. Mentre si gioca il giro
+## ogni dieci secondi la salva un passo per fotogramma (R-GEN-557).
+func _salva() -> void:
+	_dopo_il_salvataggio(Salvataggio.salva(partita))
+
+
+## Se il salvataggio non riesce, per esempio a disco pieno, una finestra lo dice (R-GEN-510): la
 ## prima volta, non a ogni tentativo. Un guasto nuovo si ridice solo dopo un salvataggio riuscito e con le finestre
 ## chiuse: con la finestra ancora aperta se ne metterebbe una uguale in coda (R-GEN-511).
-func _salva() -> void:
-	if Salvataggio.salva(partita):
+func _dopo_il_salvataggio(riuscito: bool) -> void:
+	if riuscito:
 		if not finestre.aperta():
 			_guasto_gia_detto = false
 	elif not _guasto_gia_detto:
 		_guasto_gia_detto = true
 		interfaccia.mostra_il_salvataggio_non_riuscito()
+
+
+## La nube diventa la stella con la sua animazione (R-COS-2412), se la si sta guardando. Il segnale arriva mentre la nube
+## e ancora a schermo: qui si legge dov'e.
+func _la_stella_si_accende() -> void:
+	if attiva != "Run" or prologo_a_schermo != null or not is_inside_tree() \
+			or RisparmioEnergetico.accesa(RisparmioEnergetico.ANIMAZIONI_RIDOTTE):
+		return
+	interfaccia.spegni_l_arco()
+	if partita.e_la_run_del_sole:
+		stella.fai_nascere_il_sole()
+		return
+	var nube := stella.nube_a_schermo()
+	stella_solida.nasci(nube["mesh"], nube["centro"] + _contenitore_della_stella.position, nube["raggio"], nube["girata"])
+	interfaccia.nascita = 0.0
+
+
+## Dove stanno la nube e il Sole nella loro scena: il centro e il raggio della stella. Il Sole appena acceso apre il
+## foglio del disco e la sua scena si accorcia: finche nasce la finestra 3D resta grande, e qui si dice dove lui sta
+## andando, che e dove starebbe nella scena nuova; la finestra si stringe quando e arrivato.
+func _dov_e_la_nube() -> Array:
+	var misura := stella.centro_e_raggio_a_schermo()
+	var grande := Rect2(_contenitore_della_stella.position, _contenitore_della_stella.size)
+	if grande == _area_della_stella or grande.size.x <= 0.0:
+		return misura
+	var stretta := _area_della_stella.size
+	var quanto := minf(stretta.x, stretta.y) / minf(grande.size.x, grande.size.y)
+	var nuova := [stretta / 2.0 + (misura[0] - grande.size / 2.0) * quanto, float(misura[1]) * quanto]
+	if stella.sta_nascendo():
+		stella.va_verso(nuova[0] + _area_della_stella.position - grande.position, quanto)
+	elif partita.e_la_run_del_sole and prologo_a_schermo == null:
+		_contenitore_della_stella.position = _area_della_stella.position
+		_contenitore_della_stella.size = _area_della_stella.size
+	return nuova
 
 
 ## La stella in 3D prende il posto della nube quando la stella e accesa: la finestra 3D si allarga a tutto lo
@@ -481,9 +600,12 @@ func _mostra_la_stella_solida(delta: float) -> void:
 		if si_vede:
 			stella_solida.mostra(StratiDellaRun.stato_del_disegno(partita))
 		else:
+			stella_solida.finisci_la_nascita()
 			_contenitore_della_stella.position = _area_della_stella.position
 			_contenitore_della_stella.size = _area_della_stella.size
 		interfaccia.aggiorna()
+	interfaccia.nascita = NascitaDellaStella.scritte(stella_solida.nascita() if si_vede else stella.nascita())
+	interfaccia.eventi_a_schermo.nascita = interfaccia.nascita
 	# Una run nuova comincia sempre dalla vista stella (R-COS-1977).
 	if partita.fase != Partita.Fase.ACCESA and (camera_della_run.posizione > 0.0 or camera_della_run.destinazione > 0.0):
 		camera_della_run = CameraDellaStella.new()
@@ -498,11 +620,20 @@ func _mostra_la_stella_solida(delta: float) -> void:
 		_contenitore_della_stella.size = misura
 	camera_della_run.avanza(delta)
 	CameraDellaStella.misura_la_stella(partita.quota_del_compagno() > 0.0, partita.disco.attivo)
-	if stella.animata:
+	var eventi := interfaccia.eventi_a_schermo
+	eventi.camera_della_stella = {"t": camera_della_run.posizione, "strati": stella_solida.quanti_strati(),
+		"su": misura.x / CameraDellaStella.LARGHEZZA, "osc": stella_solida.oscillazione_di_adesso(),
+		"gonfia": stella_solida.gonfia_di_adesso()}
+	if stella.animata and not finestre.a_tutto_schermo():
+		# La luce degli eventi e del dito sulla stella, e la loro scossa al disco (R-COS-2227).
+		var effetti := eventi.effetti_sulla_stella()
+		interfaccia.tocco_a_schermo.aggiungi_alla_stella(effetti)
+		stella_solida.reagisci(effetti, eventi.position)
 		stella_solida.inquadra(camera_della_run, misura, delta,
 			RisparmioEnergetico.accesa(RisparmioEnergetico.ANIMAZIONI_RIDOTTE))
-	# Scritte e tocchi seguono gli strati come si vedono adesso (R-COS-2106).
+	# Scritte e tocchi seguono gli strati come si vedono adesso (R-COS-2389).
 	CameraDellaStella.spessori_di_adesso = stella_solida.spessori()
+	CameraDellaStella.crescita_di_adesso = stella_solida.crescita()
 	var spento := interfaccia.cielo_spento()
 	sfondo.spegni_sotto(spento[0] - sfondo.position.y, spento[1])
 	var dove := stella_solida.centro_e_raggio_a_schermo(camera_della_run, misura)
@@ -545,11 +676,14 @@ func _adatta_alla_fine() -> void:
 	interfaccia.modulate.a = quanto
 	barra.visible = not (in_run and fine_della_run.copre())
 	barra.modulate.a = quanto if in_run else 1.0
-	# Sotto una pagina a tutto schermo la stella della Run non si vede, e non si disegna.
+	# Sotto una pagina a tutto schermo la stella della Run e il compagno non si vedono, e non si disegnano.
 	_contenitore_della_stella.visible = in_run and fine_della_run.stato != FineDellaRun.Stato.FINE \
 		and not finestre.a_tutto_schermo()
 	_contenitore_della_stella.modulate.a = quanto
+	_anima_la_stella()
+	interfaccia.compagno_a_schermo.visible = not finestre.a_tutto_schermo()
 	disco_dietro.visible = in_run and quanto > 0.0
+	interfaccia.eventi_a_schermo.dietro.visible = disco_dietro.visible
 
 
 # ---------- il prologo (R-GEN-418 - R-GEN-426) ----------
@@ -570,6 +704,7 @@ func _comincia_il_prologo(prologo: Prologo, della_partita: bool) -> void:
 	barra.visible = false
 	sfondo.visible = false
 	disco_dietro.visible = false
+	interfaccia.eventi_a_schermo.dietro.visible = false
 	_contenitore_della_stella.visible = false
 
 
@@ -601,6 +736,7 @@ func _mostra_la_nube_del_prologo() -> void:
 		var dove := prologo_a_schermo.rettangolo_della_nube(_area_della_stella.size)
 		_contenitore_della_stella.position = dove.position
 		_contenitore_della_stella.size = dove.size
+		_contenitore_della_stella.modulate.a = prologo_a_schermo.quanto_si_vede_la_nube()
 
 
 ## La fine del prologo (R-GEN-426): il testo si spegne, la nube va al posto della stella e attorno compare la Run,
@@ -612,6 +748,7 @@ func _finisci_il_prologo() -> void:
 	var finito := prologo_a_schermo
 	# Il prologo non prende piu i tocchi: la Run sotto si puo gia toccare mentre compare.
 	finito.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_contenitore_della_stella.modulate.a = 1.0
 	var passaggio := create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	# Con le animazioni ridotte (R-GEN-458) il passaggio va piu veloce: speed_scale accorcia insieme durate e attese.
 	passaggio.set_speed_scale(1.0 / RisparmioEnergetico.durata_dei_passaggi())
@@ -671,10 +808,10 @@ func _tocca_per_le_prove(delta: float) -> void:
 				_dall_ultimo_tocco = 0.0
 				# Un tocco sul gas e uno sulla stella, a turno.
 				_tocchi_da_solo += 1
-				partita.tocca_stella_accesa(Tocco.GAS if _tocchi_da_solo % 2 == 0 else Tocco.STELLA)
-		"in-tempo":
-			if partita.tocco.in_tempo() and not partita.tocco.pulsazione_usata:
-				partita.tocca()
+				if _tocchi_da_solo % 2 == 0:
+					partita.tocca_stella_accesa(Tocco.GAS)
+				else:
+					partita.scorri_la_stella(Tocco.ANGOLO_DI_UNO_SWIPE)
 
 
 ## Il codice importato e confermato (A-GEN-095): la sua partita si salva al posto di quella di adesso, con
@@ -690,6 +827,11 @@ func _sostituisci_la_partita(nuova: Partita, istante: float) -> void:
 	# La mappa dell'albero ricorda cio che ha mostrato in una variabile statica, che la scena nuova si porta dietro.
 	AlberoDisegnato.dimentica_il_visto()
 	get_tree().reload_current_scene()
+
+
+## La scena si chiude o riparte: un salvataggio a meta si porta in fondo, non resta appeso.
+func _exit_tree() -> void:
+	Salvataggio.finisci()
 
 
 ## Le notifiche arrivano dal sistema: chiusura della finestra, app in secondo piano su Android,
@@ -709,6 +851,8 @@ func _notification(cosa: int) -> void:
 ## finestre sono gia chiuse.
 func _comincia_il_grande_freddo() -> void:
 	mostra("Run")
+	# Si spegne la stella intera, non i suoi strati.
+	camera_della_run.vai(0.0)
 	grande_freddo_a_schermo.comincia(_area_della_stella.get_center())
 
 
@@ -718,6 +862,7 @@ func _spegni_la_scena() -> void:
 	var luce := grande_freddo_a_schermo.luce_dello_sfondo()
 	sfondo.modulate.a = luce
 	disco_dietro.modulate.a = luce
+	interfaccia.eventi_a_schermo.dietro.modulate.a = luce
 	_contenitore_della_stella.modulate = grande_freddo_a_schermo.colore_della_stella()
 
 
@@ -725,6 +870,7 @@ func _spegni_la_scena() -> void:
 func _rimetti_la_scena() -> void:
 	sfondo.modulate.a = 1.0
 	disco_dietro.modulate.a = 1.0
+	interfaccia.eventi_a_schermo.dietro.modulate.a = 1.0
 	_contenitore_della_stella.modulate = Color.WHITE
 
 
@@ -754,13 +900,13 @@ func indietro() -> bool:
 	if finestre != null and finestre.aperta():
 		finestre.indietro()
 		return true
-	# Sulla fine della run chiude il foglio Tutta la run, o salta l'esplosione (R-COS-2017).
+	# Sulla fine della run chiude la pagina del capitolo, o salta l'esplosione (R-COS-2371).
 	if attiva == "Run" and fine_della_run != null and fine_della_run.indietro():
 		return true
-	# Nella Run il gesto indietro chiude prima il foglio aperto sopra la stella.
+	# Nella Run il gesto indietro chiude cio che e arrivato mentre il giocatore era via.
 	if attiva == "Run" and interfaccia.indietro():
 		return true
-	# Dalla vista strati il gesto indietro torna alla stella (R-COS-1957).
+	# Dalla vista strati il gesto indietro torna alla stella (R-COS-2383).
 	if attiva == "Run" and stella_solida != null and stella_solida.visible and camera_della_run.destinazione > 0.0:
 		camera_della_run.vai(0.0)
 		return true
@@ -790,7 +936,7 @@ func _metti_l_evento(parti: PackedStringArray) -> void:
 		if nome.to_lower().begins_with(parti[0].to_lower()):
 			var s: Dictionary = partita.eventi.stato[nome]
 			s["visibile"] = true
-			s["durata"] = Eventi.durata_a_schermo(nome) * (8.0 if parti[0].begins_with("b") or parti[0].begins_with("g") or parti[0].begins_with("c") or parti[0].begins_with("s") else 1.0)
+			s["durata"] = Eventi.durata_a_schermo(nome)
 			s["trascorso"] = s["durata"] * (float(parti[1]) if parti.size() > 1 else 0.3)
 			s["variante"] = float(parti[2]) if parti.size() > 2 else 0.3
 			if parti.size() > 3 and parti[3] == "preso":

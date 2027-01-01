@@ -12,7 +12,7 @@ extends Control
 ## Il prologo e finito: l'ultimo tocco dopo il passo 5.
 signal finito
 
-## La scena va fluida, a ogni fotogramma (R-GEN-535); con le animazioni ridotte (R-GEN-458) a scatti, 15 passi al secondo,
+## La scena va fluida, a ogni fotogramma (R-GEN-565); con le animazioni ridotte (R-GEN-458) a scatti, 15 passi al secondo,
 ## come la nube dell'innesco.
 const PASSI_AL_SECONDO := 15.0
 ## Le frasi sotto la barra (R-GEN-424).
@@ -119,9 +119,9 @@ func _process(delta: float) -> void:
 		_dall_ultimo_passo_della_scena = 0.0
 
 
-## Quanto si e raccolta la nube del passo 5, da 0 a 1: come la nebbia della scena (scena_del_prologo.gd).
-func raccolta_della_nube() -> float:
-	return minf(1.0, _scena.avanzamento * 1.2) if prologo.passo == Prologo.PASSI.size() - 1 else 0.0
+## Quanto si vede la nube 3D del passo 5, che prende il posto del gas della scena, da 0 a 1.
+func quanto_si_vede_la_nube() -> float:
+	return _scena.quanto_si_vede_la_nube()
 
 
 ## Vero nel passo 5, quando sotto la scena si vede la nube 3D della stella.
@@ -130,12 +130,10 @@ func mostra_la_nube() -> bool:
 
 
 ## Dove sta la nube del passo 5: al centro della scena, grande quanto "misura", la scena della stella nella Run,
-## cosi alla fine del prologo la nube va al suo posto senza cambiare grandezza (R-GEN-426). Mentre si raccoglie
-## cresce da un terzo.
+## cosi alla fine del prologo la nube va al suo posto senza cambiare grandezza (R-GEN-426).
 func rettangolo_della_nube(misura: Vector2) -> Rect2:
-	var grande := misura * lerpf(0.35, 1.0, raccolta_della_nube())
 	var centro := Vector2(size.x / 2.0, size.y * Stile.CENTRO_DELLA_SCENA_DEL_PROLOGO)
-	return Rect2(centro - grande / 2.0, grande)
+	return Rect2(centro - misura / 2.0, misura)
 
 
 func _aggiorna_il_testo() -> void:

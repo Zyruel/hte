@@ -12,12 +12,13 @@ extends RefCounted
 ## --supernova, --prova-conferma, --senza-finestre, --schermata=NOME, --scelto=ELEMENTO, --senza-salvataggio,
 ## --scegli=ELEMENTO (scelto in alto nella Tavola, dopo --schermata; --scelto apre invece la scheda),
 ## --tavola=capitolo-2|piena (la Tavola a un punto scelto, prima di --schermata: _riempi_la_tavola),
-## --riempi-album=pieni|meta|vuoti (tutti i capitoli aperti e gli album pieni, a meta o senza voci, prima di
+## --riempi-album=pieni|tanti|meta|vuoti (tutti i capitoli aperti e gli album pieni, a meta o senza voci, prima di
 ## --schermata: _riempi_gli_album),
 ## --nodi=ID,ID (livello 1 dei nodi dati; ID:L per il livello L), --assente=ORE (un'assenza di quelle ore, con la finestra dell'offline),
 ## --msaa=0|2|4 (l'antialiasing della stella), --camera=DA 0 A 1 (la camera della Run ferma li, dopo --avanti),
 ## --oscillazione=DA -1 A 1 (la stella ferma li), --resti=N (N stelle chiuse nello sfondo, di tipi alternati),
 ## --reset-dopo=SECONDI (il reset senza riepilogo dopo quei secondi: il resto nuovo vola al suo posto),
+## --compra-dopo=SECONDI (un livello comprato negli acquisti) o SECONDI:K (del generatore K), --premio-dopo=VOCE:SECONDI (il premio di un evento),
 ## --accesa (la stella gia accesa, per far valere --avanti; il calore del nucleo a zero),
 ## --fino-a=PUNTO (la run giocata da sola fino a un punto, per al massimo un'ora di gioco: accesa; fusione:K, la
 ## fusione del generatore K ha un livello; elio:Q, l'elio prodotto e Q volte il prezzo del primo livello della
@@ -36,8 +37,9 @@ extends RefCounted
 ## --evento=NOME:QUOTA:VARIANTE (un evento a schermo adesso, gia a QUOTA della sua corsa, da 0 a 1; NOME e
 ## l'inizio del nome, "grumo", "berillio", "raggio" o "brillamento"; VARIANTE da 0 a 1 sceglie da dove arriva; con
 ## ":preso" in fondo l'evento si prende da solo dopo un terzo di secondo, come con un tocco),
-## --tocca=raffica|in-tempo (la stella accesa si tocca da sola: un tocco ogni 0,3 secondi, o uno per
-## pulsazione quando e in tempo; per guardare i nodi del Tocco),
+## --tocca=raffica (la stella accesa si tocca da sola: ogni 0,3 secondi un tocco sul gas o uno swipe, a turno; per
+## guardare i nodi del Tocco), --dito=giro|gas (un dito finto, con i gesti veri: giro gira sul bordo della stella,
+## gas tiene fermo nello spazio e poi porta il gas),
 ## --copie=VOCE:N (N copie di una voce degli album, per esempio "Elementi:litio:4"),
 ## --accendi-dopo=SECONDI (l'innesco si chiude da solo dopo quei secondi: per vedere l'accensione),
 ## --indietro-dopo=SECONDI (il gesto indietro di Android, finto, dopo quei secondi), --album=NOME e --voce=NOME,
@@ -47,9 +49,9 @@ extends RefCounted
 ## --fine=AZIONE:SECONDI (sulla pagina della fine della run, dopo quei secondi: nuova, tronco, tutta, avanti o
 ## ferma (la pagina com'e riaprendo l'app); il nome
 ## di un moto, per esempio collasso o magnetorotazionale, mostra quello; capitoloN aggiunge la pagina del capitolo N;
-## con --supernova-dopo), --totale=N (metallicita totale e spendibile N: con 40 il capitolo 2), --classe=CLASSE (la classe della run:
+## con --supernova-dopo), --totale=N (metallicita totale e spendibile N: con 40 si comprano le due stelle, e per il capitolo 2 serve il nodo di una, con --nodi=), --classe=CLASSE (la classe della run:
 ## massiccia, molto_massiccia o intermedia), --scelta[=FASCIA] ("Scegli la stella"), --nube=SECONDI (la nube
-## troppo piccola, compressa per quei secondi; dopo --totale=40). In --evento anche "brillamento".
+## troppo piccola, compressa per quei secondi; dopo --totale=40 e il suo nodo, con --nodi=). In --evento anche "brillamento".
 ## --compagno=NOME (il resto al posto "compagno", con il capitolo 3 gia aperto: per esempio "Nana bianca di carbonio e
 ## ossigeno"; il capitolo 3 si apre con --capitolo-4, che apre anche il 4, oppure con, in quest'ordine, --totale=40, le
 ## copie dei tre resti, --nodi=capitolo_3_coppie_ed_esplosioni e --run-giocate=1), --scegli-classe=CLASSE
@@ -66,7 +68,7 @@ extends RefCounted
 ## --pannelli-aperti, scorso in giu di tanti pixel).
 ## Il capitolo 4: --capitolo-4 (i capitoli 3 e 4 gia aperti, con la prima kilonova), --censimento=D:A:C (i contatori
 ## del censimento galattico, Disco, Ammassi e alone e Centro, in masse solari); le voci dell'album Galassia con --copie.
-## --spinta=1|2 (la spinta della Fusione con una galassia nana in questa run, con 2 anche nella prossima); in --evento
+## --spinta=N (tante Fusioni con una galassia nana gia fatte, con il loro bonus sulla stella); in --evento
 ## anche "galassia", la Galassia nana in arrivo, con --evento-dopo=SECONDI prima, perche vuole la stella accesa.
 ## La scheda del generatore: --scheda-generatore=K:SECONDI (la scheda del generatore K aperta dopo quei secondi, 0
 ## l'accrescimento, 7 la cattura lenta; R-COS-1377), --cno=L (il Ciclo CNO al livello L, per i simboli e la scheda).
@@ -77,7 +79,7 @@ extends RefCounted
 ## disco di detriti, con --evento-dopo=SECONDI dopo --gas-finito, perche vuole il gas finito.
 ## Il capitolo 6: --run-del-sole (i capitoli 3, 4, 5 e 6 aperti, e la run di adesso e la run del Sole, con la stella
 ## intermedia), --sole=FASE:SECONDI (dopo quei secondi, a Sole acceso, la run del Sole portata avanti con polvere e
-## livelli regalati: "giove" con Giove che cresce, "giganti" con i giganti e la fila fredda fatti, "completata" con il
+## livelli regalati: "giove" con Giove che cresce, "giganti" con i giganti fatti e la fila fredda alle lune, "completata" con il
 ## sistema completo), --chiudi-il-sole=SECONDI (dopo quei secondi la chiusura, con il suo riepilogo),
 ## --elementi-del-sole (plutonio, uranio, torio, potassio e cloro nella Tavola come all'inizio della run del Sole del
 ## frettoloso del simulatore: per vedere le catene alla chiusura), --pagina-fissa=ANNI (la run del Sole gia chiusa, con
@@ -92,10 +94,8 @@ extends RefCounted
 ## guardare il balzo del nodo comprato, R-COS-1852; dopo --nodo-albero=ID e --totale=N).
 ## --passaggio=N o N:SECONDI (la prova del passaggio N della discesa, da 1 a 7, sopra la schermata dell'albero, su una
 ## partita finta; con i secondi il suo nodo si compra da solo dopo quel tempo: ProvaDeiPassaggi).
-## --tutto-l-albero (tutti i nodi dell'albero al livello 1, per la discesa piena). --punto=FORMA (velato,
-## filo o punto, la forma del nodo da scoprire), --anima-albero=SECONDI (dopo quei secondi la mappa rifa l'animazione
-## dell'apertura di un nodo). --stella-morbida=si|no (la nube nel carattere Morbido, come di serie, o scabra: per
-## confrontare con le forme scabre).
+## --tutto-l-albero (tutti i nodi dell'albero al livello 1, per la discesa piena). --anima-albero=SECONDI (dopo quei secondi la mappa rifa l'animazione
+## dell'apertura di un nodo).
 ## Il finale: --finale=DECADE (i capitoli 3-7 aperti, Laniakea, e l'orologio delle decadi portato a quella decade con i
 ## conti della logica, con totali regalati agli elementi degli orologi: per Futuro), --pagina=NOME (la
 ## pagina dell'orologio con quel nome, a tutto schermo, per esempio "L'era degenere", o "Il Grande Freddo" per la pagina
@@ -103,7 +103,9 @@ extends RefCounted
 ## lo da per gia visto, per guardare il Cosmo dopo). --senza-orologio=ELEMENTO (con --finale:
 ## quell'elemento non e mai prodotto, e il suo orologio e saltato; per esempio neodimio).
 ## --dopo-il-sole (la run del Sole gia chiusa, con le sue voci comuni nell'album: per lo Sciame di meteore, che in
-## --evento si chiama "sciame", con --evento-dopo=SECONDI dopo --accendi-dopo, perche vuole la stella accesa).
+## --evento si chiama "sciame", con --evento-dopo=SECONDI dopo --accendi-dopo, perche vuole la stella accesa). --capitolo-7
+## (dopo --dopo-il-sole: il capitolo 7 aperto con un ammasso sulla mappa, per lo Scontro tra ammassi; vuole anche il suo
+## nodo, con --nodi o --tutto-l-albero).
 ## Il prologo (R-GEN-418 - R-GEN-426): una partita nuova comincia da li. --senza-prologo (il prologo gia fatto, per
 ## le prove a mano della Run: serve con --senza-salvataggio), --prologo=PASSO (il prologo dall'inizio di quel passo,
 ## da 0 a 5), --prologo-da-solo (il dito tiene premuto da solo e tocca a barra piena dopo un secondo e mezzo, per
@@ -144,10 +146,6 @@ static func scala_del_gioco(salvata: int) -> int:
 				"4": Viewport.MSAA_4X}[argomento.get_slice("=", 1)]
 		if argomento.begins_with("--oscillazione="):
 			StellaSolida.oscillazione_fissa = float(argomento.get_slice("=", 1))
-		if argomento.begins_with("--punto="):
-			SolidiDellAlbero.forma_del_punto = argomento.get_slice("=", 1)
-		if argomento.begins_with("--stella-morbida="):
-			Stella.nube_morbida = argomento.get_slice("=", 1) == "si"
 	return scala
 
 
@@ -173,6 +171,43 @@ static func del_prologo(p) -> void:
 			p._prologo_da_solo = true
 
 
+## Il dito finto di --dito, dopo le altre opzioni: passa da dove passa quello vero (Interfaccia._gesto_sulla_stella).
+## "giro" scende sul bordo della stella dopo mezzo secondo e le gira attorno, un giro ogni secondo e mezzo; "gas" scende
+## nello spazio a sinistra, sta fermo mezzo secondo e poi va verso destra.
+static func del_dito(p) -> void:
+	var tipo := ""
+	for argomento in argomenti():
+		if argomento.begins_with("--dito="):
+			tipo = argomento.get_slice("=", 1)
+	if tipo == "":
+		return
+	var albero: SceneTree = p.get_tree()
+	await albero.create_timer(0.5).timeout
+	var ui: Interfaccia = p.interfaccia
+	var su := ui.punto_del_disegno()
+	var cerchio := CameraDellaStella.centro_e_raggio(0.0, StratiDellaRun.stato(p.partita)["strati"].size())
+	var centro: Vector2 = cerchio[0]
+	var raggio: float = cerchio[1]
+	var dove := centro + Vector2(0.0, raggio) if tipo == "giro" else Vector2(110.0, 320.0)
+	var tasto := InputEventMouseButton.new()
+	tasto.button_index = MOUSE_BUTTON_LEFT
+	tasto.pressed = true
+	tasto.position = dove * su
+	ui._gesto_sulla_stella(tasto)
+	var passato := 0.0
+	while true:
+		await albero.process_frame
+		passato += p.get_process_delta_time()
+		var mosso := InputEventMouseMotion.new()
+		if tipo == "giro":
+			mosso.position = (centro + (dove - centro).rotated(TAU / 1.5 * passato)) * su
+		elif passato < 0.5:
+			continue
+		else:
+			mosso.position = (dove + Vector2(minf((passato - 0.5) * 180.0, 500.0), 0.0)) * su
+		ui._gesto_sulla_stella(mosso)
+
+
 ## Le altre opzioni, quando la scena e costruita. Per le prove a mano: lanciato con "-- --avanti=MINUTI" il gioco parte
 ## con quei minuti di run gia giocati, comprando il massimo a ogni secondo. La partita salvata non si tocca finche non
 ## si salva.
@@ -180,6 +215,7 @@ static func dopo_l_avvio(p) -> void:
 	# Dopo quanti secondi compare l'evento di --evento (--evento-dopo, prima di --evento).
 	var evento_dopo := 0.0
 	for argomento in argomenti():
+		_fra_poco(p, argomento)
 		# La camera della Run a una posizione, per guardare i fotogrammi a meta del movimento.
 		if argomento.begins_with("--camera="):
 			p.camera_della_run.posizione = float(argomento.get_slice("=", 1))
@@ -188,10 +224,6 @@ static func dopo_l_avvio(p) -> void:
 			var tipi := ["nana bianca", "stella di neutroni", "nana bianca", "buco nero"]
 			for i in int(argomento.get_slice("=", 1)):
 				p.partita.resti.append(tipi[i % tipi.size()])
-		if argomento.begins_with("--reset-dopo="):
-			p.get_tree().create_timer(float(argomento.get_slice("=", 1))).timeout.connect(func():
-				p.partita.fai_reset()
-				p.interfaccia.aggiorna())
 		if argomento == "--accesa":
 			p.partita.tieni_premuto(p.partita.soglia_di_innesco() / RegoleCapitolo1.TAP_AL_SECONDO)
 			p.partita.tocco.calore = 0.0
@@ -233,8 +265,6 @@ static func dopo_l_avvio(p) -> void:
 			p.interfaccia.supernova_dalla_conferma()
 		if argomento.begins_with("--evento-dopo="):
 			evento_dopo = float(argomento.get_slice("=", 1))
-		if argomento.begins_with("--esci-dopo="):
-			p.get_tree().create_timer(float(argomento.get_slice("=", 1))).timeout.connect(p.get_tree().quit)
 		if argomento.begins_with("--evento="):
 			var parti := argomento.get_slice("=", 1).split(":")
 			# Con --evento-dopo l'evento compare dopo quei secondi: la Galassia nana vuole la stella accesa.
@@ -243,7 +273,7 @@ static func dopo_l_avvio(p) -> void:
 			else:
 				p._metti_l_evento(parti)
 		if argomento.begins_with("--totale="):
-			# La metallicita totale (e spendibile) data: per guardare il capitolo 2 senza giocarci fino.
+			# La metallicita totale (e spendibile) data: per comprare i nodi del capitolo 2 senza giocarci fino.
 			p.partita.metallicita_totale = NumeroGrande.da(float(argomento.get_slice("=", 1)))
 			p.partita.metallicita_spendibile = NumeroGrande.da(float(argomento.get_slice("=", 1)))
 		if argomento.begins_with("--classe="):
@@ -291,23 +321,9 @@ static func dopo_l_avvio(p) -> void:
 			p.partita.apri_il_capitolo(4)
 			p.partita.apri_il_capitolo(5)
 			p.partita.banco.kilonove_totali = maxi(p.partita.banco.kilonove_totali, 1)
-		if argomento.begins_with("--disco="):
-			var parti_del_disco := argomento.get_slice("=", 1).split(":")
-			p.get_tree().create_timer(float(parti_del_disco[2]) if parti_del_disco.size() > 2 else 1.0).timeout.connect(func():
-				p.partita.disco.livelli[Disco.CALDA] = int(parti_del_disco[0])
-				p.partita.disco.livelli[Disco.FREDDA] = int(parti_del_disco[1]) if parti_del_disco.size() > 1 else 0
-				p.interfaccia.aggiorna())
-		if argomento.begins_with("--gas-finito="):
-			p.get_tree().create_timer(float(argomento.get_slice("=", 1))).timeout.connect(func():
-				p.partita.disco.avanza(p.partita.disco.gas_che_resta() + 0.01)
-				p.interfaccia.aggiorna())
 		if argomento == "--run-del-sole":
-			# La run del Sole come dopo il reset che apre il capitolo 6 (R-COS-606): per le prove a mano.
-			p.partita.apri_il_capitolo(3)
-			p.partita.apri_il_capitolo(4)
-			p.partita.apri_il_capitolo(5)
-			p.partita.apri_il_capitolo(6)
-			p.partita.banco.kilonove_totali = maxi(p.partita.banco.kilonove_totali, 1)
+			# La run del Sole come dopo il reset che apre il capitolo 6 (R-COS-2285): per le prove a mano.
+			_apri_i_capitoli_fino_al_sei(p.partita)
 			p.partita.e_la_run_del_sole = true
 			p.partita.classe_prima_del_sole = p.partita.classe
 			p.partita.classe = Classi.INTERMEDIA
@@ -320,11 +336,7 @@ static func dopo_l_avvio(p) -> void:
 			p.partita.aggiorna_righe()
 		if argomento.begins_with("--pagina-fissa="):
 			# La run del Sole gia chiusa, con la scorta della pagina fissa e l'eta data: per le prove a mano del decadimento.
-			p.partita.apri_il_capitolo(3)
-			p.partita.apri_il_capitolo(4)
-			p.partita.apri_il_capitolo(5)
-			p.partita.apri_il_capitolo(6)
-			p.partita.banco.kilonove_totali = maxi(p.partita.banco.kilonove_totali, 1)
+			_apri_i_capitoli_fino_al_sei(p.partita)
 			p.partita.sole_fatto = true
 			p.partita.pagina_fissa = PaginaFissa.scorta(p.partita.elementi_totali)
 			p.partita.eta_della_pagina = float(argomento.get_slice("=", 1))
@@ -332,39 +344,16 @@ static func dopo_l_avvio(p) -> void:
 		if argomento == "--dopo-il-sole":
 			# La run del Sole gia chiusa, con le sue voci comuni nell'album, la Terra e i quattro giganti compresi: nelle run
 			# dopo compare lo Sciame di meteore (R-COS-914). Per le prove a mano, con --evento=sciame e --evento-dopo.
-			p.partita.apri_il_capitolo(3)
-			p.partita.apri_il_capitolo(4)
-			p.partita.apri_il_capitolo(5)
-			p.partita.apri_il_capitolo(6)
-			p.partita.banco.kilonove_totali = maxi(p.partita.banco.kilonove_totali, 1)
+			_apri_i_capitoli_fino_al_sei(p.partita)
 			p.partita.sole_fatto = true
 			for voce in Capitolo6.VOCI_DELLA_VITA:
 				if p.partita.album.copie_di(voce) == 0:
 					p.partita.album.aggiungi_copia(voce)
-		if argomento.begins_with("--sole="):
-			var parti_del_sole := argomento.get_slice("=", 1).split(":")
-			p.get_tree().create_timer(float(parti_del_sole[1]) if parti_del_sole.size() > 1 else 1.0).timeout.connect(func():
-				var s: RunDelSole = p.partita.run_del_sole
-				s.polvere_prodotta[RunDelSole.FREDDA] += 1.0e7
-				s.compra(RunDelSole.FREDDA, 30)
-				p.partita.avanza(60.0 if parti_del_sole[0] == "giove" else 160.0)
-				if parti_del_sole[0] == "completata":
-					s.polvere_prodotta[RunDelSole.CALDA] += 1.0e7
-					s.compra(RunDelSole.CALDA, 20)
-					p.partita.avanza(5.0)
-				p.interfaccia.aggiorna())
-		if argomento.begins_with("--chiudi-il-sole="):
-			p.get_tree().create_timer(float(argomento.get_slice("=", 1))).timeout.connect(func():
-				p.finestre.chiudi_tutte()
-				p.interfaccia.fai_reset())
-		if argomento.begins_with("--scheda-generatore="):
-			# La scheda del generatore K, dopo quei secondi (R-COS-1377): K:SECONDI, 0 l'accrescimento, 7 la cattura lenta.
-			var k := int(argomento.get_slice("=", 1).get_slice(":", 0))
-			var dopo := float(argomento.get_slice(":", 1)) if ":" in argomento else 0.5
-			p.get_tree().create_timer(dopo).timeout.connect(func(): p.interfaccia.apri_la_scheda(k))
-		if argomento.begins_with("--cno="):
-			# Il Ciclo CNO a quel livello, per guardare i simboli e la scheda (R-COS-1380).
-			p.partita.albero.livelli["cno"] = int(argomento.get_slice("=", 1))
+		if argomento == "--capitolo-7":
+			_apri_il_capitolo_7(p.partita)
+		if argomento.begins_with("--cno=") or argomento.begins_with("--rotazione="):
+			# Un nodo a quel livello: i simboli e la scheda (R-COS-1380), i generatori che si comprano da soli (R-COS-2277).
+			p.partita.albero.livelli[argomento.get_slice("=", 0).trim_prefix("--")] = int(argomento.get_slice("=", 1))
 		if argomento == "--scheda-disco":
 			p.interfaccia.mostra_la_scheda_del_disco()
 		if argomento.begins_with("--censimento="):
@@ -373,9 +362,7 @@ static func dopo_l_avvio(p) -> void:
 			for k in mini(masse.size(), 3):
 				p.partita.censimento.contatori[Censimento.PARTI.keys()[k]] = float(masse[k])
 		if argomento.begins_with("--spinta="):
-			# La spinta della Fusione nella run: 1 per questa run, 2 anche per la prossima (R-COS-916, R-COS-1382).
-			# La run la prende al primo tocco, come dopo una Fusione fatta dal riepilogo.
-			p.partita.banco.spinta_in_attesa = int(argomento.get_slice("=", 1))
+			for i in int(argomento.get_slice("=", 1)): p.partita.album.aggiungi_copia(Banco.FUSIONE)
 		if argomento.begins_with("--lampi="):
 			p.partita.banco.lampi_in_attesa = int(argomento.get_slice("=", 1))
 		if argomento.begins_with("--ricetta="):
@@ -502,19 +489,16 @@ static func dopo_l_avvio(p) -> void:
 			p.partita.al_reset = true
 			p.schermate["Albero"].aggiorna()
 		if argomento.begins_with("--nodo-albero="):
-			# La scheda sta dentro la mappa (R-COS-1852): si apre quando la mappa ha la sua misura e il suo arrivo.
+			# La scheda porta il nodo sopra di se: si apre quando la mappa ha la sua misura e il suo arrivo.
 			var nodo_albero := argomento.get_slice("=", 1)
 			p.get_tree().create_timer(0.6).timeout.connect(func(): p.schermate["Albero"].apri_la_scheda(nodo_albero))
 		if argomento.begins_with("--scorri-albero="):
+			p.partita.passaggi_visti = AlberoDegliElementi.passaggi_aperti(p.partita.albero)
 			var fino_a := float(argomento.get_slice("=", 1))
 			p.get_tree().create_timer(0.4).timeout.connect(func():
 				var discesa: AlberoDisegnato = p.schermate["Albero"].albero
 				discesa.mossa = true
 				discesa.scorri_a(fino_a))
-		if argomento.begins_with("--compra-dalla-scheda="):
-			var coppia_compra := argomento.get_slice("=", 1)
-			p.get_tree().create_timer(float(coppia_compra.get_slice(":", 1))).timeout.connect(
-				func(): p.schermate["Albero"].compra(coppia_compra.get_slice(":", 0)))
 		if argomento.begins_with("--passaggio="):
 			var del_passaggio := argomento.get_slice("=", 1)
 			p.mostra("Albero")
@@ -522,9 +506,6 @@ static func dopo_l_avvio(p) -> void:
 			if ":" in del_passaggio:
 				p.get_tree().create_timer(float(del_passaggio.get_slice(":", 1))).timeout.connect(
 					func(): p.schermate["Albero"].prova.compra())
-		if argomento.begins_with("--anima-albero="):
-			var albero: AlberoDisegnato = p.schermate["Albero"].albero
-			p.get_tree().create_timer(float(argomento.get_slice("=", 1))).timeout.connect(albero.prova_l_animazione)
 		if argomento.begins_with("--tocca="):
 			p._tocca_da_solo = argomento.get_slice("=", 1)
 		if argomento.begins_with("--copie="):
@@ -532,16 +513,6 @@ static func dopo_l_avvio(p) -> void:
 			var coppia := argomento.get_slice("=", 1)
 			var dove := coppia.rfind(":")
 			p.partita.album.copie[coppia.substr(0, dove)] = int(coppia.substr(dove + 1))
-		if argomento.begins_with("--gira-dopo="):
-			# L'immagine della scheda aperta fa il suo giro, come al tocco, dopo quei secondi (R-GEN-409).
-			p.get_tree().create_timer(float(argomento.get_slice("=", 1))).timeout.connect(func():
-				for c in p.get_tree().root.find_children("*", "SubViewportContainer", true, false):
-					if c is ImmagineDellaVoce and c.is_visible_in_tree():
-						c.fai_un_giro())
-		if argomento.begins_with("--indietro-dopo="):
-			# Il gesto indietro, finto, dopo quei secondi: per provarlo con il modo registrazione (R-GEN-354).
-			p.get_tree().create_timer(float(argomento.get_slice("=", 1))).timeout.connect(func():
-				p.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST))
 		if argomento.begins_with("--tocchi="):
 			# I tocchi gia fatti su un evento: il prossimo tocco puo far arrivare il suo achievement.
 			var parti_dei_tocchi := argomento.get_slice("=", 1).split(":")
@@ -565,17 +536,90 @@ static func dopo_l_avvio(p) -> void:
 					if che_cosa in SchegeDellaStella.FINI:
 						contenuto["fine"] = che_cosa
 					else:
-						contenuto["capitolo"] = PaginaDellaFine._capitolo(int(che_cosa.trim_prefix("capitolo")))
+						contenuto["capitolo"] = PaginaDellaFine._capitolo(clampi(int(che_cosa.trim_prefix("capitolo")), 2, Finale.CAPITOLO), p.partita)
 					p.fine_della_run.mostra(contenuto, true)
 				else:
 					p.fine_della_run.premi(che_cosa))
-		if argomento.begins_with("--supernova-dopo="):
-			p.get_tree().create_timer(float(argomento.get_slice("=", 1))).timeout.connect(p.interfaccia.fai_reset)
-		if argomento.begins_with("--accendi-dopo="):
-			# L'innesco si chiude da solo dopo quei secondi, come tenendo premuta la nube.
-			p.get_tree().create_timer(float(argomento.get_slice("=", 1))).timeout.connect(func():
-				p.partita.tieni_premuto(p.partita.soglia_di_innesco() / RegoleCapitolo1.TAP_AL_SECONDO)
-				p.interfaccia.aggiorna())
+
+
+## Le opzioni che fanno una cosa dopo dei secondi, a gioco avviato: per registrare un movimento.
+static func _fra_poco(p, argomento: String) -> void:
+	if argomento.begins_with("--reset-dopo="):
+		p.get_tree().create_timer(float(argomento.get_slice("=", 1))).timeout.connect(func():
+			p.partita.fai_reset()
+			p.interfaccia.aggiorna())
+	if argomento.begins_with("--esci-dopo="):
+		p.get_tree().create_timer(float(argomento.get_slice("=", 1))).timeout.connect(p.get_tree().quit)
+	if argomento.begins_with("--disco="):
+		var parti_del_disco := argomento.get_slice("=", 1).split(":")
+		p.get_tree().create_timer(float(parti_del_disco[2]) if parti_del_disco.size() > 2 else 1.0).timeout.connect(func():
+			p.partita.disco.livelli[Disco.CALDA] = int(parti_del_disco[0])
+			p.partita.disco.livelli[Disco.FREDDA] = int(parti_del_disco[1]) if parti_del_disco.size() > 1 else 0
+			p.interfaccia.aggiorna())
+	if argomento.begins_with("--gas-finito="):
+		p.get_tree().create_timer(float(argomento.get_slice("=", 1))).timeout.connect(func():
+			p.partita.disco.avanza(p.partita.disco.gas_che_resta() + 0.01)
+			p.interfaccia.aggiorna())
+	if argomento.begins_with("--sole="):
+		var parti_del_sole := argomento.get_slice("=", 1).split(":")
+		p.get_tree().create_timer(float(parti_del_sole[1]) if parti_del_sole.size() > 1 else 1.0).timeout.connect(func():
+			var s: RunDelSole = p.partita.run_del_sole
+			s.polvere_prodotta[RunDelSole.FREDDA] += 1.0e10
+			s.compra(RunDelSole.FREDDA, 125)
+			p.partita.avanza(60.0 if parti_del_sole[0] == "giove" else 360.0)
+			if parti_del_sole[0] == "completata":
+				s.polvere_prodotta[RunDelSole.CALDA] += 1.0e10
+				s.compra(RunDelSole.CALDA, 125)
+				p.partita.avanza(300.0)
+			p.interfaccia.aggiorna())
+	if argomento.begins_with("--chiudi-il-sole="):
+		p.get_tree().create_timer(float(argomento.get_slice("=", 1))).timeout.connect(func():
+			p.finestre.chiudi_tutte()
+			p.interfaccia.fai_reset())
+	if argomento.begins_with("--scheda-generatore="):
+		# La scheda del generatore K, dopo quei secondi (R-COS-1377): K:SECONDI, 0 l'accrescimento, 7 la cattura lenta.
+		var k := int(argomento.get_slice("=", 1).get_slice(":", 0))
+		var dopo := float(argomento.get_slice(":", 1)) if ":" in argomento else 0.5
+		p.get_tree().create_timer(dopo).timeout.connect(func(): p.interfaccia.apri_la_scheda(k))
+	if argomento.begins_with("--compra-dalla-scheda="):
+		var coppia_compra := argomento.get_slice("=", 1)
+		p.get_tree().create_timer(float(coppia_compra.get_slice(":", 1))).timeout.connect(
+			func(): p.schermate["Albero"].compra(coppia_compra.get_slice(":", 0)))
+	if argomento.begins_with("--anima-albero="):
+		var albero: AlberoDisegnato = p.schermate["Albero"].albero
+		p.get_tree().create_timer(float(argomento.get_slice("=", 1))).timeout.connect(albero.prova_l_animazione)
+	if argomento.begins_with("--gira-dopo="):
+		# L'immagine della scheda aperta fa il suo giro, come al tocco, dopo quei secondi (R-GEN-409).
+		p.get_tree().create_timer(float(argomento.get_slice("=", 1))).timeout.connect(func():
+			for c in p.get_tree().root.find_children("*", "SubViewportContainer", true, false):
+				if c is ImmagineDellaVoce and c.is_visible_in_tree():
+					c.fai_un_giro())
+	if argomento.begins_with("--indietro-dopo="):
+		# Il gesto indietro, finto, dopo quei secondi: per provarlo con il modo registrazione (R-GEN-354).
+		p.get_tree().create_timer(float(argomento.get_slice("=", 1))).timeout.connect(func():
+			p.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST))
+	if argomento.begins_with("--supernova-dopo="):
+		p.get_tree().create_timer(float(argomento.get_slice("=", 1))).timeout.connect(p.interfaccia.fai_reset)
+	if argomento.begins_with("--compra-dopo="):
+		# Il bottone della prima riga degli acquisti che si puo comprare, premuto dopo quei secondi.
+		var quando := argomento.get_slice("=", 1).split(":")
+		p.get_tree().create_timer(float(quando[0])).timeout.connect(func():
+			var strati: VistaStrati = p.interfaccia._la_run.strati
+			for k in strati.righe:
+				if strati.righe[k]["bottone"].visible and (quando.size() < 2 or k == int(quando[1])):
+					strati._compra(k)
+					return)
+	if argomento.begins_with("--premio-dopo="):
+		# Il premio di una voce, come dopo un evento preso: VOCE:SECONDI.
+		var premio := argomento.get_slice("=", 1).split(":")
+		p.get_tree().create_timer(float(premio[1])).timeout.connect(func():
+			p.partita.album.copie[premio[0]] = 1
+			p.partita.evento_preso.emit({"evento": premio[0], "voci": [premio[0]], "frammenti": []}))
+	if argomento.begins_with("--accendi-dopo="):
+		# L'innesco si chiude da solo dopo quei secondi, come tenendo premuta la nube.
+		p.get_tree().create_timer(float(argomento.get_slice("=", 1))).timeout.connect(func():
+			p.partita.tieni_premuto(p.partita.soglia_di_innesco() / RegoleCapitolo1.TAP_AL_SECONDO)
+			p.interfaccia.aggiorna())
 
 
 ## --ricetta: dopo quei secondi il dito scende sul bottone del banco e resta giu: la spirale, il tocco, la scena e cio
@@ -658,7 +702,7 @@ static func al_punto(partita: Partita, punto: String) -> bool:
 	return true
 
 
-## --riempi-album=pieni, meta o vuoti: tutti i capitoli aperti, la run del Sole fatta, e gli album con tutte le voci (da 1 a
+## --riempi-album=pieni, tanti (100 copie di tutto, per le ricette del Banco), meta o vuoti: tutti i capitoli aperti, la run del Sole fatta, e gli album con tutte le voci (da 1 a
 ## 14 copie), con una voce si e una no, o senza nessuna. Per guardare gli album. La Nana nera non esiste
 ## ancora e non ha mai copie.
 static func _riempi_gli_album(partita: Partita, quale: String) -> void:
@@ -673,14 +717,14 @@ static func _riempi_gli_album(partita: Partita, quale: String) -> void:
 		var copie := 0
 		# Le voci del finale restano al loro capitolo, che qui non e aperto.
 		if v["capitolo"] <= partita.capitolo() and v["via"] != "non_esiste" \
-				and (quale == "pieni" or (quale == "meta" and i % 2 == 1)):
-			copie = [1, 3, 5, 14][i % 4]
+				and (quale in ["pieni", "tanti"] or (quale == "meta" and i % 2 == 1)):
+			copie = 100 if quale == "tanti" else [1, 3, 5, 14][i % 4]
 		if copie > 0:
 			partita.album.copie[v["nome"]] = copie
 		else:
 			partita.album.copie.erase(v["nome"])
 	for parte in partita.censimento.contatori:
-		partita.censimento.contatori[parte] = {"pieni": 900.0, "meta": 140.0, "vuoti": 0.0}.get(quale, 0.0)
+		partita.censimento.contatori[parte] = {"pieni": 900.0, "tanti": 900.0, "meta": 140.0, "vuoti": 0.0}.get(quale, 0.0)
 
 
 ## --tavola=capitolo-2 o piena: la Tavola a un punto scelto, per guardarla. "capitolo-2" ha il capitolo 2
@@ -718,3 +762,16 @@ static func _riempi_la_tavola(partita: Partita, quale: String) -> void:
 	Tavola.segna_i_cambiamenti(partita)
 	partita.tavola_ultimo = ultimo
 	partita.elementi_accesi_di_recente.clear()
+
+
+## Il capitolo 7 aperto con un ammasso sulla mappa, che lo Scontro tra ammassi vuole (R-COS-897).
+static func _apri_il_capitolo_7(partita: Partita) -> void:
+	partita.apri_il_capitolo(7)
+	partita.ragnatela.massa_dei_nodi["vicino"] = Ragnatela.SOGLIA_DI_AMMASSO
+
+
+## I capitoli dal 3 al 6 aperti, con la prima kilonova.
+static func _apri_i_capitoli_fino_al_sei(partita: Partita) -> void:
+	for capitolo in range(3, 7):
+		partita.apri_il_capitolo(capitolo)
+	partita.banco.kilonove_totali = maxi(partita.banco.kilonove_totali, 1)

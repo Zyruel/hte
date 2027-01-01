@@ -1,13 +1,13 @@
 class_name MiniaturaDellAlbero
 extends RefCounted
-## I conti sui nodi che una classe di stella serve (R-COS-1894, R-COS-1899): i nodi che chiedono un elemento che lei fa, e
+## I conti sui nodi che una classe di stella serve (R-COS-1894, R-COS-2335): i nodi che chiedono un elemento che lei fa, e
 ## quanti ne restano da aprire. Nonostante il nome, qui non si disegna niente: la miniatura dell'albero sulla carta di
 ## una classe, sul telefono, e una macchia di pochi punti (R-COS-1907).
 ## I conti li usano la riga Nell'albero di Scegli la stella (scelta_della_stella.gd) e le prove dei prezzi: e logica di
 ## sola lettura sulla partita, senza schermo (la sola cosa che prende dalla vista e dove sta un nodo, per scegliere il
 ## primo).
 
-## I nodi che la classe serve: quelli che chiedono un elemento che lei fa (R-COS-1899).
+## I nodi che la classe serve: quelli che chiedono un elemento che lei fa (R-COS-2335).
 static func nodi_serviti(la_classe: String) -> Array:
 	var ids := []
 	for id in Albero.PREZZI_IN_ELEMENTI:

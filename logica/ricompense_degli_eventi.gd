@@ -51,7 +51,7 @@ static func condizioni(p: Partita) -> Dictionary:
 		"Raggio cosmico": p.fase == Partita.Fase.ACCESA and p.primo_reset_fatto(),
 		# Con la nana rossa nell'album (R-COS-339), con la stella accesa di qualunque classe: le nane rosse giovani della
 		# galassia brillano anche mentre si gioca un'altra stella. Il capitolo 2 lo chiede il suo nodo (dal capitolo 2),
-		# come nel simulatore: con l'albero degli elementi il capitolo 2 si apre con la stella molto massiccia.
+		# come nel simulatore: con l'albero degli elementi il capitolo 2 si apre con il nodo di una stella.
 		"Brillamento di nana rossa": p.fase == Partita.Fase.ACCESA and p.album.copie_di("Nana rossa") > 0,
 		# Il capitolo 3: dopo ogni kilonova (R-COS-340, esplosioni_del_capitolo_3.gd).
 		EsplosioniDelCapitolo3.LAMPO: EsplosioniDelCapitolo3.lampo_possibile(p),
@@ -70,7 +70,8 @@ static func condizioni(p: Partita) -> Dictionary:
 		# classe, fino alla chiusura (R-COS-897). La mappa cambia solo al reset, quindi gli ammassi di adesso sono quelli
 		# dell'inizio della run. Dalla decade 11 i filamenti sono fermi, ma lo Scontro torna sulla mappa che ha un
 		# ammasso e spinge gli ammassi con il flusso della run (R-COS-1837, prompt 117).
-		SCONTRO: p.fase == Partita.Fase.ACCESA and p.aperto_il_capitolo(7) 			and not p.ragnatela.ammassi(Capitolo7.livelli_dei_nodi(p)).is_empty(),
+		SCONTRO: p.fase == Partita.Fase.ACCESA and p.aperto_il_capitolo(7) \
+			and not p.ragnatela.ammassi(Capitolo7.livelli_dei_nodi(p)).is_empty(),
 	}
 	# Un evento il cui nodo non e comprato non compare (R-COS-1451).
 	for nome in condizioni:
@@ -80,25 +81,20 @@ static func condizioni(p: Partita) -> Dictionary:
 
 ## Fa passare "secondi" per gli eventi. Lo chiama la vista solo con la Run davanti e senza finestre
 ## aperte: fuori dalla Run e offline gli eventi non compaiono (Proposta). Un evento che finisce senza
-## tocco e perso, o con il nodo della raccolta automatica e raccolto lo stesso: il livello L su dieci ne raccoglie
-## L su dieci, a turno, contati dall'inizio della partita (R-COS-1008, R-COS-1010). Restituisce gli esiti
-## delle raccolte automatiche.
+## tocco e perso, o con il nodo della raccolta automatica arriva lo stesso (R-COS-2178). Restituisce gli esiti delle
+## raccolte automatiche.
 static func avanza(p: Partita, secondi: float) -> Array:
 	var adesso := condizioni(p)
-	# Un evento a schermo che ha perso le sue condizioni sparisce.
+	var raccolti := []
+	# Un evento a schermo che ha perso le sue condizioni (la stella si ferma) sparisce; con il nodo arriva (R-COS-2178).
 	for nome in Eventi.NOMI:
 		if not adesso[nome]:
+			if p.eventi.visibile(nome) and p.albero.raccoglie(nome):
+				raccolti.append(_raccolto(p, nome))
 			p.eventi.togli(nome, p.albero)
-	var durate := {}
-	for nome in Eventi.NOMI:
-		durate[nome] = Eventi.durata_a_schermo(nome, p.album.falliti.get(nome, 0), p.album.passi_della_garanzia(nome))
-	var raccolti := []
-	for nome in p.eventi.avanza(secondi, adesso, durate, p.albero):
-		if p.albero.raccoglie(nome, p.eventi.conta_il_non_toccato(nome)):
-			var esito := ricompensa(p, nome)
-			esito["da_solo"] = true
-			raccolti.append(esito)
-			p.evento_preso.emit(esito)
+	for nome in p.eventi.avanza(secondi, adesso, p.albero):
+		if p.albero.raccoglie(nome):
+			raccolti.append(_raccolto(p, nome))
 		else:
 			p.album.evento_mancato(nome)
 			if nome == EsplosioniDelCapitolo3.LAMPO:
@@ -114,22 +110,40 @@ static func tocca(p: Partita, nome: String) -> Dictionary:
 	if not p.eventi.prendi(nome, p.albero):
 		return {}
 	var esito := ricompensa(p, nome)
-	esito["achievement"] = _achievement_del_tocco(p, nome, esito.get("idrogeno", NumeroGrande.zero()))
+	esito["achievement"] = _achievement_del_tocco(p, nome)
 	p.evento_preso.emit(esito)
 	return esito
 
 
-## Conta il tocco e da i premi degli achievement che arrivano: un passo in piu sulla garanzia
-## dell'evento, che vale subito, o la scorta d'idrogeno del Grumo, che vale alla run dopo.
-static func _achievement_del_tocco(p: Partita, nome: String, idrogeno_del_grumo: NumeroGrande) -> Array:
-	var arrivati := p.achievement.al_tocco(nome, idrogeno_del_grumo)
-	for a in arrivati:
-		if a.has("idrogeno"):
-			p.idrogeno_alla_run_dopo = p.idrogeno_alla_run_dopo.piu(a["idrogeno"])
-	if not arrivati.is_empty():
-		p.album.passi_degli_achievement = p.achievement.passi_in_piu()
-		p.achievement_della_run.append_array(arrivati)
+## Conta il tocco e restituisce gli achievement che arrivano. Il loro premio e il bonus per sempre, che si ricava dai
+## tocchi contati (bonus_degli_eventi.gd) e vale dalla run dopo (R-COS-2216).
+static func _achievement_del_tocco(p: Partita, nome: String) -> Array:
+	var arrivati := p.achievement.al_tocco(nome)
+	p.achievement_della_run.append_array(arrivati)
 	return arrivati
+
+
+## Al reset ogni evento a schermo con il nodo della raccolta arriva lo stesso (R-COS-2178). Il reset lo chiama prima dei
+## suoi conti: cio che arriva entra nella run che si chiude, anche l'idrogeno del Grumo, che conta tra i suoi elementi.
+## La Collisione nel disco di detriti fa eccezione per la polvere: il disco si chiude, e arrivano solo le due voci.
+static func raccogli_al_reset(p: Partita) -> void:
+	for nome in Eventi.NOMI:
+		if not p.eventi.visibile(nome) or not p.albero.raccoglie(nome):
+			continue
+		p.eventi.togli(nome, p.albero)
+		if nome == COLLISIONE:
+			p.album.evento_preso(COLLISIONE)
+			p.album.aggiungi_copia(DISCO_DI_DETRITI)
+		else:
+			_raccolto(p, nome)
+
+
+## Un evento raccolto dal nodo: tutta la sua ricompensa, senza tocco contato.
+static func _raccolto(p: Partita, nome: String) -> Dictionary:
+	var esito := ricompensa(p, nome)
+	esito["da_solo"] = true
+	p.evento_preso.emit(esito)
+	return esito
 
 
 ## La ricompensa di un evento preso. "esito" dice che cosa e arrivato:
@@ -146,7 +160,7 @@ static func ricompensa(p: Partita, nome: String) -> Dictionary:
 			else:
 				p._aggiungi("idrogeno", idrogeno)
 		"Raggio cosmico":
-			var arrivata := p.album.tentativo_del_raggio()
+			var arrivata := p.album.tentativo_del_raggio(p.albero.probabilita_del_raggio())
 			if arrivata != "":
 				esito["voci"].append(arrivata)
 			esito["frammenti"] = _frammenti_del_raggio(p)
@@ -164,7 +178,7 @@ static func ricompensa(p: Partita, nome: String) -> Dictionary:
 			esito["voci"].append(Banco.GALASSIA_NANA_SATELLITE)
 		COLLISIONE:
 			# Ogni tocco da la voce dell'evento, una copia del Disco di detriti e la polvere che il disco fa in 15 secondi
-			# (R-COS-896, R-COS-1342): entra nella polvere del disco, che l'acquisto automatico divide tra le zone (R-COS-1332).
+			# (R-COS-896, R-COS-1342): entra nella polvere del disco, che l'acquisto automatico divide tra le zone (R-COS-2266).
 			p.album.aggiungi_copia(DISCO_DI_DETRITI)
 			esito["voci"].append(DISCO_DI_DETRITI)
 			esito["polvere"] = p.disco.polvere_della_collisione()
@@ -216,8 +230,11 @@ static func idrogeno_del_grumo(p: Partita) -> NumeroGrande:
 ## - la riga del boro (R-COS-171): un frammento di boro da anche una copia di berillio.
 ## Restituisce gli elementi arrivati, uno per copia.
 static func _frammenti_del_raggio(p: Partita) -> Array:
-	var quanti := 1
-	if p.album.caso.randf() < _probabilita_della_riga(p, "ossigeno"):
+	# I frammenti attesi: uno, piu la riga dell'ossigeno, per il bonus per sempre (R-COS-2191). La parte dopo la virgola
+	# e la probabilita di uno in piu.
+	var attesi := (1.0 + _probabilita_della_riga(p, "ossigeno")) * BonusDegliEventi.fattore(p, BonusDegliEventi.FRAMMENTI)
+	var quanti := int(floorf(attesi))
+	if p.album.caso.randf() < attesi - quanti:
 		quanti += 1
 	var arrivati := []
 	for i in quanti:
@@ -230,7 +247,7 @@ static func _frammenti_del_raggio(p: Partita) -> Array:
 		if figlio != "" and p.album.caso.randf() < _probabilita_della_riga(p, elemento):
 			p.album.copia_dell_elemento(figlio)
 			arrivati.append(figlio)
-	# Le copie nuove cambiano la Tavola (R-COS-2065).
+	# Le copie nuove cambiano la Tavola (R-COS-2358).
 	Tavola.segna_i_cambiamenti(p)
 	return arrivati
 

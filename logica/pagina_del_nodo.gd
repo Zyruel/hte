@@ -1,6 +1,6 @@
 class_name PaginaDelNodo
 extends RefCounted
-## Il foglio di un nodo dell'albero degli elementi (da R-COS-2011): che cosa dice, in che ordine e con quale bottone. Solo
+## Il foglio di un nodo dell'albero degli elementi (da R-COS-2336): che cosa dice, in che ordine e con quale bottone. Solo
 ## testi e numeri, senza nodi e senza schermo (R-GEN-327): lo disegna gioco/vista/scheda_del_nodo.gd, e le prove lo
 ## leggono senza finestra. I testi sono gia scritti come si leggono a schermo, con i nomi di Nomi e i tasselli.
 ##
@@ -30,14 +30,15 @@ const TITOLI := {
 	"nube_troppo_piccola": "Apre la nube troppo piccola",
 	"stelle_di_popolazione_iii": "Quattro run di stelle senza metalli",
 	"raffreddamento_del_gas": "Apre due scelte nuove",
-	"rotazione": "La stella fa anche azoto",
 	"riga_del_neon": "Apre la riga del neon nella Tavola",
 	"polvere": "Apre il capitolo 5",
 	"supernova_da_collasso": "Apre i rami dell'esplosione",
 	"stella_di_massa_intermedia": "Apre la stella di massa intermedia",
 	"nana_bianca_di_carbonio_e_ossigeno": "La stella intermedia lascia una nana bianca",
 	"cattura_lenta_di_neutroni": "Dopo l'avviso la stella fa elementi pesanti",
+	"cattura_auto": "La cattura lenta si compra da sola",
 	"reset_auto": "La supernova parte da sola",
+	"stella_dopo": "La stella dopo parte da sola",
 	"stella_di_neutroni": "Resta una stella di neutroni",
 	"stella_molto_massiccia": "Apre la stella molto massiccia",
 	"buco_nero_stellare": "Resta un buco nero",
@@ -54,8 +55,8 @@ const TITOLI := {
 	"capitolo_4_generazioni_e_galassia": "Apre il capitolo 4",
 	"censimento_galattico": "Le voci dell'album Galassia",
 	"buco_nero_supermassiccio_centrale": "Al banco fai il buco nero centrale",
-	"fusione_con_una_galassia_nana": "La run dopo produce di più",
-	"spinta_lunga": "La spinta dura due run",
+	"fusione_con_una_galassia_nana": "La stella produce di più",
+	"spinta_lunga": "Ogni Fusione vale di più",
 	"disco_protoplanetario": "Dopo l'accensione crescono i pianeti",
 	"run_del_sole": "Apre il capitolo 6",
 	"capitolo_7_oltre_la_galassia": "Apre il capitolo 7",
@@ -64,7 +65,7 @@ const TITOLI := {
 }
 
 ## I nodi il cui titolo dice gia tutto: la frase dell'effetto non si ripete sotto (R-GEN-469).
-const DETTI_DAL_TITOLO := ["nana_bianca_di_carbonio_e_ossigeno", "reset_auto", "cattura_lenta_di_neutroni",
+const DETTI_DAL_TITOLO := ["nana_bianca_di_carbonio_e_ossigeno", "reset_auto", "cattura_lenta_di_neutroni", "cattura_auto",
 	"capitolo_3_coppie_ed_esplosioni", "capitolo_4_generazioni_e_galassia", "capitolo_7_oltre_la_galassia",
 	"cattura_rapida_di_neutroni", "censimento_galattico", "disco_protoplanetario"]
 
@@ -85,11 +86,15 @@ const NUMERICI := {
 	# Il titolo del Ciclo CNO prende il nome del generatore che aiuta (_nodo_con_i_numeri).
 	"cno": ["", ""],
 	"arricchimento": ["La run parte già avanti", "livelli comprati in partenza"],
+	"rotazione": ["Azoto, e la stella compra da sola", "generatori che si comprano da soli"],
 	"innesco": ["Ogni tocco sulla nube vale di più", "valore di un tocco"],
 	"venti": ["I venti portano metallicità", "metallicità al minuto"],
 	"tocco_gas": ["Ogni tocco fa cadere il gas", "secondi di gas a tocco"],
-	"tocco_calore": ["Il tocco alza le fusioni", "spinta massima"],
-	"tocco_pulsazione": ["Un tocco a tempo dà fusioni", "secondi di fusioni"],
+	"tocco_calore": ["Scorrere alza le fusioni", "spinta massima"],
+	"tocco_innesco": ["Il bonus pieno arriva prima", "blocchi di giallo"],
+	"tocco_termostato": ["Più spazio prima del gonfiore", "blocchi di rosso"],
+	"tocco_trattenuto": ["Il calore si perde più piano", "secondi per perdere un blocco"],
+	"tocco_mano": ["Ogni swipe riempie di più", "blocchi a swipe"],
 	"accensione_precoce": ["Le novae partono prima", "idrogeno per una nova"],
 	"trasferimento_di_massa": ["Più idrogeno al compagno", "idrogeno al compagno"],
 	"stelle_in_ammassi": ["Più massa al censimento", "massa di ogni stella"],
@@ -114,7 +119,6 @@ const NUMERICI := {
 ## _condizione.
 const CONDIZIONI := {
 	"venti": "Fino a metà di quella del reset.",
-	"tocco_pulsazione": "Il primo tocco di ogni pulsazione, a stella stretta.",
 	"accensione_precoce": "E ce ne sono di più per run.",
 	"trasferimento_di_massa": "La stella non ne perde di più.",
 	"linea_della_neve": "Con la stessa polvere.",
@@ -124,14 +128,17 @@ const CONDIZIONI := {
 	"sciame_raccolta": "La prima volta arriva anche [voce:Comete].",
 }
 
+## I titoli dei nodi degli eventi a un livello solo, per la loro "scala" in Albero.NODI.
+const TITOLI_DI_UN_LIVELLO := {"raccolta": "Arriva anche senza tocco", "sicuro": "Ogni volta una voce rara"}
+
 ## Il titolo degli elementi il cui numero non sta in una famiglia: [il titolo, che cosa dice il numero].
 const ELEMENTI_CON_UN_NUMERO := {
 	"zolfo": ["Innesco con meno idrogeno", "idrogeno che serve all'innesco"],
 	"fosforo": ["Venti stellari più forti", "metallicità al minuto dei venti"],
 	"cloro": ["I venti contano prima", "contano dal secondo"],
 	"fluoro": ["Più gas a ogni tocco", "secondi di gas di un tocco"],
-	"nichel": ["Più tempo per il tocco a tempo", "secondi di finestra, con Pulsazione"],
-	"boro": ["Il calore si perde più piano", "calore perso al secondo"],
+	"nichel": ["Il bonus pieno arriva prima", "blocchi di giallo"],
+	"boro": ["Il calore si perde più piano", "secondi per perdere un blocco"],
 }
 
 ## Gli elementi il cui ruolo dice che un effetto non c'e: la frase non si scrive (R-GEN-469).
@@ -141,8 +148,8 @@ const SENZA_EFFETTO := ["idrogeno", "elio", "neon"]
 ## Che cosa mostra il foglio del nodo "id". Le chiavi: "nome" (vuoto se non si sa, se e il titolo o se il nodo e un
 ## elemento), "titolo", "misura"
 ## e "valori" (nessuno, uno o due: adesso e dopo), "livello" e "livelli" (0 se il nodo ne ha uno solo), "perche",
-## "requisiti" ([testo, c'e], solo se ne manca uno), "al_buio", "processo", "altre" (le righe sotto), "bottone" (vuoto se
-## il nodo non si compra) e "senza_bottone" (perche).
+## "requisiti" ([testo, c'e], solo se ne manca uno e il nodo non e completo), "al_buio", "processo", "altre" (le righe
+## sotto), "bottone" (vuoto se il nodo non si compra) e "senza_bottone" (perche).
 static func di(p: Partita, id: String) -> Dictionary:
 	var n := Albero.nodo_dell_albero(id)
 	var noto := p.nodo_noto(id)
@@ -153,8 +160,8 @@ static func di(p: Partita, id: String) -> Dictionary:
 	if d["bottone"].is_empty():
 		d["senza_bottone"] = _perche_senza_bottone(p, id)
 	var requisiti := p.requisiti_del_nodo(id)
-	if requisiti.any(func(r): return not bool(r[1])):
-		d["requisiti"] = requisiti.map(func(r): return [Nomi.nel_testo(String(r[0])), bool(r[1])])
+	if p.albero.livello(id) < massimo and requisiti.any(func(r): return not bool(r[1])):
+		d["requisiti"] = requisiti.map(func(r): return [_requisito(String(r[0])), bool(r[1])])
 	if noto:
 		var elemento := "azoto" if id == "cno" else id
 		_che_cosa_fa(p, id, d)
@@ -167,23 +174,42 @@ static func di(p: Partita, id: String) -> Dictionary:
 			d["perche"] = perche
 		if n["tipo"] == "Elemento":
 			d["processo"] = _processo(p, elemento)
+	# La Rotazione dice quale generatore apre il livello dopo (R-COS-2277).
+	if noto and id == "rotazione" and p.albero.livello(id) < massimo:
+		d["altre"].append("Con il prossimo livello si compra da solo: %s." % Nomi.generatore(p.albero.livello(id)))
 	var prezzo := _riga_del_prezzo(p, id)
 	if prezzo != "":
 		d["altre"].push_front(prezzo)
 	return d
 
 
+## Un requisito a parole. Il nodo di un evento ha un nome suo, e nella Run l'evento si chiama come la sua voce: si dicono
+## tutti e due (R-COS-2433).
+static func _requisito(testo: String) -> String:
+	var a_schermo := Nomi.voce(testo) if AlberoDegliElementi.NODI_DEGLI_EVENTI.has(testo) else testo
+	return Nomi.nel_testo(testo) if a_schermo == testo else "%s (%s)" % [Nomi.nodo(testo), a_schermo]
+
+
 ## Il titolo, il numero in grande e le righe sotto di un nodo di cui si sa il nome.
 static func _che_cosa_fa(p: Partita, id: String, d: Dictionary) -> void:
 	var n := Albero.nodo_dell_albero(id)
 	var dati := Albero.dati_del_nodo(id)
-	if dati.has("evento") or NUMERICI.has(id):
+	# Un nodo di un evento ha un numero solo se e la frequenza, i Grumi o la fortuna: la raccolta e Raggio sicuro hanno un
+	# livello solo, e il loro titolo dice tutto.
+	if dati.get("scala", "") in ["frequenza", "fortuna"] or NUMERICI.has(id):
 		_nodo_con_i_numeri(p, id, dati, d)
 	elif n["tipo"] == "Elemento":
 		_elemento(p, id, d)
+	elif dati.get("scala", "") in TITOLI_DI_UN_LIVELLO:
+		# Quale evento lo dice il nome del nodo, sotto il titolo.
+		d["titolo"] = TITOLI_DI_UN_LIVELLO[dati["scala"]]
+		_aggiungi_se_c_e(d, Nomi.effetto_del_nodo(CONDIZIONI.get(id, "")))
 	else:
-		var effetto := Nomi.effetto_del_nodo(Albero.effetto_del_nodo(id, p.albero.livello(id), p.albero)
+		var effetto := Nomi.effetto_del_nodo(TestiDellAlbero.effetto_del_nodo(id, p.albero.livello(id), p.albero)
 			if Albero.di_oggi(id) else TestiDellAlbero.effetto(id))
+		# Il capitolo 2 lo apre la prima delle due stelle: la scheda dell'altra, dopo, non lo promette piu.
+		if id in AlberoDegliElementi.NODI_DEL_CAPITOLO_2 and p.capitolo() < 2:
+			effetto = effetto.trim_suffix(".") + "; apre il capitolo 2."
 		if TITOLI.has(id):
 			d["titolo"] = Nomi.effetto_del_nodo(TITOLI[id])
 			if RIGHE_DEGLI_EVENTI.has(id):
@@ -215,18 +241,18 @@ static func _nodo_con_i_numeri(p: Partita, id: String, dati: Dictionary, d: Dict
 		d["titolo"] = ("La %s produce di più" % Nomi.generatore_breve(1)) if id == "cno" else Nomi.nel_testo(NUMERICI[id][0])
 		d["misura"] = Nomi.nel_testo(NUMERICI[id][1])
 	var l := p.albero.livello(id)
-	var adesso: String = Albero.numeri_dell_effetto(id, l, p.albero)["ora"]
+	var adesso: String = TestiDellAlbero.numeri_dell_effetto(id, l, p.albero)["ora"]
 	d["valori"] = [adesso]
 	if l < Albero.livello_massimo(id):
-		d["valori"].append(String(Albero.numeri_dell_effetto(id, l + 1, p.albero)["ora"]))
+		d["valori"].append(String(TestiDellAlbero.numeri_dell_effetto(id, l + 1, p.albero)["ora"]))
 	var condizione := _condizione(p, id)
 	if condizione != "":
 		d["altre"].append(condizione)
 
 
 static func _misura_dell_evento(id: String, dati: Dictionary) -> String:
-	if dati["scala"] == "raccolta":
-		return "arrivano da soli, su dieci"
+	if dati["scala"] == "fortuna":
+		return "probabilità di una voce rara"
 	return "gas di ogni grumo" if id == "grumo_ricompensa" else "attesa tra una volta e l'altra"
 
 
@@ -235,14 +261,14 @@ static func _condizione(p: Partita, id: String) -> String:
 	match id:
 		"innesco":
 			var l := p.albero.livello(id)
-			var secondi: String = Albero.numeri_dell_effetto(id, l, p.albero)["secondi"]
+			var secondi: String = TestiDellAlbero.numeri_dell_effetto(id, l, p.albero)["secondi"]
 			if l < Albero.livello_massimo(id):
-				secondi += " " + Nomi.livello_dopo(Albero.numeri_dell_effetto(id, l + 1, p.albero)["secondi"])
+				secondi += " " + Nomi.livello_dopo(TestiDellAlbero.numeri_dell_effetto(id, l + 1, p.albero)["secondi"])
 			return "L'innesco dura %s secondi." % secondi
 		"tocco_gas":
-			return "Tenendo premuto ne fa %s al secondo, senza limite." % Albero._cifra(RegoleCapitolo1.TAP_AL_SECONDO)
+			return "Tenendo premuto ne fa %s al secondo, senza limite." % TestiDellAlbero._cifra(RegoleCapitolo1.TAP_AL_SECONDO)
 		"tocco_calore":
-			return "Troppo calore gonfia la stella per %s secondi." % Albero._cifra(Tocco.SECONDI_DI_GONFIORE)
+			return "Nel rosso il bonus si perde per %s secondi." % TestiDellAlbero._cifra(Tocco.ATTESA_DEL_ROSSO)
 	return Nomi.effetto_del_nodo(CONDIZIONI.get(id, ""))
 
 
@@ -319,7 +345,7 @@ static func _aggiungi_se_c_e(d: Dictionary, frase: String) -> void:
 		d["altre"].append(frase)
 
 
-## Quanti figli di un nodo mai preso non si vedono ancora (R-COS-2012): senza i nomi.
+## Quanti figli di un nodo mai preso non si vedono ancora (R-COS-2337): senza i nomi.
 static func quanti_al_buio(p: Partita, id: String) -> int:
 	if p.albero.livello(id) > 0:
 		return 0
@@ -356,15 +382,14 @@ static func _processo(p: Partita, elemento: String) -> String:
 ## (R-COS-837, R-COS-838); al livello massimo la spunta "Completo" (R-COS-839).
 static func bottone(p: Partita, id: String) -> Dictionary:
 	var n := Albero.nodo_dell_albero(id)
-	var ne_hai := p.metallicita_spendibile.testo()
 	# Un nodo del tronco pronto si prende con un tocco, pagando 1 di metallicita (R-COS-1677, R-COS-1849).
 	if AlberoDegliElementi.pronto(p.albero, id):
 		var prezzo := p.costo_del_tronco([id])
 		if p.puo_prendere_il_tronco([id]):
-			return _bottone(ARANCIO, "Prendi", "costa %d, ne hai %s" % [prezzo, ne_hai], true)
+			return _bottone(ARANCIO, _prezzo(prezzo), "", true)
 		var manca := "ok al reset" if p.metallicita_spendibile.almeno(prezzo) \
 				else "mancano %d" % ceili(prezzo - p.metallicita_spendibile.a_float())
-		return _bottone(BLU, "Costa %d" % prezzo, manca, false)
+		return _bottone(BLU, _prezzo(prezzo), manca, false)
 	# Un nodo del tronco non si compra: si apre giocando (R-COS-1449).
 	if n.get("aperto_dall_inizio", false) or n.get("si_apre_giocando", false):
 		return {}
@@ -372,9 +397,13 @@ static func bottone(p: Partita, id: String) -> Dictionary:
 	if c < 0:
 		return _bottone(COMPLETO, "Completo", "", false)
 	if p.puo_comprare_nodo(id):
-		var scritta := "Compra" if Albero.livello_massimo(id) == 1 else "Livello %d" % (p.albero.livello(id) + 1)
-		return _bottone(ARANCIO, scritta, "costa %d, ne hai %s" % [c, ne_hai], true)
-	return _bottone(BLU, "Costa %d" % c, _che_cosa_manca(p, id), false)
+		return _bottone(ARANCIO, _prezzo(c), "", true)
+	return _bottone(BLU, _prezzo(c), _che_cosa_manca(p, id), false)
+
+
+## Il prezzo sul bottone: la stellina della metallicita e quanta ne vuole.
+static func _prezzo(quanto: int) -> String:
+	return "%s %d" % [Nomi.STELLINA, quanto]
 
 
 static func _bottone(veste: String, scritta: String, sotto: String, acceso: bool) -> Dictionary:
@@ -407,15 +436,15 @@ static func _perche_senza_bottone(p: Partita, id: String) -> String:
 	return "Aperto giocando." if AlberoDegliElementi.aperto(p.albero, id) else "Si apre giocando, con le prime stelle."
 
 
-## La riga del prezzo del prossimo acquisto di un nodo che chiede un elemento, con quanto ne ha la partita (R-COS-1894,
-## R-COS-1902); vuota se il nodo non lo chiede o e al massimo.
+## La riga dell'elemento che il prossimo acquisto di un nodo chiede, con quanto ne ha la partita (R-COS-1894, R-COS-1902);
+## la metallicità la dice il bottone. Vuota se il nodo non lo chiede o e al massimo.
 static func _riga_del_prezzo(p: Partita, id: String) -> String:
 	var prezzo := Albero.prezzo_in_elementi(id)
 	if prezzo.is_empty() or p.albero.costo(id) < 0:
 		return ""
 	# Cio che hai si scrive per difetto: con poco meno del prezzo il foglio non dice di averne quanto serve.
-	return "Costa %d di metallicità e %s di %s (ne hai %s)." % [p.albero.costo(id), quantita(float(prezzo[1])),
-		nome_dell_elemento(prezzo[0]), quantita(maxf(AlberoDegliElementi.elementi_che_restano(p, prezzo[0]), 0.0), true)]
+	return "Costa anche %s di %s (ne hai %s)." % [quantita(float(prezzo[1])), nome_dell_elemento(prezzo[0]),
+		quantita(maxf(AlberoDegliElementi.elementi_che_restano(p, prezzo[0]), 0.0), true)]
 
 
 static func nome_dell_elemento(elemento: String) -> String:
@@ -431,10 +460,13 @@ static func quantita(x: float, per_difetto := false) -> String:
 	var decimali := 0
 	if x < 100.0:
 		decimali = 1 if x >= 10.0 else (2 if x >= 1.0 else 1 - int(floorf(log(x) / log(10.0))))
+	var scala := pow(10.0, decimali)
 	if per_difetto:
 		# Il margine e quello di prezzo_pagabile: un numero che per i conti basta non perde l'ultima cifra.
-		var scala := pow(10.0, decimali)
 		x = floorf(x * scala * (1.0 + 1e-9)) / scala
+	else:
+		# Il mezzo va in su ovunque: "%.0f" lo decide il sistema, e tra Windows e Linux cambia.
+		x = roundf(x * scala) / scala
 	var testo := ("%." + str(decimali) + "f") % x
 	if "." in testo:
 		testo = testo.rstrip("0").rstrip(".")

@@ -82,7 +82,8 @@ func prova_dell_intermedia_con_le_righe() -> void:
 	var dal_simulatore: Dictionary = caso("righe_del_capitolo_3/intermedia")
 	var p := _partita(_livelli(), int(dal_simulatore["kilonove"]))
 	p.classe = Classi.INTERMEDIA
-	p.albero.livelli["rotazione"] = 1
+	p.albero.livelli["rotazione"] = 7   # tutti i generatori si comprano da soli (R-COS-2277)
+	p.albero.livelli["cattura_auto"] = 1   # e la cattura lenta (R-COS-2264)
 	p._nuova_run()
 	var t0 := p.soglia_di_innesco() / (R.TAP_AL_SECONDO * R.IDROGENO_PER_TAP)
 	p.avanza(t0)
@@ -195,7 +196,7 @@ func prova_delle_schede() -> void:
 	p.aggiorna_righe()
 	controlla(Tavola.righe(p, "tellurio")[0]["quando"] == "Si accende con la kilonova 2, al banco.",
 		"la riga del tellurio aspetta la seconda kilonova: %s" % Tavola.righe(p, "tellurio")[0]["quando"])
-	controlla(Tavola.righe(p, "rutenio")[0]["accanto"].begins_with("adesso ×"), "quella del rutenio sul rodio e accesa")
+	controlla(Tavola.righe(p, "rutenio")[0]["accanto"].begins_with("×"), "quella del rutenio sul rodio e accesa")
 	controlla(Tavola.righe(p, "uranio")[0]["quando"].begins_with("Spenta fino al capitolo 6"), "quella dell'uranio e del capitolo 6")
 	controlla(Tavola.come_si_ottiene("rodio").contains("dalla riga di"), "il rodio arriva anche dalla riga del rutenio")
 	controlla(Tavola.come_si_ottiene("litio").contains("nova"), "il litio anche dalle novae")

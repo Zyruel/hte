@@ -59,7 +59,11 @@ func prova_della_partita_del_frettoloso() -> void:
 	controlla(run.filter(func(x): return x["mappa_ferma"]).size() >= 5, "almeno cinque reset a mappa ferma")
 	var r := Ragnatela.new()
 	var finale_aperto := false
-	var ferma_con_attrazione := 0
+	# Una seconda mappa segue la partita fino al primo reset in cui un nodo attira massa da fuori, e quel reset lo fa a
+	# mappa ferma: se la partita del frettoloso ferma la mappa quando i vicini sono gia vuoti, la regola si prova lo stesso.
+	var q := Ragnatela.new()
+	var ferma_con_attrazione := false
+	var provata := false
 	for k in range(1, run.size()):
 		var x: Dictionary = run[k]
 		var dove := "run %d" % int(x["run"])
@@ -69,11 +73,13 @@ func prova_della_partita_del_frettoloso() -> void:
 		var flusso := float(x["massa_al_censimento"])
 		controlla(x["mappa_ferma"] or vicini(flusso, float(x["flusso"]), 1e-9), "%s, il flusso e la massa della stella" % dove)
 		var esito := r.al_reset(flusso, x["livelli"], int(x["scontri"]), bool(x["mappa_ferma"]))
+		if not provata:
+			provata = esito["massa_da_fuori"].values().any(func(m): return float(m) > 0.0)
+			q.filamento_scelto = r.filamento_scelto
+			var in_q := q.al_reset(flusso, x["livelli"], int(x["scontri"]), provata)
+			ferma_con_attrazione = provata and in_q["massa_da_fuori"].values().any(func(m): return float(m) > 0.0)
 		if x["mappa_ferma"]:
 			controlla(vicini(r.ultimo_flusso, 0.0) and vicini(float(x["flusso"]), 0.0), "%s, a mappa ferma i filamenti non portano massa" % dove)
-			for n in x["massa_da_fuori"]:
-				if float(x["massa_da_fuori"][n]) > 0.0:
-					ferma_con_attrazione += 1
 		for nodo in Ragnatela.NODI:
 			controlla(vicini(r.massa_dei_nodi[nodo], float(x["massa_dei_nodi"][nodo]), 1e-9),
 				"%s, massa del %s: %s invece di %s" % [dove, nodo, r.massa_dei_nodi[nodo], x["massa_dei_nodi"][nodo]])
@@ -103,7 +109,7 @@ func prova_della_partita_del_frettoloso() -> void:
 			r.dischi_di_casa_consumati += Ragnatela.COPIE_PER_L_ELLITTICA
 		controlla(vicini(Capitolo7.bonus_dell_album(int(x["strati_ragnatela"])), float(x["bonus_prossima"])), "%s, il bonus" % dove)
 	controlla(r.laniakea, "alla fine Laniakea")
-	controlla(ferma_con_attrazione > 0, "a mappa ferma un nodo acceso attira ancora massa da fuori (R-COS-1840)")
+	controlla(ferma_con_attrazione, "a mappa ferma un nodo acceso attira ancora massa da fuori (R-COS-1840)")
 
 
 # ---------- la mappa spinta dall'albero (prompt 117, R-COS-1836 - R-COS-1840) ----------
@@ -138,10 +144,10 @@ func prova_dei_sei_livelli() -> void:
 ## Alone in crescita al reset: l'attrazione da fuori la mappa per 1,25 a livello, entro la soglia di ammasso.
 func prova_di_alone_in_crescita() -> void:
 	var senza := Ragnatela.new()
-	senza.massa_dei_nodi["vicino"] = 5000.0
+	senza.massa_dei_nodi["vicino"] = Ragnatela.SOGLIA_DI_GRUPPO * 1.8
 	senza.nodi_accesi = ["vicino"]
 	var con := Ragnatela.new()
-	con.massa_dei_nodi["vicino"] = 5000.0
+	con.massa_dei_nodi["vicino"] = Ragnatela.SOGLIA_DI_GRUPPO * 1.8
 	con.nodi_accesi = ["vicino"]
 	var a := senza.al_reset(500.0)
 	var b := con.al_reset(500.0, {"alone_in_crescita": 2})
@@ -156,7 +162,7 @@ func prova_di_alone_in_crescita() -> void:
 	controlla(vicini(vicino_alla_soglia.ultima_massa_da_fuori["lontano"], 10.0), "l'attrazione si ferma alla soglia di ammasso")
 	# Il nodo di casa non attira, con o senza il nodo.
 	var casa := Ragnatela.new()
-	casa.massa_dei_nodi["casa"] = 5000.0
+	casa.massa_dei_nodi["casa"] = Ragnatela.SOGLIA_DI_GRUPPO * 1.8
 	casa.nodi_accesi = ["casa"]
 	casa.al_reset(500.0, {"alone_in_crescita": 3})
 	controlla(not casa.ultima_massa_da_fuori.has("casa"), "il nodo di casa non attira massa da fuori")
@@ -166,8 +172,8 @@ func prova_di_alone_in_crescita() -> void:
 ## continua ad attirare da fuori la mappa, e lo Scontro tra ammassi spinge ancora gli ammassi.
 func prova_della_mappa_ferma() -> void:
 	var r := Ragnatela.new()
-	r.massa_dei_nodi["vicino"] = 5000.0
-	r.massa_dei_nodi["lontano"] = 8000.0
+	r.massa_dei_nodi["vicino"] = Ragnatela.SOGLIA_DI_GRUPPO * 1.8
+	r.massa_dei_nodi["lontano"] = Ragnatela.SOGLIA_DI_GRUPPO * 2.9
 	r.nodi_accesi = ["vicino", "lontano"]
 	var prima := r.massa_dei_nodi.duplicate()
 	var esito := r.al_reset(500.0, {}, 0, true)
@@ -189,7 +195,7 @@ func prova_della_mappa_ferma() -> void:
 	p.finale.aperto = true
 	p.finale.decade = Finale.MAPPA_FERMA_DALLA
 	controlla(p.finale.mappa_ferma(), "dalla decade 11 la mappa e ferma")
-	p.ragnatela.massa_dei_nodi["vicino"] = 5000.0
+	p.ragnatela.massa_dei_nodi["vicino"] = Ragnatela.SOGLIA_DI_GRUPPO * 1.8
 	p.ragnatela.nodi_accesi = ["vicino"]
 	p.ragnatela.filamento_scelto = 1
 	var riepilogo := {"voci": []}
@@ -334,6 +340,29 @@ func prova_del_salvataggio() -> void:
 	controlla(vuota.filamento_scelto == -1 and vuota.bonus == 1.0, "un salvataggio di prima ha la mappa vuota")
 
 
+## Un salvataggio con un'altra soglia di gruppo tiene la sua mappa in soglie: il nodo acceso resta sopra la soglia, e al
+## reset dopo non arrivano di nuovo le copie gia date.
+func prova_del_salvataggio_con_un_altra_soglia() -> void:
+	var r := Ragnatela.new()
+	r.al_reset(Ragnatela.SOGLIA_DI_GRUPPO * 9.0)
+	controlla(not r.nodi_accesi.is_empty() and r.traguardi_dati.has(Ragnatela.VUOTO), "la mappa di prova ha un nodo acceso e un vuoto")
+	var d: Dictionary = JSON.parse_string(JSON.stringify(r.a_dizionario()))
+	var scala := Ragnatela.SOGLIA_SE_NON_E_SCRITTA / Ragnatela.SOGLIA_DI_GRUPPO
+	d.erase("soglia_di_gruppo")
+	d["materia_scorsa"] *= scala
+	for n in d["massa_dei_nodi"]:
+		d["massa_dei_nodi"][n] *= scala
+	var q := Ragnatela.da_dizionario(d)
+	controlla(Ragnatela.NODI.all(func(n): return vicini(q.massa_dei_nodi[n], r.massa_dei_nodi[n])) and vicini(q.materia_scorsa, r.materia_scorsa),
+		"le masse di un salvataggio di prima si riportano alla soglia di oggi")
+	var flusso := Ragnatela.SOGLIA_DI_GRUPPO * 0.3
+	controlla(q.al_reset(flusso)["voci_date"] == r.al_reset(flusso)["voci_date"] and q.nodi_accesi == r.nodi_accesi,
+		"dopo il reset seguente ha le stesse voci e gli stessi nodi accesi di chi non ha cambiato soglia")
+	var una_volta := Ragnatela.da_dizionario(d)
+	var ancora := Ragnatela.da_dizionario(una_volta.a_dizionario())
+	controlla(vicini(ancora.materia_scorsa, una_volta.materia_scorsa), "salvato di nuovo non si riscala una seconda volta")
+
+
 # ---------- lo Scontro tra ammassi e i nodi del capitolo 7 (sessione 9b-13) ----------
 
 func prova_dei_costi_dei_nodi_del_capitolo_7() -> void:
@@ -351,8 +380,7 @@ func prova_dei_numeri_dello_scontro() -> void:
 	var s: Dictionary = caso("capitolo_7/nodi_e_evento")["scontro"]
 	var d: Dictionary = Eventi.DATI[Ragnatela.SCONTRO]
 	controlla(vicini(d["intervallo"][0], s["attesa"][0]) and vicini(d["intervallo"][1], s["attesa"][1]), "l'attesa")
-	controlla(vicini(d["a_schermo"], s["a_schermo"]) and vicini(d["allungo"], s["allungo"])
-		and vicini(d["a_schermo_massimo"], s["a_schermo_massimo"]), "il tempo a schermo e la garanzia (R-COS-899)")
+	controlla(vicini(d["a_schermo"], s["a_schermo"]), "il tempo a schermo")
 	controlla(vicini(Ragnatela.SPINTA_DELLO_SCONTRO, s["spinta_in_flussi"]), "la spinta, un flusso della run")
 	controlla(Ragnatela.SCONTRO in Eventi.NOMI, "lo Scontro e tra gli eventi")
 
@@ -402,6 +430,13 @@ func prova_del_tocco_e_della_spinta_dello_scontro() -> void:
 	controlla(p.album.copie_di(Ragnatela.SCONTRO) == 1 and p.album.copie_di(Ragnatela.AMMASSO_IN_COLLISIONE) == 1
 		and not (Ragnatela.SCONTRO in riepilogo["voci"]), "le voci dello Scontro non arrivano di nuovo al reset")
 	controlla(riepilogo["ragnatela"]["scontri"] == 1 and r.scontri_della_run == 0, "il riepilogo lo dice, e il conto torna a 0")
+	# E la riga della fine dice quanto ha spinto (R-COS-1859), anche a mappa ferma e senza nodi che attirano.
+	var frase := "ha portato 100 masse solari ai nodi che brillano."
+	controlla(PaginaDellaFine.riga_della_ragnatela(riepilogo["ragnatela"]).contains(frase), "la riga dice la spinta")
+	var ferma: Dictionary = riepilogo["ragnatela"].duplicate()
+	ferma.merge({"mappa_ferma": true, "massa_da_fuori": {}, "voci": []}, true)
+	var riga := PaginaDellaFine.riga_della_ragnatela(ferma)
+	controlla(riga == "La ragnatela: i filamenti sono fermi. Lo Scontro tra nodi " + frase, "a mappa ferma: %s" % riga)
 	# Senza scontri nella run, niente spinta.
 	var senza := _partita_del_capitolo_7(true)
 	Capitolo7.al_reset(senza, {"voci": []}, 100.0)
@@ -436,7 +471,7 @@ func prova_della_fascia_dei_nodi() -> void:
 		p.albero.livelli["pozzi_di_materia_oscura"] = livello
 		var r := p.ragnatela
 		r.nodi_accesi = ["casa", "vicino", "lontano"]
-		r.massa_dei_nodi["lontano"] = 3000.0
+		r.massa_dei_nodi["lontano"] = Ragnatela.SOGLIA_DI_GRUPPO * 1.1
 		r.ultima_massa_da_fuori = {"lontano": 632.0}
 		r.dischi_dei_nodi["lontano"] = 2
 		var livelli := Capitolo7.livelli_dei_nodi(p)
@@ -459,7 +494,7 @@ func prova_della_fascia_dei_nodi() -> void:
 				controlla(parte in tutto, "%s, livello %d: la fascia dice \"%s\": %s" % [n, livello, parte, tutto])
 		var lontano := SchermataRagnatela.fascia_di(p, "lontano")
 		controlla(lontano["titolo"] == "Nodo lontano, un gruppo" and "ammasso" in lontano["sotto"]
-			and vicini(lontano["barra"], 3000.0 / float(soglie[1])), "livello %d: la barra va verso la soglia di ammasso" % livello)
+			and vicini(lontano["barra"], r.massa_dei_nodi["lontano"] / float(soglie[1])), "livello %d: la barra va verso la soglia di ammasso" % livello)
 		var convergenza := SchermataRagnatela.fascia_di(p, "convergenza")
 		controlla(convergenza["sotto"].begins_with("Si accende a %s" % NumeroGrande.da(float(soglie[0])).testo()),
 			"livello %d: un nodo spento va verso la soglia di gruppo" % livello)
@@ -474,7 +509,7 @@ func prova_della_fascia_del_filamento() -> void:
 	var p := _partita_del_capitolo_7(false)
 	var r := p.ragnatela
 	controlla("Tocca un filamento" in SchermataRagnatela.fascia_di(p, "")["sotto"], "senza scelta dice di toccarne uno")
-	controlla(SchermataRagnatela.testa(p)["finale"] == "Con tutti e cinque si apre il finale", "la testa dice del finale")
+	controlla(SchermataRagnatela.testa(p)["finale"] == "Con tutti accesi si apre il finale", "la testa dice del finale")
 	r.tocca(0)
 	r.al_reset(600.0)
 	var fascia := SchermataRagnatela.fascia_di(p, "")

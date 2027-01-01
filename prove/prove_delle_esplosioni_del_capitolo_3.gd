@@ -1,7 +1,7 @@
 extends "res://prove/base_delle_prove.gd"
 ## Le prove delle coppie e delle esplosioni del capitolo 3 fuori dal banco (prompt 78, sessione C, versione 2.3.2): la
 ## binaria a raggi X (R-COS-262, R-COS-045), la Supernova magnetorotazionale con la Magnetar (R-COS-264, R-COS-266,
-## R-COS-545, R-COS-568) e il Lampo gamma e onda gravitazionale con il suo nodo (R-COS-340, R-COS-911, R-COS-912,
+## R-COS-545, R-COS-568) e il Lampo gamma e onda gravitazionale con il suo nodo (R-COS-340, R-COS-2284, R-COS-912,
 ## R-COS-915, R-COS-917).
 ##
 ## I numeri attesi li scrive il simulatore nel file dei casi (R-GEN-318, A-GEN-088), con tools/cosmo_casi_di_prova.py,
@@ -173,8 +173,7 @@ func prova_della_magnetorotazionale() -> void:
 func prova_del_lampo() -> void:
 	var p := _al_capitolo_3(60.0, {}, {NEUTRONI: 2})
 	controlla(Albero.new().fattore_frequenza(LAMPO) == 1.0, "il Lampo non ha il nodo della frequenza")
-	controlla(vicini(Eventi.durata_a_schermo(LAMPO), 0.5) and vicini(Eventi.durata_a_schermo(LAMPO, 4), 1.5)
-		and vicini(Eventi.durata_a_schermo(LAMPO, 20), 3.0), "a schermo 0,5 secondi, 0,25 in piu a ogni mancato, fino a 3")
+	controlla(vicini(Eventi.durata_a_schermo(LAMPO), 3.0), "a schermo 3 secondi")
 	controlla(not p.condizioni_degli_eventi()[LAMPO], "senza kilonove nessun Lampo")
 	# La kilonova dal riepilogo, prima del primo tap: il Lampo aspetta che la run parta.
 	p.fai_la_ricetta(Banco.KILONOVA)
@@ -193,7 +192,7 @@ func prova_del_lampo() -> void:
 	var attesi := Banco.elementi_della_kilonova(1)
 	controlla(esito["elementi"].size() == attesi.size(), "il Lampo da gli elementi della prima kilonova")
 	controlla(vicini(esito["elementi"]["selenio"].a_float(), attesi["selenio"] * 0.1), "un decimo del selenio della kilonova")
-	# Non compare sulla stella ferma all'avviso (R-COS-911): la molto massiccia si ferma.
+	# Non compare sulla stella ferma all'avviso (R-COS-2284): la molto massiccia si ferma.
 	var mm := _al_capitolo_3(60.0, {}, {NEUTRONI: 2, "Buco nero stellare": 1})
 	mm.scegli_classe(Classi.MOLTO_MASSICCIA)
 	_gioca_fino_all_avviso(mm)
@@ -201,15 +200,15 @@ func prova_del_lampo() -> void:
 	controlla(mm.stella_ferma() and not mm.condizioni_degli_eventi()[LAMPO], "sulla stella ferma il Lampo aspetta")
 	mm.fai_reset()
 	controlla(mm.banco.lampi_in_attesa == 1, "e passa alla run dopo")
-	# Due Lampi in attesa compaiono uno alla volta, con un secondo tra l'uno e l'altro.
+	# Due Lampi in attesa compaiono uno alla volta: il secondo quando il moto del primo e finito (R-COS-2321).
 	var due := _al_capitolo_3(60.0, {}, {})
 	due.banco.lampi_in_attesa = 2
 	_primo_tocco(due)
 	due.avanza_eventi(0.5)
 	due.tocca_evento(LAMPO)
 	due.avanza_eventi(0.5)
-	controlla(not due.eventi.visibile(LAMPO), "tra due Lampi passa un secondo")
-	due.avanza_eventi(0.6)
+	controlla(not due.eventi.visibile(LAMPO), "mentre il primo finisce il suo moto il secondo aspetta")
+	due.avanza_eventi(Eventi.MOTI[LAMPO])
 	controlla(due.eventi.visibile(LAMPO), "poi compare il secondo")
 	# Il nodo c'e dal capitolo 3.
 	var cap2 := _partita_con({})
@@ -217,26 +216,24 @@ func prova_del_lampo() -> void:
 
 
 func prova_del_lampo_mancato_e_raccolto() -> void:
-	# Mancato: esce dall'attesa, e conta un'occasione mancata, che allunga il prossimo (R-COS-021).
+	# Mancato: esce dall'attesa, e conta un'occasione mancata.
 	var p := _al_capitolo_3(60.0, {}, {})
 	p.banco.lampi_in_attesa = 1
 	_primo_tocco(p)
 	p.avanza_eventi(0.5)
 	controlla(p.eventi.visibile(LAMPO), "il Lampo e a schermo")
-	p.avanza_eventi(0.6)
+	p.avanza_eventi(3.1)
 	controlla(not p.eventi.visibile(LAMPO) and p.banco.lampi_in_attesa == 0 and p.album.copie_di(LAMPO) == 0,
 		"mancato, il Lampo e perso")
 	controlla(p.album.falliti.get(LAMPO, 0) == 1, "e conta un'occasione mancata")
-	controlla(vicini(Eventi.durata_a_schermo(LAMPO, p.album.falliti.get(LAMPO, 0), p.album.passi_della_garanzia(LAMPO)), 0.75),
-		"il prossimo resta a schermo 0,75 secondi")
 	# Con il nodo Lampi raccolti arriva lo stesso, con tutta la ricompensa (R-COS-793).
-	var q := _al_capitolo_3(60.0, {"lampo_raccolta": 10}, {})
+	var q := _al_capitolo_3(60.0, {"lampo_raccolta": 1}, {})
 	q.banco.kilonove_totali = 1
 	q.banco.lampi_in_attesa = 1
 	q.elementi_totali["selenio"] = NumeroGrande.da(1.0)
 	_primo_tocco(q)
 	q.avanza_eventi(0.5)
-	var raccolti := q.avanza_eventi(0.6)
+	var raccolti := q.avanza_eventi(3.1)
 	controlla(raccolti.size() == 1 and q.album.copie_di(LAMPO) == 1 and q.banco.lampi_in_attesa == 0,
 		"con il nodo il Lampo si raccoglie da solo")
 	controlla(vicini(q.elementi_totali["selenio"].a_float(), 1.0 + Banco.elementi_della_kilonova(1)["selenio"] * 0.1),
@@ -244,8 +241,8 @@ func prova_del_lampo_mancato_e_raccolto() -> void:
 
 
 func prova_del_lampo_offline_e_del_salvataggio() -> void:
-	# Offline, con il Reset automatico, il banco fa la kilonova e il Lampo aspetta il giocatore (R-COS-911).
-	var p := _partita_con({"rotazione": 1, "reset_auto": 1})
+	# Offline, con la Stella dopo automatica, il banco fa la kilonova e il Lampo aspetta il giocatore (R-COS-2284).
+	var p := _partita_con({"rotazione": 7, "reset_auto": 1, "stella_dopo": 1})
 	p.metallicita_totale = NumeroGrande.da(60.0)
 	p.metallicita_spendibile = NumeroGrande.da(60.0)
 	p.apri_il_capitolo(3)

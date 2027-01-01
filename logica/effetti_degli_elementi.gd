@@ -48,10 +48,10 @@ const ATTESE := {"sodio": ["Brillamento di nana rossa", 0.5], "berillio": ["Ragg
 	"argon": ["Grumo di gas in caduta", 0.5]}
 ## Il fluoro (R-COS-1761, R-COS-1875): i secondi di gas di ogni tocco della Pioggia di gas, per questo fattore.
 const GAS_DEL_FLUORO := 2.0
-## Il nichel (R-COS-1718): la finestra del tocco a tempo della Pulsazione, per questo fattore. Solo nel prototipo: il
-## simulatore da gia il tocco perfetto a chi tocca.
-const FINESTRA_DELLA_PULSAZIONE_DEL_NICHEL := 2.0
-## Il boro (R-COS-1760): il calore che la Compressione del nucleo perde al secondo, per questo fattore. Solo nel prototipo.
+## Il nichel (R-COS-2136): i blocchi di giallo che toglie alla barra del calore. Sempre questi, anche con il processo
+## completo.
+const BLOCCHI_DI_GIALLO_DEL_NICHEL := 1.0
+## Il boro (R-COS-1760): il calore che la Compressione del nucleo perde al secondo, per questo fattore.
 const PERDITA_DI_CALORE_DEL_BORO := 0.5
 ## I semi (R-COS-1713, da R-COS-1732 a R-COS-1755, R-COS-1758): la run aggiunge al reset questa parte di quanto la partita
 ## ha gia prodotto dell'elemento. Arsenico e rubidio sulla riga del neon della stella massiccia, gli altri sulla cattura
@@ -174,7 +174,7 @@ static func soglia_col_peso(f: float, peso_: int) -> float:
 
 
 ## Il segno di un processo completo (R-COS-1891), lo stesso dell'effetto sulla stella dopo (interfaccia.gd).
-const SEGNO_DEL_PROCESSO_COMPLETO := "✦"
+const SEGNO_DEL_PROCESSO_COMPLETO := Nomi.STELLINA
 
 
 ## Vero se il nodo dell'elemento e comprato. Solo i nodi Elemento contano: un elemento senza nodo non ha un effetto.
@@ -209,6 +209,10 @@ static func fattore_dell_innesco(a: Albero) -> float:
 ## aperti si sommano, come le righe della Tavola sullo stesso elemento (R-GEN-239), e un elemento di un processo completo
 ## pesa il doppio (R-COS-1887).
 static func quota_della_polvere(a: Albero) -> float:
+	return a.ricorda("quota_della_polvere", _calcola_la_quota_della_polvere.bind(a))
+
+
+static func _calcola_la_quota_della_polvere(a: Albero) -> float:
 	var pesi := 0.0
 	for e in PESI_DELLA_POLVERE:
 		if comprato(a, e):
@@ -235,9 +239,9 @@ static func fattore_del_gas(a: Albero) -> float:
 	return fattore_col_peso(GAS_DEL_FLUORO, peso(a, "fluoro")) if comprato(a, "fluoro") else 1.0
 
 
-## Il nichel: per quanto si allarga la finestra del tocco a tempo della Pulsazione.
-static func fattore_della_finestra(a: Albero) -> float:
-	return fattore_col_peso(FINESTRA_DELLA_PULSAZIONE_DEL_NICHEL, peso(a, "nichel")) if comprato(a, "nichel") else 1.0
+## Il nichel: i blocchi di giallo in meno. Il processo completo non li raddoppia (R-COS-2136).
+static func blocchi_di_giallo_in_meno(a: Albero) -> float:
+	return BLOCCHI_DI_GIALLO_DEL_NICHEL if comprato(a, "nichel") else 0.0
 
 
 ## Il boro: per quanto si moltiplica il calore perso al secondo dalla Compressione del nucleo.
@@ -298,7 +302,7 @@ static func frase(elemento: String, albero: Albero = null) -> String:
 		"zolfo":
 			return "L'innesco chiede ×%s di idrogeno." % _cifra(INNESCO_DELLO_ZOLFO)
 		"nichel":
-			return "Con Pulsazione: la finestra del tocco a tempo è ×%s più larga." % _cifra(FINESTRA_DELLA_PULSAZIONE_DEL_NICHEL)
+			return "Con Compressione del nucleo: un blocco di giallo in meno."
 		"boro":
 			return "Con Compressione del nucleo: il calore si perde più piano."
 		"fluoro":
@@ -351,14 +355,18 @@ static func _parte(fattore: float) -> String:
 ## "elementi" (i nomi degli elementi comprati che lo portano: i pezzi della polvere e i semi sono una voce sola, per non
 ## riempire la Run), "riga" (la frase intera, con il numero) e "breve" (la stessa in poche parole). Solo quelli che agiscono
 ## nella run di adesso: i venti solo in una run con i venti (la stella intermedia non li ha, R-COS-363) e con Venti stellari
-## comprati; la polvere e i semi della cattura lenta solo nella stella di massa intermedia; il gas, la pulsazione e il
-## calore solo con il loro nodo del Tocco. I nomi sono umani: li cambia Nomi.nel_testo. Vuota con gli effetti spenti.
+## comprati; la polvere e i semi della cattura lenta solo nella stella di massa intermedia; il gas e il calore
+## solo con il loro nodo del Tocco. I nomi sono umani: li cambia Nomi.nel_testo. Vuota con gli effetti spenti.
+## Dipende solo dai nodi comprati e dalla classe, e si ricorda: chi la riceve non la modifica.
 static func nella_run(p: Partita) -> Array:
-	var a := p.albero
+	return p.albero.ricorda("nella_run di " + p.classe, _calcola_le_voci_della_run.bind(p.albero, p.classe))
+
+
+static func _calcola_le_voci_della_run(a: Albero, classe: String) -> Array:
 	var voci := []
 	if not a.effetti_accesi:
 		return voci
-	var con_i_venti := a.livello("venti") > 0 and bool(Classi.profilo(p.classe)["venti"])
+	var con_i_venti := a.livello("venti") > 0 and bool(Classi.profilo(classe)["venti"])
 	if con_i_venti and comprato(a, "fosforo"):
 		voci.append(_voce(["fosforo"], "Fosforo: i Venti stellari rendono il %s%% in più." % _per_cento(fattore_col_peso(VENTI_DEL_FOSFORO, peso(a, "fosforo")) - 1.0),
 			"Fosforo: venti ×%s" % _cifra(fattore_col_peso(VENTI_DEL_FOSFORO, peso(a, "fosforo")))))
@@ -371,7 +379,7 @@ static func nella_run(p: Partita) -> Array:
 	if comprato(a, "zolfo"):
 		voci.append(_voce(["zolfo"], "Zolfo: l'innesco chiede il %s%% di idrogeno in meno." % _per_cento(1.0 - fattore_dell_innesco(a)),
 			"Zolfo: innesco ×%s" % _cifra(fattore_dell_innesco(a))))
-	if p.classe == Classi.INTERMEDIA:
+	if classe == Classi.INTERMEDIA:
 		var polvere := []
 		for e in PESI_DELLA_POLVERE:
 			if comprato(a, e):
@@ -402,9 +410,8 @@ static func nella_run(p: Partita) -> Array:
 	if a.livello("tocco_gas") > 0 and comprato(a, "fluoro"):
 		voci.append(_voce(["fluoro"], "Fluoro: ogni tocco della Pioggia di gas dà il %s%% di gas in più." % _per_cento(fattore_del_gas(a) - 1.0),
 			"Fluoro: gas ×%s" % _cifra(fattore_del_gas(a))))
-	if a.livello("tocco_pulsazione") > 0 and comprato(a, "nichel"):
-		voci.append(_voce(["nichel"], "Nichel: la finestra del tocco a tempo di Pulsazione è più larga del %s%%." % _per_cento(fattore_della_finestra(a) - 1.0),
-			"Nichel: finestra ×%s" % _cifra(fattore_della_finestra(a))))
+	if a.livello("tocco_calore") > 0 and comprato(a, "nichel"):
+		voci.append(_voce(["nichel"], "Nichel: la barra del calore ha un blocco di giallo in meno.", "Nichel: giallo −1"))
 	if a.livello("tocco_calore") > 0 and comprato(a, "boro"):
 		voci.append(_voce(["boro"], "Boro: la Compressione del nucleo perde il %s%% di calore in meno." % _per_cento(1.0 - fattore_della_perdita_di_calore(a)),
 			"Boro: calore ×%s" % _cifra(fattore_della_perdita_di_calore(a))))
@@ -475,9 +482,9 @@ static func prima_e_dopo(p: Partita, elemento: String) -> String:
 			return "Con Pioggia di gas al livello %d, un tocco passa da %s a %s secondi di gas." % [
 				maxi(p.albero.livello("tocco_gas"), 1), c["prima"], c["dopo"]]
 		"nichel":
-			return "Con Pulsazione: la finestra del tocco a tempo passa da %s a %s secondi." % [c["prima"], c["dopo"]]
+			return "Con Compressione del nucleo: i blocchi di giallo passano da %s a %s." % [c["prima"], c["dopo"]]
 		"boro":
-			return "Con Compressione del nucleo: il calore perso al secondo passa da %s a %s." % [c["prima"], c["dopo"]]
+			return "Con Compressione del nucleo: un blocco si perde ogni %s secondi invece che ogni %s." % [c["dopo"], c["prima"]]
 	if PESI_DELLA_POLVERE.has(elemento):
 		return "La metallicità della stella di massa intermedia passa da %s a %s." % [c["prima"], c["dopo"]]
 	if ha_un_seme(elemento):
@@ -520,10 +527,9 @@ static func coppia(p: Partita, elemento: String) -> Dictionary:
 			var gas: float = Tocco.SECONDI_DI_GAS[maxi(p.albero.livello("tocco_gas"), 1) - 1]
 			return _due(_cifra(gas * fattore_del_gas(senza)), _cifra(gas * fattore_del_gas(con)))
 		"nichel":
-			return _due(_cifra(Tocco.FINESTRA * fattore_della_finestra(senza)), _cifra(Tocco.FINESTRA * fattore_della_finestra(con)))
+			return _due(_cifra(Tocco.barra(senza)["giallo"]), _cifra(Tocco.barra(con)["giallo"]))
 		"boro":
-			return _due(_cifra(Tocco.CALORE_PERSO_AL_SECONDO * fattore_della_perdita_di_calore(senza)),
-				_cifra(Tocco.CALORE_PERSO_AL_SECONDO * fattore_della_perdita_di_calore(con)))
+			return _due(_cifra(Tocco.barra(senza)["secondi_per_blocco"]), _cifra(Tocco.barra(con)["secondi_per_blocco"]))
 	if elemento == "ferro" or PESI_DELLA_POLVERE.has(elemento):
 		return _due("×" + _cifra(quota_della_polvere(senza)), "×" + _cifra(quota_della_polvere(con)))
 	return {}

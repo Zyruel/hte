@@ -1,6 +1,6 @@
 class_name CameraDellaStella
 extends RefCounted
-## La camera della Run in 3D (R-COS-1991, R-COS-1992) e il gesto che la muove (R-COS-1957, R-COS-1958): solo conti e
+## La camera della Run in 3D (R-COS-1991, R-COS-2380) e il gesto che la muove (R-COS-2383, R-COS-2384): solo conti e
 ## stato, niente nodi e niente schermo, cosi le prove la controllano senza finestra. La stella (stella_solida.gd) la
 ## legge e si mette al posto che dice.
 ##
@@ -9,40 +9,46 @@ extends RefCounted
 
 ## La larghezza del disegno su cui sono scritte le misure.
 const LARGHEZZA := 720.0
-## Il solido (R-COS-1993): il cuore, quanto sporge, quanto sta piu in fondo ogni strato rispetto a quello fuori.
-const RAGGIO_DEL_CUORE := 888.0
-const SPORGENZA_DEL_CUORE := 444.0
-const PASSO := 116.0
-## La superficie (R-COS-1997): la sfera e 1,27 volte l'apertura, con il centro 0,76 volte piu in fondo.
-const SFERA := 1.27
-const CENTRO_DELLA_SFERA := 0.76
-## Le due posizioni (R-COS-1992).
-const POSTO_DELLA_STELLA := Vector2(360, 690)
-const POSTO_DEGLI_STRATI := Vector2(360, 2180)
-const RAGGIO_DELLA_SFERA_A_SCHERMO := 284.0
-const INCLINAZIONE := 15.0   # gradi: l'apertura guarda in alto
-const GIRO := 19.0           # gradi: e a destra
+## Il solido (R-COS-2381): il raggio dell'apertura, il cuore con cui si fa la forma, quanto sporge, quanto sta piu in
+## fondo ogni strato rispetto a quello fuori.
+const APERTURA := 1680.0
+const RAGGIO_DEL_CUORE := 520.0
+const SPORGENZA_DEL_CUORE := 230.0
+const PASSO := 80.0
+## Quanto e grande il cuore negli acquisti, in parti dell'apertura, per numero di strati: con pochi e piu grande.
+const CUORE_NEGLI_ACQUISTI := [0.6, 0.5, 0.42, 0.36, 0.33, 0.31, 0.3]
+## Quanto contano gli spessori veri nella vista stella: il resto e uguale per tutti, cosi ogni strato si vede sempre.
+const PARTE_VERA := 0.25
+## La superficie (R-COS-2387): la sfera e 1,05 volte l'apertura, con il centro 0,31 volte piu in fondo.
+const SFERA := 1.048
+const CENTRO_DELLA_SFERA := 0.314
+## Le due posizioni (R-COS-2380): tutta intera in mezzo, e meta che esce a sinistra, con gli acquisti a destra.
+const POSTO_DELLA_STELLA := Vector2(360, 772)
+const POSTO_DEGLI_STRATI := Vector2(-40, 756)
+const RAGGIO_DELLA_SFERA_A_SCHERMO := 272.0
+const RAGGIO_NEGLI_ACQUISTI := 380.0
+const INCLINAZIONE := 11.5   # gradi: l'apertura guarda in alto
+const GIRO := 28.6           # gradi: e a destra
 const RAGGIO_STRETTO := 216.0 # con il compagno o il disco del capitolo 5 (R-COS-1985)
 const X_CON_IL_COMPAGNO := 300.0
-const OSCILLAZIONE := 7.0    # gradi a destra e a sinistra, da ferma
+const OSCILLAZIONE := 5.0    # gradi a destra e a sinistra, da ferma
 const PERIODO_DELL_OSCILLAZIONE := 16.0   # secondi
-const DISTANZA := 4800.0     # dal piano dell'apertura
-## Il gesto (R-COS-1957, R-COS-1958): la corsa del dito per tutto il percorso, la soglia sotto cui e un tocco, la
+const DISTANZA := 12000.0    # dal centro della sfera
+## Gli angoli, in gradi da destra verso il basso, dei punti da cui parte il filo della prima e dell'ultima riga.
+const ANGOLI_DEI_FILI := [-52.0, 45.0]
+## Il gesto (R-COS-2383, R-COS-2384): la corsa del dito per tutto il percorso, la soglia sotto cui e un tocco, la
 ## parte del percorso che basta a non tornare indietro, e quanto dura il movimento lasciato andare.
 const CORSA := 600.0
 const SOGLIA := 16.0
 const PARTE_PER_PROSEGUIRE := 0.2
 const DURATA := 0.5
+## Quanto e largo, da una parte e dall'altra del cerchio della stella, il bordo dove lo swipe scalda: una fascia
+## di 112 punti, piu del bersaglio piu piccolo (R-GEN-351), da provare con il dito.
+const BORDO_DEL_DITO := 56.0
 
-## Dove sta la camera adesso, da 0 a 1, e la vista a cui va (0 o 1). Oltre 1 la vista strati scende ancora, quando le
-## righe non stanno nello schermo (R-COS-1958).
+## Dove sta la camera adesso, da 0 a 1, e la vista a cui va (0 o 1).
 var posizione := 0.0
 var destinazione := 0.0
-## Di quanti punti del disegno la vista strati puo ancora scendere: lo dice chi la impagina.
-var oltre := 0.0:
-	set(nuovo):
-		oltre = maxf(nuovo, 0.0)
-		posizione = minf(posizione, massima())
 ## Il dito: premuto, dove e sceso, da dove partiva la camera, e se sta trascinando.
 var _premuto := false
 var _partenza_del_dito := 0.0
@@ -60,6 +66,11 @@ static var x_nella_vista_stella := POSTO_DELLA_STELLA.x
 ## Gli spessori degli strati di adesso, dal fuori verso il cuore, in parti del raggio dell'apertura: il cuore e cio che
 ## resta (R-COS-2100). Li scrive chi disegna la stella della Run, per lo stesso motivo. Vuoti: strati alti uguali.
 static var spessori_di_adesso := PackedFloat32Array()
+## Quanto e cresciuto lo strato appena nato, l'ultimo prima del cuore, da 0 a 1 (R-COS-2411). La scrive chi disegna la
+## stella della Run: i bordi e le righe degli acquisti si spostano insieme a lui.
+static var crescita_di_adesso := 1.0
+## Quanti strati c'erano prima di quello che cresce.
+static var strati_di_prima := 1
 
 
 ## Con un compagno al posto la stella vista da lontano si stringe e va a sinistra, perche il compagno stia nello schermo;
@@ -69,31 +80,20 @@ static func misura_la_stella(con_il_compagno: bool, con_il_disco: bool) -> void:
 	x_nella_vista_stella = X_CON_IL_COMPAGNO if con_il_compagno else POSTO_DELLA_STELLA.x
 
 
-## Quanto e alto ogni strato con quel numero di strati di fusione (R-COS-1993).
+## Quanto e alto ogni strato negli acquisti, con quel numero di strati di fusione (R-COS-2381).
 static func altezza_dello_strato(strati: int) -> float:
-	match strati:
-		0, 1, 2:
-			return 192.0
-		3:
-			return 176.0
-		4:
-			return 160.0
-		5:
-			return 152.0
-		_:
-			return 132.0
-
-
-## Il raggio dell'apertura: il cuore piu gli strati.
-static func raggio_dell_apertura(strati: int) -> float:
-	return RAGGIO_DEL_CUORE + strati * altezza_dello_strato(strati)
+	var cuore: float = CUORE_NEGLI_ACQUISTI[clampi(strati, 0, CUORE_NEGLI_ACQUISTI.size() - 1)]
+	return APERTURA * (1.0 - cuore) / maxi(strati, 1)
 
 
 ## I raggi dei bordi degli strati con la camera in "t": dal raggio dell'apertura (indice 0) a quello del cuore (indice
-## "strati"). Da lontano vanno gli "spessori" dati, da vicino gli strati alti uguali, e in mezzo si passa insieme alla
-## camera, con la curva dolce dell'inclinazione e del giro (R-COS-2106). Il raggio dell'apertura non cambia.
-static func bordi(t: float, strati: int, spessori: PackedFloat32Array = spessori_di_adesso) -> PackedFloat32Array:
-	var apertura := raggio_dell_apertura(strati)
+## "strati"). Da lontano contano anche gli "spessori" dati, da vicino gli strati sono alti uguali, e in mezzo si passa
+## insieme alla camera, con la curva dolce dell'inclinazione e del giro (R-COS-2389). Il raggio dell'apertura non cambia.
+## Con "crescita" sotto 1 gli strati dopo "strati_di_prima" stanno nascendo: i bordi vengono da quelli di prima, dove
+## loro non c'erano.
+static func bordi(t: float, strati: int, spessori: PackedFloat32Array = spessori_di_adesso,
+		crescita: float = crescita_di_adesso) -> PackedFloat32Array:
+	var apertura := APERTURA
 	var alto := altezza_dello_strato(strati)
 	var dolce := smoothstep(0.0, 1.0, clampf(t, 0.0, 1.0))
 	var da_fuori := 0.0
@@ -102,32 +102,29 @@ static func bordi(t: float, strati: int, spessori: PackedFloat32Array = spessori
 		var uguale := apertura - i * alto
 		var lontano := uguale
 		if spessori.size() == strati:
-			lontano = apertura * (1.0 - da_fuori)
+			lontano = lerpf(uguale, apertura * (1.0 - da_fuori), PARTE_VERA)
 			if i < strati:
 				da_fuori += spessori[i]
 		raggi.append(lerpf(lontano, uguale, dolce))
+	if crescita < 1.0 and strati > strati_di_prima:
+		var prima := bordi(t, strati_di_prima,
+			spessori.slice(0, strati_di_prima) if spessori.size() == strati else spessori, 1.0)
+		for i in strati + 1:
+			raggi[i] = lerpf(prima[mini(i, strati_di_prima)], raggi[i], crescita)
 	return raggi
 
 
-## La camera nella posizione "t", con "strati" strati di fusione e la stella girata di "oscillazione" radianti in piu:
-## {"scala", "centro" (dove cade l'asse, sul disegno), "inclinazione", "giro" (radianti), "spinta" (quanto la stella
-## e portata in avanti perche giri attorno al centro della sfera)}.
-static func parametri(t: float, strati: int, oscillazione: float = 0.0) -> Dictionary:
-	var apertura := raggio_dell_apertura(strati)
-	# Oltre la vista strati la camera non si avvicina piu: scende soltanto.
-	var vicinanza := clampf(t, 0.0, 1.0)
-	# Inclinazione, giro e spinta vanno a zero con una curva dolce; la scala cresce in modo esponenziale, cosi
-	# l'avvicinamento sembra costante, e il centro segue la scala.
-	var dolce := smoothstep(0.0, 1.0, vicinanza)
-	var lontana := raggio_nella_vista_stella / (SFERA * apertura)
-	var posto_lontano := Vector2(x_nella_vista_stella, POSTO_DELLA_STELLA.y)
-	var scala := exp(log(lontana) * (1.0 - vicinanza))
-	var quota := (scala - lontana) / (1.0 - lontana)
-	return {"scala": scala,
-		"centro": posto_lontano.lerp(POSTO_DEGLI_STRATI, quota) - Vector2(0.0, maxf(t - 1.0, 0.0) * CORSA),
+## La camera nella posizione "t", con la stella girata di "oscillazione" radianti in piu:
+## {"scala", "centro" (dove cade il centro della sfera, sul disegno), "inclinazione", "giro" (radianti), "spinta" (quanto
+## la stella e portata in avanti perche giri attorno al centro della sfera)}. La stella e la stessa nelle due viste:
+## cambiano solo il posto, la grandezza e quanto e girata.
+static func parametri(t: float, oscillazione: float = 0.0) -> Dictionary:
+	var dolce := smoothstep(0.0, 1.0, clampf(t, 0.0, 1.0))
+	return {"scala": lerpf(raggio_nella_vista_stella, RAGGIO_NEGLI_ACQUISTI, dolce) / (SFERA * APERTURA),
+		"centro": Vector2(x_nella_vista_stella, POSTO_DELLA_STELLA.y).lerp(POSTO_DEGLI_STRATI, dolce),
 		"inclinazione": deg_to_rad(INCLINAZIONE) * (1.0 - dolce),
 		"giro": (deg_to_rad(GIRO) + oscillazione) * (1.0 - dolce),
-		"spinta": CENTRO_DELLA_SFERA * apertura * (1.0 - dolce)}
+		"spinta": CENTRO_DELLA_SFERA * APERTURA}
 
 
 ## L'oscillazione della stella ferma, in radianti, dopo "secondi".
@@ -149,16 +146,10 @@ static func proietta(punto: Vector3, p: Dictionary) -> Dictionary:
 	return {"punto": p["centro"] + Vector2(v.x, -v.y) * scala, "scala": scala}
 
 
-## Il centro e il raggio della stella sul disegno: da lontano quelli della sfera, da vicino quelli dell'apertura.
-## Servono al tocco (stella o gas), agli eventi e all'anello della Pulsazione.
+## Il centro e il raggio della stella sul disegno. Servono al tocco (stella o gas), e agli eventi.
 static func centro_e_raggio(t: float, strati: int) -> Array:
-	var p := parametri(t, strati)
-	var apertura := raggio_dell_apertura(strati)
-	var da_lontano := t < 0.5
-	var centro := Vector3(0, 0, -CENTRO_DELLA_SFERA * apertura) if da_lontano else Vector3.ZERO
-	var raggio := SFERA * apertura if da_lontano else apertura
-	var q := proietta(centro, p)
-	return [q["punto"], raggio * q["scala"]]
+	var p := parametri(t)
+	return [p["centro"], SFERA * APERTURA * p["scala"]]
 
 
 # ---------- il gesto ----------
@@ -178,7 +169,7 @@ func premi(y: float) -> void:
 
 
 ## Il dito si muove. Vero da quando il movimento e un trascinamento e non piu un tocco: sotto la soglia non lo e
-## (R-COS-1958). Scorrendo verso l'alto si entra negli strati.
+## (R-COS-2384). Scorrendo verso l'alto si entra negli strati.
 func muovi(y: float) -> bool:
 	if not _premuto:
 		return false
@@ -186,30 +177,21 @@ func muovi(y: float) -> bool:
 	if not _trascina and absf(corsa) < SOGLIA:
 		return false
 	_trascina = true
-	# Da sotto la vista strati si torna prima in cima (R-COS-1958): lo stesso trascinamento non porta alla stella. E
-	# dalla stella un trascinamento lungo si ferma in cima agli strati: si scende oltre con un altro.
-	posizione = clampf(_partenza + corsa / CORSA, 1.0 if _partenza > 1.0 else 0.0,
-		massima() if _partenza >= 1.0 else 1.0)
+	posizione = clampf(_partenza + corsa / CORSA, 0.0, 1.0)
 	return true
 
 
 ## Il dito si alza. Vero se era un trascinamento: allora la camera va alla vista verso cui si stava andando, se il
-## dito ha fatto almeno un quinto del percorso, altrimenti torna (R-COS-1957). Falso se era un tocco.
+## dito ha fatto almeno un quinto del percorso, altrimenti torna (R-COS-2383). Falso se era un tocco.
 func lascia() -> bool:
 	if not _premuto:
 		return false
 	_premuto = false
 	if not _trascina:
-		# Il dito aveva fermato la camera a meta strada: riparte verso dove andava. Scesa oltre gli strati resta li.
-		if posizione <= 1.0:
-			vai(destinazione)
+		# Il dito aveva fermato la camera a meta strada: riparte verso dove andava.
+		vai(destinazione)
 		return false
 	_trascina = false
-	# Oltre la vista strati il dito fa scorrere, e dove si ferma resta.
-	if posizione > 1.0 or _partenza > 1.0:
-		destinazione = 1.0
-		_trascorso = DURATA
-		return true
 	var fatta := posizione - _partenza
 	if absf(fatta) >= PARTE_PER_PROSEGUIRE:
 		vai(1.0 if fatta > 0.0 else 0.0)
@@ -239,23 +221,9 @@ func salta(vista: int) -> void:
 	_trascorso = DURATA
 
 
-## La posizione piu bassa: 1, la vista strati, piu quello che non sta nello schermo (R-COS-1958).
-func massima() -> float:
-	return 1.0 + oltre / CORSA
-
-
-## Un giro di rotella: in giu va agli strati, e da li scende ancora se c'e da scendere; in su il contrario.
+## Un giro di rotella: in giu va agli acquisti, in su alla stella.
 func rotella(in_giu: bool) -> void:
-	var passo := 0.2
-	if in_giu:
-		if destinazione < 1.0:
-			vai(1.0)
-		elif posizione >= 1.0:
-			posizione = minf(posizione + passo, massima())
-	elif posizione > 1.0:
-		posizione = maxf(posizione - passo, 1.0)
-	else:
-		vai(0.0)
+	vai(1.0 if in_giu else 0.0)
 
 
 ## Vero mentre la camera si muove, con il dito o da sola: allora si ridisegna a ogni fotogramma.
@@ -273,53 +241,41 @@ func avanza(delta: float) -> void:
 	posizione = lerpf(_da, destinazione, q)
 
 
-## Il punto a meta dello strato i (1 il piu esterno), in alto: li sta la sua riga (R-COS-1995). Con i = 0 il posto
-## dell'Accrescimento, il gas appena sopra l'apertura. "raggi": i bordi() di quel momento, per chi li ha gia e chiede
-## il posto di ogni riga; vuoto, si contano qui.
-static func posto_dello_strato(i: int, t: float, strati: int, raggi := PackedFloat32Array()) -> Vector2:
-	var raggio := raggio_dell_apertura(strati) + 0.5 * altezza_dello_strato(strati)
-	if i > 0:
-		if raggi.is_empty():
-			raggi = bordi(t, strati)
-		raggio = (raggi[i - 1] + raggi[i]) / 2.0
-	return proietta(Vector3(0, raggio, -maxi(i - 1, 0) * PASSO), parametri(t, strati))["punto"]
+## Il punto della stella da cui parte il filo della riga "i" degli acquisti (R-COS-2382), di "strati" + 1: ogni strato ha
+## la riga dell'elemento di cui e fatto, e l'ultima e del cuore. I punti girano da in alto a in basso, come le righe.
+static func punto_della_riga(i: int, strati: int) -> Vector2:
+	var raggi := bordi(1.0, strati, spessori_di_adesso, 1.0)
+	var raggio := raggi[strati] * 0.65 if i >= strati else (raggi[i] + raggi[i + 1]) / 2.0
+	var a := deg_to_rad(lerpf(ANGOLI_DEI_FILI[0], ANGOLI_DEI_FILI[1], float(i) / maxi(strati, 1)))
+	return proietta(Vector3(cos(a) * raggio, -sin(a) * raggio, -i * PASSO), parametri(1.0))["punto"]
 
 
-## La cima della cupola del cuore: nella vista stella ci sta il numero, che non segue l'oscillazione (R-COS-1995). La
-## cupola cresce tutta insieme con il cuore, anche in quanto sporge.
+## La cima della cupola del cuore, che non segue l'oscillazione. La cupola cresce tutta insieme con il cuore, anche in
+## quanto sporge.
 static func cima_del_cuore(t: float, strati: int) -> Vector2:
 	var sporge := SPORGENZA_DEL_CUORE * bordi(t, strati)[strati] / RAGGIO_DEL_CUORE
-	return proietta(Vector3(0, 0, -strati * PASSO + sporge), parametri(t, strati))["punto"]
+	return proietta(Vector3(0, 0, -strati * PASSO + sporge), parametri(t))["punto"]
 
 
-## Dove sta il numero del cuore: alto come la cima della cupola e al centro di come la cupola si vede, che e il centro
-## della sua base. Con la stella girata la cima sta piu a destra, e il testo arrivava quasi al bordo (R-COS-2048).
-static func posto_del_numero(t: float, strati: int) -> Vector2:
-	var base_ := proietta(Vector3(0, 0, -strati * PASSO), parametri(t, strati))
+## Dove sta il cuore nella vista stella, per gli eventi e per il dito che lo tiene premuto: alto come la cima della
+## cupola e al centro di come la cupola si vede, che e il centro della sua base. Con la stella girata la cima sta piu a
+## destra.
+static func posto_del_cuore(t: float, strati: int) -> Vector2:
+	var base_ := proietta(Vector3(0, 0, -strati * PASSO), parametri(t))
 	return Vector2(base_["punto"].x, cima_del_cuore(t, strati).y)
 
 
-## I contorni, sul disegno, di cio che del cuore si vede con la stella girata di "di_lato" radianti a sinistra e a
-## destra: il cerchio di base della cupola e il foro dello strato che gli sta davanti. Cio che sta dentro tutti resta
-## sul cuore in ogni momento dell'oscillazione (R-COS-1994).
-static func contorni_del_cuore(t: float, strati: int, di_lato: float) -> Array:
-	var raggio := bordi(t, strati)[strati]
-	var contorni := []
-	for oscillazione_: float in [-di_lato, di_lato]:
-		var p := parametri(t, strati, oscillazione_)
-		for profondita: int in [strati, strati - 1]:
-			var punti := PackedVector2Array()
-			for i in 32:
-				var a := TAU * i / 32.0
-				punti.append(proietta(Vector3(cos(a) * raggio, sin(a) * raggio, -profondita * PASSO), p)["punto"])
-			contorni.append(punti)
-	return contorni
+## Vero se il punto del disegno sta sul bordo della stella, da dove parte lo swipe che scalda (R-COS-2325): a
+## meno di BORDO_DEL_DITO dal cerchio della stella, dentro o fuori.
+static func sul_bordo(punto: Vector2, t: float, strati: int) -> bool:
+	var c := centro_e_raggio(t, strati)
+	return absf(punto.distance_to(c[0]) - float(c[1])) <= BORDO_DEL_DITO
 
 
 ## Il cerchio del cuore sul disegno, [centro, raggio], dove il dito lo tiene premuto: da lontano attorno al numero; da
 ## vicino attorno al centro della cupola, che sbuca dal basso.
 static func cuore_a_schermo(t: float, strati: int) -> Array:
-	var p := parametri(t, strati)
+	var p := parametri(t)
 	var centro := proietta(Vector3(0, 0, -strati * PASSO), p)
 	var vicino := smoothstep(0.0, 1.0, clampf(t, 0.0, 1.0))
-	return [posto_del_numero(t, strati).lerp(centro["punto"], vicino), bordi(t, strati)[strati] * float(centro["scala"])]
+	return [posto_del_cuore(t, strati).lerp(centro["punto"], vicino), bordi(t, strati)[strati] * float(centro["scala"])]

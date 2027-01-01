@@ -166,8 +166,8 @@ const SOGLIE := {
 	# Gli elementi del decadimento (capitolo 6, pagina_fissa.gd): la soglia viene dalla run del Sole tipo, con plutonio,
 	# uranio, torio e potassio alla loro soglia e ogni riga della run del Sole allo strato 2 (R-COS-966): 2,5 volte quanto
 	# ricevono alla chiusura per radio, protoattinio e promezio, il moltiplicatore tarato per attinio, francio, radon,
-	# polonio e astato. Modello().soglie_della_tavola(), lette il 2026-11-28 (sessione 9b-9).
-	"polonio": 0.0068139663832668, "astato": 8.946261971976748e-08, "radon": 0.06719327961276976, "francio": 8.865060271765545e-05, "radio": 0.2957450687181765, "attinio": 0.0642395671867072, "protoattinio": 0.01254679046615374, "promezio": 8.54750567419444e-08,
+	# polonio e astato. Modello().soglie_della_tavola(), dai casi del simulatore.
+	"polonio": 5.2997516314297334e-05, "astato": 8.578607370388664e-10, "radon": 0.0006719327961276976, "francio": 4.299554231806289e-07, "radio": 0.2957450687181765, "attinio": 0.00039748232196775085, "protoattinio": 0.01254679046615374, "promezio": 8.54750567419444e-08,
 }
 
 ## Le righe di effetto nel Cosmo (R-COS-167): chi aiuta l'elemento e da quando. "capitolo" e il
@@ -283,7 +283,7 @@ const RIGHE := {
 ## I dati dello strato 2 dell'album Elementi (R-COS-324, R-COS-331): i nomi dei campi, nell'ordine
 ## della scheda.
 const CAMPI_DELLO_STRATO_2 := ["Quanto è stretto il nucleo", "Dove nasce", "Abbondanza nel Sole", "Isotopi stabili"]
-## Quali campi sono un numero (R-GEN-493), con i segni dopo i quali il numero e finito: "7,07 MeV" prima di " per ",
+## Quali campi sono un numero (R-GEN-569), con i segni dopo i quali il numero e finito: "7,07 MeV" prima di " per ",
 ## "Uno ogni 12" prima di " atomi", "2" prima dei due punti. Un valore senza il segno resta una frase.
 const FINE_DEL_NUMERO := {"Quanto è stretto il nucleo": [" per ", ":"], "Abbondanza nel Sole": [" di atomi", " atomi"],
 	"Isotopi stabili": [":"]}

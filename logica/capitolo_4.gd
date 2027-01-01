@@ -10,7 +10,7 @@ extends RefCounted
 
 ## La soglia Polvere, che apre il capitolo 5 (R-COS-316, R-COS-1015) e da la Popolazione I (R-COS-277). Il capitolo 5
 ## non e ancora nel prototipo: la soglia serve alla voce e alla strada verso il capitolo dopo.
-const SOGLIA_POLVERE := 1960.0
+const SOGLIA_POLVERE := 2400.0
 ## Il tetto del bonus dell'album Galassia, i metalli trattenuti (R-COS-588): quanto la Via Lattea trattiene in piu dei
 ## suoi metalli nuovi rispetto a una galassia che ne perde meta.
 const TETTO_DEI_METALLI := 1.7

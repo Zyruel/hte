@@ -7,9 +7,18 @@ extends PanelContainer
 signal scelta(nome: String)
 
 ## L'altezza della barra: le schermate e il pannello dei generatori finiscono sopra di lei.
-const ALTEZZA := 92.0
+const ALTEZZA := 128.0
+## Il segno del premio resta per questi secondi; e largo e alto cosi, con gli angoli tagliati, e tratteggiato.
+const SECONDI_DEL_SEGNO := 2.0
+const MISURA_DEL_SEGNO := Vector2(108.0, 86.0)
+const TAGLIO_DEL_SEGNO := 18.0
+const SPESSORE_DEL_SEGNO := 4.0
+const TRATTO_DEL_SEGNO := 14.0
 
 var partita: Partita
+## Le voci con il segno del premio, e il numero dell'ultimo premio: un segno vecchio non spegne quello nuovo.
+var segnate: Array = []
+var _premi := 0
 var _bottoni := HBoxContainer.new()
 ## La voce accesa adesso, cioe la schermata che si vede.
 var _attiva := "Run"
@@ -23,16 +32,49 @@ func _init(la_partita: Partita) -> void:
 
 func _ready() -> void:
 	theme = Stile.tema()
-	# Una fascia di roccia scura, con il bordo di sopra spezzato.
-	add_theme_stylebox_override("panel", StileDiPietra.roccia(Stile.C_BARRA, Stile.SEME_DELLA_BARRA))
+	add_theme_stylebox_override("panel", StileDiPietra.foglio(Stile.C_BARRA))
 	set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	custom_minimum_size.y = ALTEZZA
 	offset_top = -ALTEZZA
 	add_child(_bottoni)
+	partita.evento_preso.connect(_segna_il_premio)
 	aggiorna()
 
 
-## La voce accesa: si disegna in arancio.
+## Un evento preso ha dato una voce o un frammento: la voce della barra dove stanno si cerchia, glifo e nome
+## (R-COS-2239).
+func _segna_il_premio(esito: Dictionary) -> void:
+	var nuove := VociDellaBarra.del_premio(esito)
+	if nuove.is_empty():
+		return
+	segnate = nuove
+	_premi += 1
+	_ridisegna_le_voci()
+	get_tree().create_timer(SECONDI_DEL_SEGNO).timeout.connect(_togli_il_segno.bind(_premi))
+
+
+func _togli_il_segno(quale: int) -> void:
+	if quale == _premi:
+		segnate = []
+		_ridisegna_le_voci()
+
+
+## Il centro di una voce sullo schermo, dove volano le schegge di un premio; INF se la voce non c'e o la barra non si
+## vede.
+func centro_della_voce(nome: String) -> Vector2:
+	if is_visible_in_tree():
+		for b: Control in _bottoni.get_children():
+			if b.get_meta("voce", "") == nome:
+				return b.get_global_rect().get_center()
+	return Vector2.INF
+
+
+func _ridisegna_le_voci() -> void:
+	for b: Control in _bottoni.get_children():
+		b.queue_redraw()
+
+
+## La voce accesa: il glifo nei suoi colori e il nome chiaro.
 func accendi(nome: String) -> void:
 	_attiva = nome
 	_disegnate = []
@@ -47,7 +89,7 @@ func aggiorna() -> void:
 	_disegnate = voci
 	Stile.svuota(_bottoni)
 	for voce in voci:
-		# Ogni voce e un bottone senza lastra che si disegna da se: il glifo sopra il nome (R-GEN-486).
+		# Ogni voce e un bottone senza lastra che si disegna da se: il glifo sopra il nome (R-GEN-566).
 		var b := Button.new()
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.custom_minimum_size = Vector2(Stile.MISURA_DEL_TOCCO, ALTEZZA)
@@ -56,22 +98,40 @@ func aggiorna() -> void:
 			b.add_theme_stylebox_override(stato, StyleBoxEmpty.new())
 		var nome: String = voce["nome"]
 		var accesa := nome == _attiva
-		b.draw.connect(func(): _disegna_la_voce(b, nome, accesa))
+		b.set_meta("voce", nome)
+		b.draw.connect(func():
+			_disegna_la_voce(b, nome, accesa)
+			if nome in segnate:
+				_disegna_il_segno(b))
 		b.pressed.connect(func(): scelta.emit(nome))
 		if voce["pallino"]:
 			b.add_child(_pallino_sul_glifo())
 		_bottoni.add_child(b)
 
 
-## Il glifo e il nome di una voce: quella aperta ha il glifo nei suoi colori e il nome arancio, le altre lo stesso glifo
-## in azzurri smorzati, senza la linea sopra (R-GEN-486).
+## Il glifo e il nome di una voce: quella aperta ha il glifo nei suoi colori e il nome chiaro, le altre lo stesso glifo
+## in grigio (R-GEN-566).
 static func _disegna_la_voce(b: Button, nome: String, accesa: bool) -> void:
-	var colore := Stile.C_ACCENTO if accesa else Stile.C_SPENTO
+	var colore := Stile.C_INCHIOSTRO if accesa else Stile.C_SPENTO
 	Icone.disegna(b, nome, Vector2(b.size.x / 2.0, Stile.CENTRO_DEL_GLIFO_NELLA_BARRA), Stile.LATO_DELL_ICONA_DELLA_BARRA / 2.0, not accesa)
 	var font := b.get_theme_default_font()
 	var misura := font.get_string_size(nome, HORIZONTAL_ALIGNMENT_LEFT, -1, Stile.CARATTERE_PICCOLO)
 	b.draw_string(font, Vector2((b.size.x - misura.x) / 2.0, Stile.BASE_DEL_NOME_NELLA_BARRA), nome, HORIZONTAL_ALIGNMENT_LEFT, -1,
 		Stile.CARATTERE_PICCOLO, colore)
+
+
+## Il segno del premio: un riquadro arancio tratteggiato con gli angoli tagliati, attorno al glifo e al nome.
+static func _disegna_il_segno(b: Button) -> void:
+	# Mai piu alto del bottone, o il tratto di sotto finisce fuori dallo schermo.
+	var misura := Vector2(MISURA_DEL_SEGNO.x, minf(MISURA_DEL_SEGNO.y, b.size.y - 2.0 * SPESSORE_DEL_SEGNO))
+	var r := Rect2((b.size - misura) / 2.0, misura)
+	var t := TAGLIO_DEL_SEGNO
+	var punti := [r.position + Vector2(t, 0), Vector2(r.end.x - t, r.position.y), Vector2(r.end.x, r.position.y + t),
+		r.end - Vector2(0, t), r.end - Vector2(t, 0), Vector2(r.position.x + t, r.end.y),
+		Vector2(r.position.x, r.end.y - t), r.position + Vector2(0, t)]
+	for i in punti.size():
+		b.draw_dashed_line(punti[i], punti[(i + 1) % punti.size()], Stile.C_ACCENTO, SPESSORE_DEL_SEGNO,
+			TRATTO_DEL_SEGNO)
 
 
 ## La pietrina che dice una cosa nuova, nell'angolo in alto a destra di un bottone (R-COS-2049).

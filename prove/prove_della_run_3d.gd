@@ -11,67 +11,62 @@ func _partita_accesa() -> Partita:
 
 
 func prova_delle_due_posizioni() -> void:
-	var lontana := CameraDellaStella.parametri(0.0, 2)
-	var vicina := CameraDellaStella.parametri(1.0, 2)
-	controlla(lontana["centro"].distance_to(Vector2(360, 690)) < 0.01 and vicina["centro"].distance_to(Vector2(360, 2180)) < 0.01,
-		"nella vista stella il centro sta a (360, 690), nella vista strati a (360, 2180)")
-	controlla(vicini(vicina["scala"], 1.0) and vicina["inclinazione"] == 0.0 and vicina["giro"] == 0.0
-		and vicina["spinta"] == 0.0, "nella vista strati la scala e 1 e la stella e di fronte")
-	controlla(vicini(rad_to_deg(lontana["inclinazione"]), 15.0) and vicini(rad_to_deg(lontana["giro"]), 19.0),
-		"nella vista stella l'apertura guarda in alto di 15 gradi e a destra di 19")
+	var lontana := CameraDellaStella.parametri(0.0)
+	var vicina := CameraDellaStella.parametri(1.0)
+	controlla(lontana["centro"].distance_to(Vector2(360, 772)) < 0.01 and vicina["centro"].distance_to(Vector2(-40, 756)) < 0.01,
+		"nella vista stella il centro sta a (360, 772), negli acquisti a (-40, 756): la stella esce a sinistra")
+	controlla(vicina["inclinazione"] == 0.0 and vicina["giro"] == 0.0, "negli acquisti la stella e di fronte")
+	controlla(vicini(rad_to_deg(lontana["inclinazione"]), 11.5) and vicini(rad_to_deg(lontana["giro"]), 28.6),
+		"nella vista stella l'apertura guarda in alto di 11,5 gradi e a destra di 28,6")
 	for strati in [1, 3, 6]:
 		var c := CameraDellaStella.centro_e_raggio(0.0, strati)
-		controlla(c[0].distance_to(Vector2(360, 690)) < 0.01 and absf(c[1] - 284.0) < 0.5,
-			"con %d strati la sfera della vista stella e larga 568: %.1f" % [strati, c[1] * 2.0])
-	var alti := [1, 2, 3, 4, 5, 6].map(func(n): return CameraDellaStella.altezza_dello_strato(n))
-	controlla(alti == [192.0, 192.0, 176.0, 160.0, 152.0, 132.0], "le altezze degli strati, da uno a sei")
-	controlla(CameraDellaStella.raggio_dell_apertura(6) == 888.0 + 6 * 132.0, "l'apertura e il cuore piu gli strati")
-	controlla(vicini(rad_to_deg(CameraDellaStella.oscillazione(4.0)), 7.0)
-		and absf(CameraDellaStella.oscillazione(16.0)) < 0.001, "oscilla di 7 gradi, in 16 secondi")
+		var d := CameraDellaStella.centro_e_raggio(1.0, strati)
+		controlla(absf(c[1] - 272.0) < 0.5 and absf(d[1] - 380.0) < 0.5,
+			"con %d strati il raggio e 272 da lontano e 380 agli acquisti: %.1f e %.1f" % [strati, c[1], d[1]])
+		controlla(vicini(CameraDellaStella.altezza_dello_strato(strati) * strati + CameraDellaStella.bordi(1.0, strati)[strati],
+			CameraDellaStella.APERTURA, 1e-5), "con %d strati gli strati e il cuore riempiono l'apertura" % strati)
+	controlla(vicini(rad_to_deg(CameraDellaStella.oscillazione(4.0)), 5.0)
+		and absf(CameraDellaStella.oscillazione(16.0)) < 0.001, "oscilla di 5 gradi, in 16 secondi")
 
 
-## Nella vista strati le righe stanno nello schermo, ognuna sotto quella dello strato fuori, e sotto si vede il cuore;
-## nella vista stella il numero sta sulla cima della cupola, dentro la stella.
+## Negli acquisti il filo di ogni riga parte dal suo strato: dentro la stella, nello schermo, uno sotto l'altro. Nella
+## vista stella il numero sta sulla cima della cupola, dentro la stella.
 func prova_dei_posti_nella_vista_strati() -> void:
 	for strati in [1, 3, 6]:
 		var y := 0.0
-		for i in range(1, strati + 1):
-			var p := CameraDellaStella.posto_dello_strato(i, 1.0, strati)
-			controlla(p.y > y and p.y < 1600.0 and absf(p.x - 360.0) < 0.01,
-				"con %d strati lo strato %d sta sotto quello fuori, nello schermo: %.0f" % [strati, i, p.y])
+		var stella := CameraDellaStella.centro_e_raggio(1.0, strati)
+		for i in strati + 1:
+			var p := CameraDellaStella.punto_della_riga(i, strati)
+			# L'ultima e del cuore, che sta in mezzo: puo partire poco sopra lo strato prima.
+			controlla((p.y > y or i == strati) and p.x > 0.0 and p.distance_to(stella[0]) < float(stella[1]),
+				"con %d strati la riga %d parte da dentro la stella, sotto quella prima: %s" % [strati, i, p])
 			y = p.y
-		var orlo := Vector3(0, CameraDellaStella.RAGGIO_DEL_CUORE, -strati * CameraDellaStella.PASSO)
-		var cuore: Vector2 = CameraDellaStella.proietta(orlo, CameraDellaStella.parametri(1.0, strati))["punto"]
-		controlla(cuore.y > y and cuore.y < 1600.0, "il cuore comincia sotto gli strati, nello schermo: %.0f" % cuore.y)
-		var stella := CameraDellaStella.centro_e_raggio(0.0, strati)
+		stella = CameraDellaStella.centro_e_raggio(0.0, strati)
 		var cima := CameraDellaStella.cima_del_cuore(0.0, strati)
 		controlla(cima.distance_to(stella[0]) < stella[1] * 0.5, "il numero sta dentro la stella: %s" % cima)
 
 
-## Con gli spessori della stella che invecchia (R-COS-2106): da lontano ogni bordo va al suo spessore, da vicino gli
-## strati sono alti uguali, e l'apertura non cambia. Il numero e il cerchio del cuore seguono il cuore.
+## Con gli spessori della stella che invecchia (R-COS-2389): da lontano ogni bordo va in parte al suo spessore, da vicino
+## gli strati sono alti uguali, e l'apertura non cambia. Il numero e il cerchio del cuore seguono il cuore.
 func prova_dei_bordi_con_gli_spessori() -> void:
-	var apertura := CameraDellaStella.raggio_dell_apertura(2)
+	var apertura := CameraDellaStella.APERTURA
+	var vera := CameraDellaStella.PARTE_VERA
 	var spessori := PackedFloat32Array([0.5, 0.2])
+	var uguali := CameraDellaStella.bordi(0.0, 2, PackedFloat32Array())
 	var lontani := CameraDellaStella.bordi(0.0, 2, spessori)
-	controlla(vicini(lontani[0], apertura, 1e-5) and vicini(lontani[1], apertura * 0.5, 1e-5)
-			and vicini(lontani[2], apertura * 0.3, 1e-5),
-		"da lontano i bordi sono al loro spessore, e il cuore e cio che resta: %s" % [lontani])
+	controlla(vicini(lontani[0], apertura, 1e-5) and vicini(lontani[1], lerpf(uguali[1], apertura * 0.5, vera), 1e-5)
+			and vicini(lontani[2], lerpf(uguali[2], apertura * 0.3, vera), 1e-5),
+		"da lontano i bordi vanno verso il loro spessore, e il cuore e cio che resta: %s" % [lontani])
 	var vicino := CameraDellaStella.bordi(1.0, 2, spessori)
-	controlla(vicini(vicino[0], apertura, 1e-5) and vicini(vicino[2], CameraDellaStella.RAGGIO_DEL_CUORE, 1e-5),
-		"da vicino gli strati sono alti uguali: %s" % [vicino])
+	controlla(vicino == uguali, "da vicino gli strati sono alti uguali: %s" % [vicino])
 	var mezzo := CameraDellaStella.bordi(0.5, 2, spessori)
 	controlla(vicini(mezzo[2], (lontani[2] + vicino[2]) / 2.0, 1e-5), "a meta strada il bordo e a meta: %s" % [mezzo])
-	controlla(CameraDellaStella.bordi(0.0, 2, PackedFloat32Array()) == vicino, "senza spessori gli strati sono uguali")
 	var grande := CameraDellaStella.cuore_a_schermo(0.0, 2)
 	CameraDellaStella.spessori_di_adesso = spessori
 	var piccolo := CameraDellaStella.cuore_a_schermo(0.0, 2)
-	controlla(vicini(piccolo[1] / grande[1], lontani[2] / CameraDellaStella.RAGGIO_DEL_CUORE, 1e-5),
-		"il cerchio del cuore e grande quanto il cuore: %s e %s" % [piccolo, grande])
-	var dentro := CameraDellaStella.posto_dello_strato(2, 0.0, 2)
-	controlla(dentro.y < piccolo[0].y and dentro.y > CameraDellaStella.posto_dello_strato(1, 0.0, 2).y,
-		"gli strati stanno ai loro posti sopra il cuore")
 	CameraDellaStella.spessori_di_adesso = PackedFloat32Array()
+	controlla(vicini(piccolo[1] / grande[1], lontani[2] / uguali[2], 1e-5),
+		"il cerchio del cuore e grande quanto il cuore: %s e %s" % [piccolo, grande])
 
 
 ## Un colore e uno spessore nuovi arrivano in 3 secondi, senza rifare la forma; con le animazioni ridotte, e per una
@@ -228,27 +223,19 @@ func prova_del_gesto() -> void:
 func prova_degli_strati_della_run() -> void:
 	var p := _partita_accesa()
 	var s := StratiDellaRun.stato(p)
-	controlla(s["strati"].size() == 1 and s["strati"][0]["k"] == 1 and s["accrescimento"]["k"] == 0,
-		"una stella appena accesa ha lo strato della prima fusione, e l'accrescimento fuori")
+	controlla(s["strati"].size() == 1 and s["strati"][0]["k"] == 1,
+		"una stella appena accesa ha lo strato della prima fusione")
 	controlla(not s["gas"] and s["cuore"] == 0.0 and not s["ferma"], "senza livelli niente disco e il cuore e vuoto")
 	p.livelli[0] = 27
 	p.livelli[1] = 3
 	s = StratiDellaRun.stato(p)
-	controlla(s["gas"] and vicini(s["accrescimento"]["fronte"], 2.0 / 25.0),
-		"il fronte e la parte fatta verso il raddoppio: 27 livelli sono 2 su 25")
+	controlla(s["gas"], "con l'Accrescimento c'e il disco del gas")
 	controlla(s["strati"].size() == 2 and s["strati"][0]["acceso"] and s["strati"][1]["k"] == 2,
 		"con un livello della prima fusione compare lo strato dell'elio")
 	p.prodotto[p.prodotto_di_fine_vita()] = NumeroGrande.da(p.soglia_di_fine_vita() / 2.0)
 	controlla(vicini(StratiDellaRun.stato(p)["cuore"], 0.5), "a meta della soglia il cuore e pieno a meta")
 	p.prodotto[p.prodotto_di_fine_vita()] = NumeroGrande.da(p.soglia_di_fine_vita() * 3.0)
 	controlla(StratiDellaRun.stato(p)["cuore"] == 1.0, "oltre la soglia il cuore resta pieno")
-
-
-func prova_del_tocco_quando_il_dito_scende() -> void:
-	var t := Tocco.new()
-	t.fase_della_pulsazione = 0.0
-	controlla(t.in_tempo(Tocco.PERIODO / 2.0) and not t.in_tempo(),
-		"la Pulsazione si gioca sull'istante in cui il dito e sceso, non su quando si alza")
 
 
 ## La camera del solido e una Camera3D con il punto di fuga spostato: deve far cadere i punti dove dicono i conti, che
@@ -272,7 +259,7 @@ func prova_della_camera_del_solido() -> void:
 		dove.posizione = t
 		solida.inquadra(dove, Vector2(720, 1484), 0.0, true)
 		for punto in [Vector3.ZERO, Vector3(300, 900, -116), Vector3(-700, 200, 0)]:
-			var conti: Vector2 = CameraDellaStella.proietta(punto, CameraDellaStella.parametri(t, strati))["punto"]
+			var conti: Vector2 = CameraDellaStella.proietta(punto, CameraDellaStella.parametri(t))["punto"]
 			var vero := solida.camera.unproject_position(solida.punto_nel_mondo(punto))
 			controlla(vero.distance_to(conti) < 1.0,
 				"a %.1f il punto %s cade dove dicono i conti: %s e %s" % [t, punto, vero, conti])
@@ -354,3 +341,406 @@ func prova_del_gesto_sulla_stella() -> void:
 	ui.queue_free()
 	finestre.queue_free()
 	finestra.size = misura
+
+
+func _punto_premuto(punto: Vector2, premuto: bool) -> InputEventMouseButton:
+	var e := _premuto_o_alzato(0.0, premuto)
+	e.position = punto
+	return e
+
+
+func _punto_mosso(punto: Vector2) -> InputEventMouseMotion:
+	var e := _mosso(0.0)
+	e.position = punto
+	return e
+
+
+## Il dito scende sul punto "da", passa per "passi" posti lungo un arco di "giro" radianti attorno al centro, e si alza.
+func _gira_il_dito(ui: Interfaccia, centro: Vector2, raggio: float, giro: float, passi: int) -> void:
+	ui._gesto_sulla_stella(_punto_premuto(centro + Vector2(0.0, raggio), true))
+	for i in passi:
+		ui._gesto_sulla_stella(_punto_mosso(centro + Vector2(0.0, raggio).rotated(giro * (i + 1) / passi)))
+	ui._gesto_sulla_stella(_punto_premuto(centro + Vector2(0.0, raggio).rotated(giro), false))
+
+
+## A 60 fotogrammi al secondo la stella si muove e il disco gira a ogni fotogramma, con passi tutti uguali (R-COS-2431).
+## Con le animazioni ridotte stanno fermi tutti e due.
+func prova_del_moto_a_ogni_fotogramma() -> void:
+	var solida := StellaSolida.new()
+	prove.root.add_child(solida)
+	await prove.process_frame
+	var p := _partita_accesa()
+	# L'Accrescimento, che ha il disco di gas.
+	p.compra(0, 1)
+	solida.mostra(StratiDellaRun.stato_del_disegno(p))
+	solida.mostra_tocco(0.0, true)
+	var dove := CameraDellaStella.new()
+	var gas: ShaderMaterial = solida._disco.material_override
+	for ferma in [false, true]:
+		solida.inquadra(dove, Vector2(720, 1484), 1.0 / 60.0, ferma)
+		var mosse := 0
+		var passi := []
+		var posa := solida._corpo.transform
+		var secondi: float = gas.get_shader_parameter("secondi")
+		for i in 120:
+			solida.inquadra(dove, Vector2(720, 1484), 1.0 / 60.0, ferma)
+			mosse += int(solida._corpo.transform != posa)
+			posa = solida._corpo.transform
+			passi.append(gas.get_shader_parameter("secondi") - secondi)
+			secondi = gas.get_shader_parameter("secondi")
+		var passo := 0.0 if ferma else 1.0 / 60.0
+		controlla(vicini(passi.min(), passo, 1e-6) and vicini(passi.max(), passo, 1e-6),
+			"il gas va avanti di passi uguali: da %s a %s" % [passi.min(), passi.max()])
+		controlla(mosse == 0 if ferma else mosse > 110, "in due secondi la stella si muove %d volte" % mosse)
+	solida.queue_free()
+
+
+## La scritta del bonus sta accanto all'arco, e sopra il suo estremo quando li finirebbe sotto la barra (R-GEN-485).
+func prova_del_posto_della_scritta_del_bonus() -> void:
+	var fine := Vector2(600.0, 500.0)
+	controlla(ToccoASchermo.posto_della_scritta(fine, 900.0) == fine + Vector2(14.0, 8.0), "con posto, accanto")
+	var sopra := ToccoASchermo.posto_della_scritta(fine, 505.0)
+	controlla(sopra.y < fine.y and sopra.y <= 495.0 and vicini(sopra.x, fine.x), "vicino alla barra, sopra: %s" % sopra)
+
+
+## Dal bordo dritto attraverso il centro: li l'angolo salta di mezzo giro, e il giro si perde.
+func _attraversa_il_centro(ui: Interfaccia, centro: Vector2, raggio: float) -> void:
+	ui._gesto_sulla_stella(_punto_premuto(centro + Vector2(0.0, raggio), true))
+	for i in 40:
+		ui._gesto_sulla_stella(_punto_mosso(centro + Vector2(0.0, raggio * (1.01 - 2.0 * (i + 1) / 40.0))))
+	controlla(ui.partita.tocco.parte_del_giro() < 0.1, "attraversare il centro non fa giro: %s" % ui.partita.tocco.parte_del_giro())
+	ui._gesto_sulla_stella(_punto_premuto(centro - Vector2(0.0, raggio), false))
+	# Mezzo giro, dritto per il centro e di nuovo mezzo giro dalla stessa parte: non e un giro attorno alla stella.
+	ui._gesto_sulla_stella(_punto_premuto(centro + Vector2(0.0, raggio), true))
+	for volta in 2:
+		for i in 30:
+			ui._gesto_sulla_stella(_punto_mosso(centro + Vector2(0.0, raggio).rotated(PI * (i + 1) / 30.0)))
+		for i in 30:
+			ui._gesto_sulla_stella(_punto_mosso(centro + Vector2(0.0, raggio * (2.0 * (i + 1) / 30.0 - 1.0))))
+	controlla(ui.partita.tocco.calore == 0.0, "due mezzi giri con il centro in mezzo non scaldano")
+	# La Run lasciata con il dito giu: l'anello non resta acceso.
+	ui.visible = false
+	ui._process(0.1)
+	controlla(not ui.tocco_a_schermo.sul_bordo and not ui._sul_bordo, "lasciata la Run il giro si perde")
+	ui.visible = true
+
+
+## Uno, tre giri e i mezzi giri sul bordo (R-COS-2324, R-COS-2325).
+func _prove_del_giro(ui: Interfaccia, centro: Vector2, raggio: float) -> void:
+	var p := ui.partita
+	# Un giro a meta non scalda, nemmeno rifatto: conta il giro intero, senza alzare il dito (R-COS-2324).
+	for volta in 3:
+		_gira_il_dito(ui, centro, raggio, PI, 30)
+	controlla(p.tocco.calore == 0.0 and not ui.tocco_a_schermo._giri_di_prima.is_empty(),
+		"mezzo giro non scalda, e la sua fascia si spegne")
+	# Gli stessi tre giri a 90 e a 360 posizioni: tre swipe, e il calore e uguale.
+	_gira_il_dito(ui, centro, raggio, 3.0 * TAU, 90)
+	var a_novanta := p.tocco.calore
+	p.tocco.calore = 0.0
+	_gira_il_dito(ui, centro, raggio, 3.0 * TAU, 360)
+	controlla(vicini(a_novanta, 3.0) and vicini(p.tocco.calore, a_novanta),
+		"tre giri sul bordo scaldano di tre blocchi, con 90 passi (%s) come con 360 (%s)" % [a_novanta, p.tocco.calore])
+
+
+## Con il dito fermo sul bordo l'anello c'e, ma non si ridisegna (R-GEN-320).
+func _prove_dell_anello_fermo(ui: Interfaccia, centro: Vector2, raggio: float) -> void:
+	var tocco := ui.tocco_a_schermo
+	tocco.scia.clear()
+	tocco._giri_di_prima.clear()
+	ui.partita.tocco.calore = 0.0
+	ui._gesto_sulla_stella(_punto_premuto(centro + Vector2(0.0, raggio), true))
+	var disegni := [0]
+	var conta := func(): disegni[0] += 1
+	for i in 3:
+		await prove.process_frame
+	tocco.draw.connect(conta)
+	for i in 4:
+		await prove.process_frame
+	controlla(tocco._si_gira() and disegni[0] == 0, "con il dito fermo l'anello non si ridisegna: %d" % disegni[0])
+	ui._gesto_sulla_stella(_punto_mosso(centro + Vector2(0.0, raggio).rotated(0.2)))
+	await prove.process_frame
+	await prove.process_frame
+	controlla(disegni[0] > 0, "e quando il dito si muove si")
+	tocco.draw.disconnect(conta)
+	ui._gesto_sulla_stella(_punto_premuto(centro, false))
+	tocco.scia.clear()
+
+
+## Tutti i gesti insieme (R-COS-2140, R-COS-2155, R-COS-2156, R-COS-2325, R-COS-2159): swipe sul bordo, tocco e
+## trascinamento sulla stella, gas tenuto e portato, trascinamento nello spazio.
+func prova_dei_gesti_del_dito_sulla_stella() -> void:
+	var finestra: Window = prove.root
+	var misura := finestra.size
+	finestra.size = Vector2i(720, 1600)
+	var p := _partita_accesa()
+	p.albero.livelli["tocco_gas"] = 1
+	p.albero.livelli["tocco_calore"] = 1
+	p.compra(0, 3)
+	var finestre := Finestre.new()
+	finestre._finestra.visible = false
+	var ui := Interfaccia.new(p, finestre)
+	ui.camera_della_run = CameraDellaStella.new()
+	finestra.add_child(ui)
+	await prove.process_frame
+	ui.aggiorna()
+	var su := ui.punto_del_disegno()
+	var cerchio := CameraDellaStella.centro_e_raggio(0.0, StratiDellaRun.stato(p)["strati"].size())
+	var centro: Vector2 = cerchio[0] * su
+	var raggio: float = cerchio[1] * su
+	var toccate := [0]
+	p.stella_toccata.connect(func(esito):
+		if esito.has("idrogeno"):
+			toccate[0] += 1)
+
+	_prove_del_giro(ui, centro, raggio)
+	controlla(ui.camera_della_run.posizione == 0.0 and toccate[0] == 0,
+		"lo swipe non muove la camera e non raccoglie gas")
+	controlla(p.tocco.respira(p.albero) == (p.tocco.calore >= float(Tocco.barra(p.albero)["giallo"])),
+		"la stella respira solo dal verde in su")
+
+	# Sul bordo un tocco senza muoversi non scalda e non raccoglie (R-COS-2161).
+	p.tocco.calore = 0.0
+	ui._gesto_sulla_stella(_punto_premuto(centro + Vector2(0.0, raggio), true))
+	ui._gesto_sulla_stella(_punto_premuto(centro + Vector2(0.0, raggio), false))
+	controlla(p.tocco.calore == 0.0 and toccate[0] == 0, "un tocco sul bordo non fa niente")
+	_attraversa_il_centro(ui, centro, raggio)
+	await _prove_dell_anello_fermo(ui, centro, raggio)
+
+	# Dentro la stella, fuori dal bordo e dal cuore: trascinare muove la camera e non scalda.
+	var dentro := centro + Vector2(0.0, raggio - (CameraDellaStella.BORDO_DEL_DITO + 8.0) * su)
+	controlla(not ui.sul_cuore(dentro / su), "il punto di prova non e sul cuore")
+	ui._gesto_sulla_stella(_punto_premuto(dentro, true))
+	ui._gesto_sulla_stella(_punto_mosso(dentro - Vector2(0.0, 400.0 * su)))
+	controlla(ui.camera_della_run.posizione > 0.4 and p.tocco.calore == 0.0,
+		"da dentro la stella il trascinamento muove la camera")
+	ui._gesto_sulla_stella(_punto_premuto(dentro - Vector2(0.0, 400.0 * su), false))
+
+	# Dalla vista strati non si scalda, nemmeno girando sul cerchio dove il bordo sta nella vista stella.
+	ui.camera_della_run.salta(1)
+	_gira_il_dito(ui, centro, raggio, TAU, 60)
+	controlla(p.tocco.calore == 0.0, "dalla vista strati non si scalda")
+
+	# Nello spazio, trascinando subito, si muove la camera.
+	ui.camera_della_run = CameraDellaStella.new()
+	var spazio := Vector2(110.0, 320.0) * su
+	ui._gesto_sulla_stella(_punto_premuto(spazio, true))
+	ui._gesto_sulla_stella(_punto_mosso(spazio - Vector2(0.0, 300.0 * su)))
+	controlla(ui.camera_della_run.posizione > 0.2 and not ui.tocco_a_schermo.porta_il_gas and toccate[0] == 0,
+		"chi trascina subito muove la camera")
+	ui._gesto_sulla_stella(_punto_premuto(spazio - Vector2(0.0, 300.0 * su), false))
+
+	# Tenuto fermo un quarto di secondo, il dito porta il gas e la camera sta.
+	ui.camera_della_run = CameraDellaStella.new()
+	ui._gesto_sulla_stella(_punto_premuto(spazio, true))
+	ui.conta_il_tenuto(0.26)
+	controlla(ui.tocco_a_schermo.porta_il_gas and toccate[0] == 1, "dopo un quarto di secondo porta il gas")
+	var via := spazio + Vector2(200.0, -300.0) * su
+	ui._gesto_sulla_stella(_punto_mosso(via))
+	controlla(ui.camera_della_run.posizione == 0.0 and ui.stella_premuta
+		and ui.tocco_a_schermo.dito == via - ui.tocco_a_schermo.position,
+		"il gas segue il dito, e la camera non si muove")
+	p.tieni_premuto(0.5, ui.zona_premuta)
+	controlla(toccate[0] > 1 and not ui.tocco_a_schermo.gas_in_volo.is_empty(), "e intanto continua a cadere")
+	ui._gesto_sulla_stella(_punto_premuto(via, false))
+	controlla(not ui.tocco_a_schermo.porta_il_gas and not ui.stella_premuta and ui.camera_della_run.posizione == 0.0,
+		"alzato il dito il gas non segue piu")
+
+	# Un trascinamento di lato non e un dito fermo: non porta il gas. Un tremito sotto la soglia si.
+	for prova: Array in [[CameraDellaStella.SOGLIA * 3.0, false], [CameraDellaStella.SOGLIA * 0.5, true]]:
+		ui._gesto_sulla_stella(_punto_premuto(spazio, true))
+		ui._gesto_sulla_stella(_punto_mosso(spazio + Vector2(prova[0] * su, 0.0)))
+		ui.conta_il_tenuto(0.26)
+		controlla(ui.tocco_a_schermo.porta_il_gas == prova[1], "spostato di lato di %s punti" % prova[0])
+		ui._gesto_sulla_stella(_punto_premuto(spazio, false))
+
+	# Nella run del Sole non si scalda e l'arco non si disegna (R-COS-2152).
+	p.e_la_run_del_sole = true
+	controlla(not ui.tocco_a_schermo._attivo(), "nella run del Sole non si disegna il calore")
+	ui.queue_free()
+	finestre.queue_free()
+	finestra.size = misura
+
+
+## Il gas (R-COS-2157) parte dal dito e arriva sul bordo della stella girando: con la camera negli strati, dove il disco
+## non c'e, cade senza girare. Lo swipe lascia una scia che si spegne, e la stella ne prende la luce.
+func prova_del_gas_e_della_scia() -> void:
+	var stella := {"centro": PittoreDegliEventi.STELLA, "raggio": PittoreDegliEventi.RAGGIO_DELLA_STELLA, "dentro": 0.0,
+		"piano": Vector2(PittoreDegliEventi.SCHIACCIATO, PittoreDegliEventi.INCLINATO)}
+	var da := Vector2(62.0, 160.0)
+	controlla((DisegniDelTocco.caduta(da, 0.0, 0.0, stella)[0] as Vector2).distance_to(da) < 0.01, "il gas parte dal dito")
+	var fine: Array = DisegniDelTocco.caduta(da, 1.0, 0.0, stella)
+	var sul_bordo: Vector2 = fine[0] - Vector2(180.0, 352.0)
+	controlla(absf(Vector2(sul_bordo.x, (sul_bordo.y - sul_bordo.x * PittoreDegliEventi.INCLINATO) / PittoreDegliEventi.SCHIACCIATO).length()
+		- PittoreDegliEventi.RAGGIO_CALDO) < 0.01, "e arriva sull'anello caldo del disco")
+	var partenza: float = DisegniDelTocco.caduta(da, 0.0, 0.0, stella)[1]
+	controlla(fine[1] - partenza > PI / 2.0, "girando attorno alla stella")
+	stella["dentro"] = 1.0
+	controlla(vicini(DisegniDelTocco.caduta(da, 1.0, 0.0, stella)[1], partenza), "negli strati cade dritto")
+
+	var p := _partita_accesa()
+	p.albero.livelli["tocco_gas"] = 1
+	p.albero.livelli["tocco_calore"] = 1
+	var eventi := EventiASchermo.new(p)
+	var tocco := ToccoASchermo.new(p, eventi)
+	prove.root.add_child(eventi)
+	prove.root.add_child(tocco)
+	tocco.centro_della_stella = Vector2(360.0, 690.0)
+	tocco.raggio_della_stella = 314.0
+	eventi.centro = tocco.centro_della_stella
+	eventi.raggio = tocco.raggio_della_stella
+	var effetti := {"luci": [], "disco": {}, "onda": 0.0}
+	tocco.aggiungi_alla_stella(effetti)
+	controlla(effetti["luci"].is_empty() and effetti["disco"].is_empty(), "a riposo la stella non ha luci del dito")
+	tocco.lascia_la_scia(0.0, -PI / 2.0)
+	controlla(tocco.scia.size() >= 20 and vicini(tocco.scia[-1]["a"], -PI / 2.0), "lo swipe lascia la sua scia fino al dito")
+	tocco.aggiungi_alla_stella(effetti)
+	controlla(effetti["luci"].size() == 1 and effetti["luci"][0]["dove"].y < 420.0, "e la luce sta sotto il dito, in cima")
+	tocco._avanza_i_moti(DisegniDelTocco.VITA_DELLA_SCIA)
+	controlla(tocco.scia.is_empty(), "poi si spegne")
+	for i in 60:
+		tocco.lascia_la_scia(0.001 * i, 0.001)
+	controlla(tocco.scia.size() <= 2, "un dito quasi fermo non ammucchia i punti: %d" % tocco.scia.size())
+	tocco.scia.clear()
+	p.tocco.gonfiore = 5.0
+	tocco.lascia_la_scia(0.0, 1.0)
+	controlla(tocco.scia.is_empty(), "la stella gonfia non si scalda, e la scia non c'e")
+	p.tocco.gonfiore = 0.0
+	tocco.gas_in_volo.append({"da": Vector2(120.0, 300.0), "eta": DisegniDelTocco.RACCOLTA + DisegniDelTocco.CADUTA, "livello": 1,
+		"seme": 1, "pieno": 1.0})
+	effetti = {"luci": [], "disco": {}, "onda": 0.0}
+	tocco.aggiungi_alla_stella(effetti)
+	controlla(effetti["luci"].size() == 1 and effetti["disco"]["forza"] > 0.3, "il gas che arriva accende la stella e il disco")
+	# Un evento che muove gia il disco se lo tiene.
+	var suo := {"mossa": MotiDegliEventi.Mossa.URTO, "forza": 0.1}
+	effetti = {"luci": [], "disco": suo, "onda": 0.0}
+	tocco.aggiungi_alla_stella(effetti)
+	controlla(effetti["disco"] == suo, "il disco resta all'evento che lo muove")
+	eventi.dietro.free()
+	tocco.free()
+	eventi.free()
+
+
+## Il piano del disco su cui si muovono gli eventi (R-COS-2316): con la camera della stella e quello dei disegni, piatto,
+## e l'urto del Raggio resta dentro lo schermo; con il disco dei pianeti e la sua ellisse.
+func prova_del_piano_degli_eventi() -> void:
+	var p := _partita_accesa()
+	var eventi := EventiASchermo.new(p)
+	eventi.size = Vector2(720.0, 1600.0)
+	eventi.centro = Vector2(360.0, 690.0)
+	eventi.raggio = 314.0
+	eventi.stella_in_3d = true
+	eventi.camera_della_stella = {"strati": 6, "su": 720.0 / CameraDellaStella.LARGHEZZA}
+	var pittore := PittoreDegliEventi.new()
+	eventi.prepara_alla_stella(pittore)
+	var destra := pittore.piano(212.0, 0.0)
+	var davanti := pittore.piano(212.0, PI / 2.0)
+	var dietro := pittore.piano(212.0, -PI / 2.0)
+	var mezzo := pittore.piano(0.0, 0.0)
+	controlla(vicini((davanti - mezzo).length(), (dietro - mezzo).length(), 0.001),
+		"davanti il disco non scende piu di quanto dietro sale")
+	controlla(vicini((davanti - mezzo).y / (destra - mezzo).x, PittoreDegliEventi.SCHIACCIATO, 0.001), "ed e schiacciato come nei disegni")
+	var urto: Vector2 = pittore.nella_scena(MotiDegliEventi.nucleo_del_raggio(0.3, pittore))
+	controlla(urto.x > eventi.size.x / 2.0 and urto.x < eventi.size.x * 0.9, "l'urto del Raggio e nello schermo (%s)" % urto)
+	p.disco.attivo = true
+	eventi.prepara_alla_stella(pittore)
+	var fuori: Vector2 = pittore.nella_scena(pittore.piano(PittoreDegliEventi.RAGGIO_DEL_BORDO, 0.0))
+	controlla(vicini(fuori.x - pittore.nella_scena(PittoreDegliEventi.STELLA).x,
+		DiscoNellaScena.semiasse(eventi._raggio_della_stella(), 720.0), 0.001), "con i pianeti gli eventi arrivano al bordo del loro disco")
+	eventi.dietro.free()
+	eventi.free()
+
+
+## Uno strato nuovo cresce dal bordo del cuore (R-COS-2411): all'inizio i bordi sono quelli di prima, alla fine quelli
+## nuovi; con le animazioni ridotte e in una run nuova e subito al suo posto.
+func prova_dello_strato_che_cresce() -> void:
+	CameraDellaStella.strati_di_prima = 1
+	var prima := CameraDellaStella.bordi(1.0, 1, PackedFloat32Array(), 1.0)
+	var nato := CameraDellaStella.bordi(1.0, 2, PackedFloat32Array(), 0.0)
+	controlla(vicini(nato[0], prima[0]) and vicini(nato[1], prima[1]) and vicini(nato[2], prima[1]),
+		"appena nato non prende spazio: %s e %s" % [nato, prima])
+	var solida := StellaSolida.new()
+	prove.root.add_child(solida)
+	await prove.process_frame
+	var p := _partita_accesa()
+	p.classe = "massiccia"
+	for elemento in AlberoDegliElementi.ACCENDE:
+		p.albero.livelli[elemento] = 1
+	solida.mostra(StratiDellaRun.stato_del_disegno(p))
+	controlla(solida.crescita() == 1.0, "la stella che compare e gia intera")
+	p.livelli[1] = 1
+	solida.mostra(StratiDellaRun.stato_del_disegno(p))
+	controlla(solida.quanti_strati() == 2 and solida.crescita() == 0.0, "lo strato nuovo parte da un filo")
+	var dove := CameraDellaStella.new()
+	solida.inquadra(dove, Vector2(720, 1484), 0.6, false)
+	controlla(vicini(solida.crescita(), 0.5, 1e-3), "a meta del tempo e a meta: %s" % solida.crescita())
+	solida.inquadra(dove, Vector2(720, 1484), 0.7, false)
+	controlla(solida.crescita() == 1.0, "poi e intero")
+	p.livelli[2] = 1
+	solida.mostra(StratiDellaRun.stato_del_disegno(p))
+	solida.inquadra(dove, Vector2(720, 1484), 0.3, false)
+	var a_un_quarto := solida.crescita()
+	p.livelli[3] = 1
+	solida.mostra(StratiDellaRun.stato_del_disegno(p))
+	controlla(solida.crescita() == a_un_quarto and CameraDellaStella.strati_di_prima == 2,
+		"due comprati quasi insieme crescono insieme, senza ricominciare: %s, %s, %s" % [solida.crescita(), a_un_quarto,
+		CameraDellaStella.strati_di_prima])
+	solida.inquadra(dove, Vector2(720, 1484), 0.0, true)
+	controlla(solida.crescita() == 1.0, "con le animazioni ridotte e subito al suo posto")
+	CameraDellaStella.crescita_di_adesso = 1.0
+	solida.queue_free()
+
+
+## Il Sole nasce mentre la sua scena si accorcia: parte da dov'e la nube e arriva al posto nuovo (R-COS-2412).
+func prova_della_nascita_del_sole() -> void:
+	var finestra := SubViewport.new()
+	finestra.size = Vector2i(720, 1384)
+	prove.root.add_child(finestra)
+	var stella := Stella.new()
+	finestra.add_child(stella)
+	await prove.process_frame
+	stella.set_process(false)
+	stella.mostra_sole(true)
+	stella.mostra(true, 1.0)
+	var prima: Array = stella.centro_e_raggio_a_schermo()
+	stella.fai_nascere_il_sole()
+	stella.va_verso(Vector2(360, 300), 0.8)
+	stella._avanza_la_nascita(0.001)
+	controlla(stella._camera.unproject_position(stella._sole.global_position).distance_to(prima[0]) < 2.0, "parte da dov'era")
+	stella._avanza_la_nascita(NascitaDellaStella.STRETTA + 0.2)
+	controlla(stella._camera.unproject_position(stella._sole.global_position).distance_to(Vector2(360, 300)) < 2.0,
+		"stretta la nube, e arrivato: %s" % stella._camera.unproject_position(stella._sole.global_position))
+	stella._avanza_la_nascita(NascitaDellaStella.DURATA)
+	controlla(not stella.sta_nascendo() and stella._sole.position == Vector3.ZERO
+		and vicini(stella._sole.scale.x, Stella.GRANDEZZA_DEL_SOLE, 1e-4),
+		"alla fine e il Sole di sempre")
+	finestra.queue_free()
+
+
+## La nube diventa la stella (R-COS-2412): parte da dov'era, la stella cresce e alla fine e la stella di sempre. Il
+## punto dello spazio che cade in un pixel e quello vero, anche con il punto di fuga spostato.
+func prova_della_nascita_dalla_nube() -> void:
+	var finestra := SubViewport.new()
+	finestra.size = Vector2i(720, 1484)
+	prove.root.add_child(finestra)
+	var solida := StellaSolida.new()
+	finestra.add_child(solida)
+	await prove.process_frame
+	var p := _partita_accesa()
+	solida.mostra(StratiDellaRun.stato_del_disegno(p))
+	var dove := CameraDellaStella.new()
+	var misura := Vector2(720, 1484)
+	solida.inquadra(dove, misura, 0.0, false)
+	for punto in [Vector2(360, 700), Vector2(80, 1200)]:
+		var torna := solida.camera.unproject_position(solida._nel_mondo(punto))
+		controlla(torna.distance_to(punto) < 0.5, "il punto %s torna a %s" % [punto, torna])
+	var nube := GasInVolo.nube(Stella.RAGGIO_DELLA_NUBE, Stella.COLORI_DELLA_NUBE, 11)
+	solida.nasci(nube, Vector2(300, 900), 200.0, Basis.IDENTITY)
+	solida.inquadra(dove, misura, 0.001, false)
+	controlla(solida.sta_nascendo() and solida.camera.unproject_position(solida._nube.position).distance_to(Vector2(300, 900)) < 1.0,
+		"la nube parte da dov'era")
+	controlla(NascitaDellaStella.scritte(solida.nascita()) == 0.0, "e le scritte non ci sono ancora")
+	for i in 20:
+		solida.inquadra(dove, misura, 0.1, false)
+	controlla(not solida.sta_nascendo() and solida._nube == null and vicini(solida._corpo.scale.x, 1.0, 1e-4)
+		and NascitaDellaStella.scritte(solida.nascita()) == 1.0, "alla fine c'e la stella di sempre: %s" % solida._corpo.scale)
+	finestra.queue_free()

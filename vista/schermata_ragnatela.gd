@@ -1,14 +1,13 @@
 class_name SchermataRagnatela
 extends Schermata
-## La Ragnatela, la schermata della mappa del capitolo 7 nella barra, accanto alla Run (scelta di design della sessione
-## 9b-12, "Un posto del gioco"). E la mappa a tutto schermo (R-COS-2085): in alto quanti filamenti sono accesi e quanto
-## e scorso nell'ultimo reset, in mezzo la mappa (mappa_della_ragnatela.gd) su un fondo di materia a facce, in basso una
-## fascia di roccia che parla di cio che si e toccato (R-COS-2087, R-COS-2088), senza finestre. Il filamento si tocca
+## La Ragnatela, la schermata della mappa del capitolo 7 nella barra, accanto alla Run. E la mappa a tutto schermo (R-COS-2377): in alto quanti filamenti sono accesi e quanto
+## e scorso nell'ultimo reset, in mezzo la mappa (mappa_della_ragnatela.gd) sulla notte, in basso una
+## fascia che parla di cio che si e toccato (R-COS-2087, R-COS-2088), senza finestre. Il filamento si tocca
 ## quando si vuole e vale dal prossimo reset ("Scelta con calma", R-COS-478). Legge la logica (ragnatela.gd,
 ## capitolo_7.gd) e non rifa i conti (R-GEN-327). Le funzioni "testa" e "fascia_di" mettono in parole cio che la
 ## schermata mostra: le prove le leggono senza finestra.
 
-## Il testo della Ragnatela dopo la decade 11 (R-COS-1860, proposta di Claude, scelta di design del 2026-12-19, prompt 117):
+## Il testo della Ragnatela dopo la decade 11 (R-COS-1860):
 ## i filamenti sono fermi, ma i nodi accesi continuano a cadere (R-COS-1837).
 const TESTO_A_MAPPA_FERMA := "I filamenti sono fermi dalla decade 11: le galassie fuori dal nostro gruppo sono uscite dall'orizzonte, e non c'è più un filamento da toccare. I nodi già accesi continuano a cadere gli uni sugli altri a ogni reset. Restano il nostro gruppo e le voci nell'album."
 
@@ -18,7 +17,7 @@ var _mappa: MappaDellaRagnatela
 var _filamenti_accesi := Label.new()
 var _finale := Label.new()
 var _flusso := Label.new()
-var _fascia: FasciaDiRoccia
+var _fascia: FasciaDellaLista
 ## Cio che e disegnato: la mappa e la fascia si rifanno solo quando cambiano.
 var _disegnata := ""
 var _scritta := ""
@@ -28,9 +27,6 @@ func costruisci() -> void:
 	# Come Futuro, la Ragnatela non ha il titolo delle altre schermate: la testa e la sua, e la mappa riempie lo schermo.
 	titolo.get_parent().visible = false
 	add_theme_stylebox_override("panel", Stile.cielo(Stile.C_SOPRA_LA_STRADA))
-	var fondo := FondoDiMateria.new()
-	add_child(fondo)
-	move_child(fondo, 0)
 	var colonna: VBoxContainer = _scorri.get_parent()
 	colonna.add_theme_constant_override("separation", 0)
 	corpo.add_theme_constant_override("separation", 0)
@@ -47,7 +43,7 @@ func costruisci() -> void:
 		aggiorna())
 	_mappa.nodo_toccato.connect(scegli_il_nodo)
 	corpo.add_child(_mappa)
-	_fascia = FasciaDiRoccia.new(Stile.C_FASCIA_DELLA_RAGNATELA, 21)
+	_fascia = FasciaDellaLista.new()
 	corpo.add_child(_fascia)
 
 
@@ -64,7 +60,7 @@ func _costruisci_la_testa() -> MarginContainer:
 	sinistra.add_theme_constant_override("separation", 0)
 	sinistra.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_filamenti_accesi.theme_type_variation = "Titolo"
-	# Chiaro e non arancio: l'arancio qui dice il filamento scelto, e nel gioco che cosa si compra.
+	# Chiaro e non arancio: l'arancio dice che cosa si compra adesso.
 	_filamenti_accesi.add_theme_color_override("font_color", Stile.C_INCHIOSTRO)
 	_filamenti_accesi.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	sinistra.add_child(_filamenti_accesi)
@@ -119,11 +115,13 @@ func aggiorna() -> void:
 	_flusso.text = t["flusso"]
 	# Il numero va via con la sua etichetta.
 	(_flusso.get_parent() as Control).visible = t["flusso"] != ""
-	var impronta := JSON.stringify(partita.ragnatela.a_dizionario()) + nodo_scelto
+	_mappa.nodo_scelto = nodo_scelto
+	# Tutto cio da cui dipende il disegno: anche i nodi dell'albero, che abbassano la soglia di un ammasso, e la mappa ferma.
+	var impronta := JSON.stringify([partita.ragnatela.a_dizionario(), Capitolo7.livelli_dei_nodi(partita),
+		partita.finale.mappa_ferma()])
 	if impronta != _disegnata:
 		_disegnata = impronta
-		_mappa.nodo_scelto = nodo_scelto
-		_mappa.queue_redraw()
+		_mappa.cambia()
 	var parole := fascia_di(partita, nodo_scelto)
 	var scritta := JSON.stringify(parole)
 	if scritta != _scritta:
@@ -136,7 +134,7 @@ func aggiorna() -> void:
 ## La testa: {"filamenti", "finale", "flusso"}. Dalla decade 11 non parla piu del finale ne del flusso, che e fermo.
 static func testa(p: Partita) -> Dictionary:
 	var r := p.ragnatela
-	var finale := "Con tutti e cinque si apre il finale"
+	var finale := "Con tutti accesi si apre il finale"
 	if r.laniakea:
 		finale = "È il nostro bacino: il finale è in Futuro"
 	var flusso := _masse(r.ultimo_flusso)
@@ -144,7 +142,7 @@ static func testa(p: Partita) -> Dictionary:
 		finale = ""
 		flusso = ""
 	var accesi := r.filamenti_accesi.size()
-	return {"filamenti": "%d filament%s su %d" % [accesi, "o acceso" if accesi == 1 else "i accesi",
+	return {"filamenti": "%d filament%s su %d" % [accesi, "o" if accesi == 1 else "i",
 		Ragnatela.FILAMENTI.size()], "finale": finale, "flusso": flusso}
 
 
@@ -306,31 +304,4 @@ class FrecciaDelFlusso extends Control:
 		draw_colored_polygon(PackedVector2Array([Vector2(0, h / 2.0), Vector2(punta, 0),
 			Vector2(punta, h / 2.0 - asta), Vector2(w - punta, h / 2.0 - asta), Vector2(w - punta, 0),
 			Vector2(w, h / 2.0), Vector2(w - punta, h), Vector2(w - punta, h / 2.0 + asta),
-			Vector2(punta, h / 2.0 + asta), Vector2(punta, h)]), Stile.C_FILAMENTO_SCELTO[0])
-
-
-## La materia del fondo: fasce a facce blu petrolio, da un bordo all'altro (R-COS-2086).
-class FondoDiMateria extends Control:
-	var _forma: ArrayMesh
-	var _misura := Vector2.ZERO
-
-
-	func _init() -> void:
-		mouse_filter = Control.MOUSE_FILTER_IGNORE
-		resized.connect(queue_redraw)
-
-
-	func _draw() -> void:
-		if size.x <= 0.0 or size.y <= 0.0:
-			return
-		if _forma == null or _misura != size:
-			_misura = size
-			var t := PezziDelFondale.Tavolozza.new()
-			t.scala = 1.0
-			var fasce := Stile.FASCE_DEL_FONDO_DI_MATERIA
-			for i in fasce:
-				var alta := size.y / fasce
-				StradaDellaTavola.fascia(t, size.x, i * alta, (i + 1) * alta,
-					Stile.C_MATERIA_IN_ALTO.lerp(Stile.C_MATERIA_IN_BASSO, float(i) / (fasce - 1)), i * 5 + 2)
-			_forma = t.forma()
-		draw_mesh(_forma, null)
+			Vector2(punta, h / 2.0 + asta), Vector2(punta, h)]), Stile.C_FILAMENTO_SCELTO)

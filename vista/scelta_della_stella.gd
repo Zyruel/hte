@@ -48,7 +48,7 @@ static func testo_del_bottone(p: Partita, id: String) -> Dictionary:
 	if id == Classi.NUBE_TROPPO_PICCOLA:
 		if not p.classe_giocabile(id):
 			return {"testo": "Si apre più avanti", "attivo": false}
-		# La prova si fa prima del primo tap della run nuova; dopo, la run e partita (R-COS-858).
+		# La prova si fa prima del primo tap della run nuova; dopo, la run e partita (R-COS-2267).
 		if p.puo_provare_la_nube():
 			return {"testo": "Prova questa nube", "attivo": true}
 		return {"testo": "Si prova all'inizio di una run", "attivo": false}
@@ -100,23 +100,25 @@ static func colore_della_fascia(id: String) -> Color:
 static func dettaglio_della_fascia(ui: Interfaccia, id: String, figure: FigureDelleVoci = null) -> Array:
 	var p := ui.partita
 	if id == Classi.NANA_ROSSA:
-		return [_nome("Nana rossa"), _massa("da 0,08 a 0,4 masse solari"),
+		return [_nome("Nana rossa"), _massa("da 0,08 a 0,4 masse solari"), _frase("Larga da un decimo a quasi metà del Sole."),
 			_frase("Non si gioca: è una voce d'album, non una classe, e vive più dell'universo.")]
 	if id == Classi.NUBE_TROPPO_PICCOLA:
 		var pezzi := [_nome(Classi.NUBE["nome"]), _massa("sotto 0,08 masse solari, fino a 13 masse di Giove"),
-			_frase(Classi.NUBE["testo"]), _lascia(p, "Nana bruna", figure)]
+			_frase(Classi.NUBE["testo"]), _frase("Una nana bruna giovane è larga da 2 a 6 volte Giove."),
+			_lascia(p, "Nana bruna", figure)]
 		if p.classe_giocabile(id) and not p.puo_provare_la_nube():
 			pezzi.append(_frase("La prova si fa prima del primo tocco della stella nuova."))
 		return pezzi
 	var pr := Classi.profilo(id)
-	var massa := Stile.massa_solare(Censimento.massa(id, p.metallicita_totale.a_float()))
+	var massa := Censimento.massa(id, p.metallicita_totale.a_float())
 	var run: String = pr["tipo"]
 	if p.ultime_durate.has(id):
 		run += " · l'ultima: %s min fino all'avviso" % Stile.decimale(p.ultime_durate[id])
 	else:
 		run += " · " + ("la massa " if not Classi.fascia(id).is_empty() else "") + _come_va_la_massa(id)
 	var finale: String = Nomi.nel_testo(pr["testo_del_finale"])
-	var pezzi := [_nome(pr["nome"]), _massa("nasce da %s masse solari" % massa), _frase(run),
+	var pezzi := [_nome(pr["nome"]), _massa("nasce da %s masse solari" % Stile.massa_solare(massa)),
+		_frase("Appena accesa è larga %s volte il Sole." % Stile.decimale(Classi.larghezza_alla_nascita(massa))), _frase(run),
 		# La parola sopra solo dove la frase non la dice gia.
 		_frase(finale) if finale.begins_with("Dopo l'avviso") else _con_la_parola("Dopo l'avviso", finale),
 		_con_la_parola("Elementi", elementi_in_tasselli(Classi.elementi_della_classe(id)))]
@@ -178,7 +180,7 @@ static func _lascia(p: Partita, voce: String, figure: FigureDelleVoci) -> HBoxCo
 
 
 ## La riga Nell'albero: quanti nodi si aprono con questa stella. I nodi che la classe serve sono quelli che chiedono un
-## elemento che lei fa (R-COS-1899); senza nodi da aprire la riga lo dice e non porta da nessuna parte. Il tocco apre
+## elemento che lei fa (R-COS-2335); senza nodi da aprire la riga lo dice e non porta da nessuna parte. Il tocco apre
 ## l'albero al primo di quei nodi (R-COS-1931).
 static func _riga_nell_albero(ui: Interfaccia, id: String) -> Control:
 	var da_aprire := MiniaturaDellAlbero.quanti_da_aprire(ui.partita, id)

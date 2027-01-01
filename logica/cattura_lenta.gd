@@ -67,7 +67,7 @@ const CHIUSURA := 1.075
 const SOGLIA_DELLA_NANA_RARA := 1.9
 ## La fase lunga dopo l'avviso (A-COS-090, passo 7c): dopo l'avviso la stella di massa intermedia va piu piano. Ogni
 ## produzione al secondo (i generatori, la cattura lenta, e cio che vale "secondi di produzione": i Grumi, la Pioggia
-## di gas, la Pulsazione) e moltiplicata per questo numero. Le quantita della fase restano quelle di prima, cambia solo
+## di gas) e moltiplicata per questo numero. Le quantita della fase restano quelle di prima, cambia solo
 ## quanto dura: 1 / 0,19, circa 5,3 volte, circa 5 minuti nella prima run d'intermedia. Il numero e del simulatore,
 ## PARAMETRI['ritaratura']['numeri']['velocita_della_fase_lunga']; il conto e Partita.velocita_della_stella().
 const VELOCITA_DELLA_FASE_LUNGA := 0.19
@@ -124,12 +124,10 @@ static func arricchimento(s: float) -> Array:
 		return [prima.slice(1), s / prima[0]]
 	if s >= ultima[0]:
 		return [ultima.slice(1), 1.0]
-	var i := 0
-	while TABELLA[i + 1][0] <= s:
-		i += 1
-	var a: Array = TABELLA[i]
-	var b: Array = TABELLA[i + 1]
-	var peso := (log(s) - log(a[0])) / (log(b[0]) - log(a[0]))
+	var posto := Interpolazione.in_scala_logaritmica(TABELLA, s)
+	var a: Array = TABELLA[posto[0]]
+	var b: Array = TABELLA[posto[1]]
+	var peso: float = posto[2]
 	var valori := []
 	for j in range(1, a.size()):
 		valori.append(lerpf(a[j], b[j], peso))
@@ -173,15 +171,8 @@ static func produzione(livello: int, righe: Dictionary = {}) -> Dictionary:
 ## discesa sotto la piu piccola e gia nel fattore di arricchimento()).
 static func el_fe_dopo_le_porte(elemento: String, s: float) -> float:
 	var valori: Array = DOPO_LE_PORTE[elemento]["tabella"]
-	if s <= TABELLA[0][0]:
-		return valori[0]
-	if s >= TABELLA[-1][0]:
-		return valori[-1]
-	var i := 0
-	while TABELLA[i + 1][0] <= s:
-		i += 1
-	var peso := (log(s) - log(TABELLA[i][0])) / (log(TABELLA[i + 1][0]) - log(TABELLA[i][0]))
-	return lerpf(valori[i], valori[i + 1], peso)
+	var posto := Interpolazione.in_scala_logaritmica(TABELLA, s)
+	return lerpf(valori[posto[0]], valori[posto[1]], posto[2])
 
 
 ## Tutti gli elementi che la cattura lenta puo dare: i cinque di sempre e quelli delle porte, in ordine.

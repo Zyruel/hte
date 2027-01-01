@@ -37,7 +37,7 @@ static func accendi_il_disco(p: Partita) -> void:
 		p.disco.spegni()
 		return
 	p.disco.prepara(p.classe, p.metallicita_totale.a_float(), p.quota_del_compagno() > 0.0,
-		p.effetti_tavola.get("disco", {}), p.albero.effetti_del_disco())
+		p.effetti_tavola.get("disco", {}), BonusDegliEventi.effetti_del_disco(p))
 
 
 ## Il peso dell'album Pianeti con questi strati aperti: 1 senza strati.

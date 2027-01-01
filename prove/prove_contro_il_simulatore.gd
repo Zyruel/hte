@@ -113,7 +113,9 @@ func prova_della_prima_run_con_i_grumi() -> void:
 			p.eventi.stato[GRUMO]["attesa"] = ATTESA_MEDIA
 			continue
 		# il passo arriva fino alla prossima comparsa del Grumo, all'accensione o al prossimo acquisto
-		var dt := minf(0.05, maxf(p.eventi.stato[GRUMO]["attesa"], 0.0))
+		# (un Grumo gia pronto aspetta la fine di un altro evento, R-COS-2321: il passo resta intero)
+		var attesa: float = p.eventi.stato[GRUMO]["attesa"]
+		var dt := minf(0.05, attesa) if attesa > 0.0 else 0.05
 		if p.fase == Partita.Fase.INNESCO:
 			dt = minf(dt, (p.soglia_di_innesco() - p.idrogeno_dei_tap) / R.TAP_AL_SECONDO)
 		else:
@@ -158,6 +160,16 @@ func prove_dell_albero() -> void:
 		_gioca_fino_all_avviso(p)
 		controlla(vicini(p.venti_della_run(), atteso[1], 1e-6), "venti a totale %d: %.5f, il simulatore dice %.5f" % [
 			atteso[0], p.venti_della_run(), atteso[1]])
+		controlla(p.metallicita_del_reset().a_float() == p.metallicita_della_formula().a_float() + floorf(atteso[1]),
+			"la metallicita della barra e la formula piu gli interi dei venti")
+		# Dopo tanto tempo i venti arrivano al tetto, che e una parte della formula.
+		var di_run := p.secondi_di_run
+		p.secondi_di_run = 1.0e9
+		var tetto := Albero.VENTI_TETTO * p.metallicita_della_formula().a_float()
+		controlla(p.venti_della_run() == tetto, "i venti si fermano al tetto: %f su %f" % [p.venti_della_run(), tetto])
+		controlla(p.metallicita_del_reset().a_float() == p.metallicita_della_formula().a_float() + floorf(tetto + R.MARGINE),
+			"e la barra conta lo stesso tetto")
+		p.secondi_di_run = di_run
 		var r := p.fai_reset()
 		controlla(r["metallicita_dei_venti"] == floorf(atteso[1]), "dei venti contano gli interi")
 		controlla(vicini(p.resto_venti, atteso[1] - floorf(atteso[1]), 1e-6), "i decimali dei venti passano alla run dopo")
@@ -165,7 +177,7 @@ func prove_dell_albero() -> void:
 			"azoto della Rotazione a totale %d: %.4f, il simulatore dice %.4f per il fattore di resa" % [
 			atteso[0], p.elementi_totali["azoto"].a_float(), atteso[2]])
 	# L'acquisto automatico compra come il giocatore simulato: la prima run finisce allo stesso secondo.
-	var da_solo := _partita_con({"rotazione": 1})
+	var da_solo := _partita_con({"rotazione": 7})
 	controlla(vicini(_gioca_fino_all_avviso(da_solo, true), dal_simulatore["secondo_dell_avviso"], 1e-6),
 		"con l'acquisto automatico la prima run arriva all'avviso al secondo %.4f, come il simulatore" % dal_simulatore["secondo_dell_avviso"])
 	controlla(_partita_con({}).compra_da_solo() == 0, "senza il nodo Rotazione non si compra da solo")
@@ -180,7 +192,7 @@ func prove_dell_albero() -> void:
 	controlla(p.livelli[0] == 5 and p.livelli[2] == 2, "la run nuova parte gia con i livelli dell'Arricchimento chimico")
 	controlla(vicini(p.costo(0, 1).a_float(), 20.0 * pow(1.15, 5)), "il livello dopo costa come se i cinque fossero pagati")
 	controlla(p.metallicita_spendibile.testo() == "7", "la spendibile dopo l'acquisto si scrive 7, non %s" % p.metallicita_spendibile.testo())
-	controlla(not p.compra_nodo("reset_auto"), "il Reset automatico costa 20: con 7 non si compra")
+	controlla(not p.compra_nodo("reset_auto"), "il Reset automatico costa 40: con 7 non si compra")
 	p.tocca()
 	controlla(not p.al_reset and not p.puo_comprare_nodo("cno"), "il primo tap fa partire la run: i nodi si guardano")
 	var riletta := Partita.da_dizionario(JSON.parse_string(JSON.stringify(p.a_dizionario())))
@@ -223,13 +235,11 @@ func prova_delle_righe() -> void:
 				"run %d, riga %s: per %f, il simulatore dice %f" % [n + 1, codice, p.effetti_tavola["righe"][codice], righe_attese[n][codice]])
 		_gioca_fino_all_avviso(p)
 		var riepilogo := p.fai_reset()
-		# Gli album sono spenti come nel simulatore della prova: niente bonus di Destini stellari e niente scorta, nemmeno
-		# quella di ferro, che il gioco mette nel totale prodotto (R-COS-996).
+		# Gli album sono spenti come nel simulatore della prova: niente bonus di Destini stellari e niente bonus dei
+		# gruppi di risorse (R-COS-2306), che il gioco ricava dagli achievement fatti.
 		p.album.accrescimento = 1.0
-		p.scorta = {}
 		for a in riepilogo["achievement"]:
-			if a.has("ferro_alla_tavola"):
-				p.elementi_totali["ferro"] = p.elementi_totali["ferro"].meno(a["ferro_alla_tavola"])
+			p.achievement.fatti.erase(a["nome"])
 		for elemento in totali_attesi[n]:
 			var nel_gioco: float = p.elementi_totali[elemento].a_float()
 			controlla(vicini(nel_gioco, totali_attesi[n][elemento], 1e-6),
@@ -269,8 +279,8 @@ func prova_delle_righe() -> void:
 ## "achievement" del simulatore, prepara() e chiudi() all'avviso. Le voci rare il simulatore non le tira a sorte (le da
 ## al tentativo mediano), il prototipo si: per questo dopo ogni reset la prova mette l'accrescimento della run dopo
 ## uguale a quello del simulatore.
-## Alla run 1 arriva la luce della supernova, alla run 3 i cinque gruppi di risorse (la run 4, con la scorta, dura
-## meno), alla run 10 il premio dei 10 reset. Lo strato 2 dei quattro isotopi del prologo (R-COS-905): alla run 3
+## Alla run 1 arriva la luce della supernova, alla run 3 i cinque gruppi di risorse (dalla run 4, con il loro bonus,
+## le run durano meno), alla run 10 il premio dei 10 reset. Lo strato 2 dei quattro isotopi del prologo (R-COS-905): alla run 3
 ## idrogeno ed elio arrivano al livello 1 e i primi tre isotopi alla seconda copia; poi salgono con i livelli. Il litio
 ## resta a una copia: senza un tocco sul Raggio cosmico non sale.
 func prova_degli_achievement() -> void:
@@ -286,10 +296,12 @@ func prova_degli_achievement() -> void:
 		var r := p.fai_reset()
 		controlla(r["achievement"].size() == atteso["achievement"], "run %d: %d achievement, il simulatore dice %d" % [
 			n + 1, r["achievement"].size(), atteso["achievement"]])
-		controlla(p.scorta.size() == atteso["scorta"].size(), "run %d: la scorta ha %d elementi" % [n + 1, atteso["scorta"].size()])
-		for e in atteso["scorta"]:
-			controlla(vicini(p.scorta.get(e, NumeroGrande.zero()).a_float(), atteso["scorta"][e], 1e-6),
-				"run %d, scorta di %s: %f, il simulatore dice %f" % [n + 1, e, p.scorta.get(e, NumeroGrande.zero()).a_float(), atteso["scorta"][e]])
+		var con_il_bonus: Array = Achievement.gruppi_di_risorse().keys().filter(
+			func(k): return p.achievement.bonus_del_gruppo(k) > 0.0)
+		var attesi_i_gruppi: Array = atteso["gruppi"].map(func(k): return int(k))
+		controlla(con_il_bonus == attesi_i_gruppi,
+			"run %d: i gruppi con il bonus sono %s, il simulatore dice %s" % [n + 1, con_il_bonus, attesi_i_gruppi])
+		controlla(p.scorta.is_empty(), "run %d: nessun achievement da una scorta (R-COS-2306)" % [n + 1])
 		controlla(vicini(p.metallicita_spendibile.a_float(), atteso["spendibile"]), "run %d: spendibile %s, il simulatore dice %s" % [
 			n + 1, p.metallicita_spendibile.testo(), atteso["spendibile"]])
 		for e in atteso["totali"]:
@@ -328,15 +340,15 @@ func prova_degli_achievement() -> void:
 		"la scorta si spende ma non e prodotto della run")
 
 
-# ---------- l'offline con gli automatismi (R-COS-556, R-COS-561), contro il simulatore ----------
+# ---------- l'offline con gli automatismi (R-COS-2270, R-COS-2271), contro il simulatore ----------
 
-## Con i nodi Rotazione e Reset automatico, offline si giocano run intere, innesco compreso, comprando da soli.
+## Con la Rotazione al massimo, il Reset automatico e la Stella dopo, offline si giocano run intere, innesco compreso, comprando da soli.
 ## I numeri attesi: il caso "offline_automatico" del simulatore, con i due nodi, gli album accesi e Pulsar e Magnetar
 ## gia a 3 copie (cosi il caso non cambia il bonus di Destini stellari), prepara() e chiudi() all'avviso per due run.
 func prova_dell_offline_automatico() -> void:
 	var dal_simulatore: Dictionary = caso("contro_il_simulatore/offline_automatico")
 	var avvisi: Array = dal_simulatore["avvisi"]
-	var p := _partita_con({"rotazione": 1, "reset_auto": 1, "cno": 1})
+	var p := _partita_con({"rotazione": 7, "reset_auto": 1, "stella_dopo": 1, "cno": 1})
 	p.album.copie["Pulsar"] = 3
 	p.album.copie["Magnetar"] = 3
 	var esito := p.gioca_offline(avvisi[0] + avvisi[1] + 500.0)
@@ -351,23 +363,23 @@ func prova_dell_offline_automatico() -> void:
 			e, p.elementi_totali[e].a_float(), attesi[e]])
 	controlla(p.metallicita_spendibile.a_float() == dal_simulatore["spendibile"]
 		and esito["metallicita_offline"].a_float() == dal_simulatore["spendibile"],
-		"offline la metallicita spendibile si accumula: %d, come il simulatore (R-COS-556)" % dal_simulatore["spendibile"])
+		"offline la metallicita spendibile si accumula: %d, come il simulatore (R-COS-2270)" % dal_simulatore["spendibile"])
 	controlla(p.albero.livello("cno") == 1 and p.albero.livello("arricchimento") == 0, "offline non si comprano nodi")
 	# Dopo acquisti fatti a mano (tutto l'idrogeno nell'accrescimento) la parte della fusione dell'idrogeno basta ma
 	# l'idrogeno da spendere no: l'acquisto automatico aspetta che ce ne sia, e il tempo va avanti lo stesso.
-	var a_mano := _partita_con({"rotazione": 1, "reset_auto": 1, "cno": 1})
+	var a_mano := _partita_con({"rotazione": 7, "reset_auto": 1, "stella_dopo": 1, "cno": 1})
 	a_mano.tieni_premuto(50.0)
 	a_mano.avanza(30.0)
 	a_mano.compra(0, a_mano.quanti_al_massimo(0))
 	var e1 := a_mano.gioca_offline(2000.0)
 	controlla(e1["supernove"].size() >= 1 and a_mano.numero_run >= 2, "dopo acquisti a mano l'offline automatico arriva alla supernova")
 	# Senza la Rotazione la run nuova offline non compra: resta all'innesco fatto, senza generatori.
-	var senza := _partita_con({"reset_auto": 1})
+	var senza := _partita_con({"reset_auto": 1, "stella_dopo": 1})
 	var e2 := senza.gioca_offline(2000.0)
 	controlla(e2["supernove"].is_empty() and senza.fase == Partita.Fase.ACCESA and senza.livelli[0] == 0,
 		"con il solo Reset automatico la run offline si accende ma non compra")
 	# Senza Reset automatico, con la Rotazione: la stella va oltre l'avviso e continua a comprare.
-	var sola := _partita_con({"rotazione": 1})
+	var sola := _partita_con({"rotazione": 7})
 	sola.gioca_offline(1000.0)
 	controlla(sola.numero_run == 1 and not sola.avviso and sola.secondi_di_run == 0.0,
 		"senza il Reset automatico l'innesco offline aspetta il giocatore")

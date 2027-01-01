@@ -20,7 +20,7 @@ func _riepilogo_pieno() -> Dictionary:
 		"disco": {"massa_calda": 0.5, "massa_fredda": 12.0}, "pianeti": [], "galassia": {"bario": NumeroGrande.da(2)},
 		"decadimento": {"piombo": 0.5}, "eta_della_pagina": 2.0e6,
 		"compagno": Compagno.NANA_CO, "novae": 2, "litio_delle_novae": 4.0,
-		"ricetta": Banco.KILONOVA, "pacchetto_della_ia": 5, "spinta_in_attesa": 1,
+		"ricetta": Banco.KILONOVA, "pacchetto_della_ia": 5, "bonus_delle_fusioni": 0.1,
 		"nana_bianca": "Nana bianca di carbonio e ossigeno", "cattura_lenta": {"stronzio": NumeroGrande.da(6)},
 		"elementi_della_magnetorotazionale": {"oro": NumeroGrande.da(1)},
 		"elementi_dell_esplosione": {"silicio": NumeroGrande.da(7)}, "dalle_righe": {"neon": NumeroGrande.da(3)},
@@ -48,17 +48,74 @@ func prova_ogni_cosa_del_riepilogo_si_vede() -> void:
 			"%s → %s" % [NumeroGrande.da(2).testo(), NumeroGrande.da(21).testo()], "Si apre il capitolo 3",
 			"decade 12", "La prossima run è la run del Sole", "La ragnatela: sono scorse", "Censimento galattico",
 			"Il disco: nuclei", "La galassia:", "Dal decadimento", "Il compagno,", "2 novae", "Al banco in questa run",
-			"metallicità +5", "La spinta della Fusione", "Resta:", "La cattura lenta ha dato:", "stronzio",
+			"metallicità +5", "la stella produce il 10% in più, per sempre", "Resta:", "La cattura lenta ha dato:", "stronzio",
 			"due getti", "Arriva con la nebulosa:", "silicio", "In più dalle righe della tavola:", "neon", "Negli album:",
 			"Achievement ·", "nuovo elemento", "completo"]:
 		controlla(cosa in tutto, "la fine della run dice \"%s\"" % cosa)
 	# La riga sotto la fila e una sola, quella del capitolo piu recente (R-COS-2034).
 	controlla("decade 12" in String(c["riga"]), "la riga della pagina e quella dell'orologio: %s" % c["riga"])
-	# Il capitolo aperto ha le sue righe (R-COS-2041).
-	controlla(c["capitolo"]["righe"] == PaginaDellaFine.righe_del_capitolo(3), "le righe del capitolo 3")
+	# Il capitolo aperto ha la sua frase e il suo disegno; le righe stanno in Tutta la run (R-COS-2041).
+	controlla(c["capitolo"]["frase"] == PaginaDellaFine.FRASI_DEI_CAPITOLI[3], "la frase del capitolo 3")
+	var del_foglio: Array = c["tutta"].map(func(b): return b.get("testo", ""))
+	for riga in PaginaDellaFine.righe_del_capitolo(3):
+		controlla(riga in del_foglio, "in Tutta la run c'e: %s" % riga)
 	# Il contenuto passa dal salvataggio: deve essere fatto solo di cose che il JSON sa scrivere.
 	var di_nuovo = JSON.parse_string(JSON.stringify(c))
 	controlla(_testi(di_nuovo["tutta"]).length() > 100, "il contenuto si scrive e si rilegge")
+
+
+## Ogni capitolo dal 3 al finale ha il suo disegno, anche letto dal salvataggio, dove il numero ha la virgola (R-COS-2041).
+func prova_i_disegni_dei_capitoli() -> void:
+	for n in range(3, Finale.CAPITOLO + 1):
+		var salvato = JSON.parse_string(JSON.stringify(PaginaDellaFine._capitolo(n, _partita_di_oggi())))
+		var scena := SceneDeiCapitoli.new(int(salvato["numero"]))
+		controlla(salvato["frase"] != "" and scena._immagini.size() == SceneDeiCapitoli.OGGETTI[n].size(),
+			"il capitolo %d ha la frase e le sue figure" % n)
+		for i in scena._immagini.size():
+			var o: Array = SceneDeiCapitoli.OGGETTI[n][i]
+			controlla(scena._immagini[i]._gira != null and scena._immagini[i]._gira.get_child_count() > 0, "%s ha il suo modello" % o[0])
+			controlla((scena._immagini[i].material is ShaderMaterial) != bool(o[3]), "%s e acceso o spento come dice la scena" % o[0])
+		var foglio := Rect2(Vector2.ZERO, SceneDeiCapitoli.MISURA)
+		for r in SceneDeiCapitoli.RICHIAMI[n]:
+			controlla(foglio.encloses(Rect2(r[2], Vector2(r[3], 110.0))), "il richiamo \"%s\" sta nel foglio" % r[0])
+		scena.free()
+
+
+## Le scritte dei disegni, misurate a schermo: alte quanto il loro testo, dentro il foglio e mai una sull'altra. Le
+## orbite del capitolo 6 si fermano attorno a loro: con una scritta piu alta del suo testo si tagliavano nel vuoto.
+func prova_le_scritte_dei_disegni_a_schermo() -> void:
+	for n in range(3, Finale.CAPITOLO + 1):
+		var scena := SceneDeiCapitoli.new(n)
+		scena.theme = Stile.tema()
+		scena.size = SceneDeiCapitoli.MISURA
+		prove.root.add_child(scena)
+		scena._metti_a_posto()
+		await _aspetta(4)
+		for i in scena._scritte.size():
+			var v := scena._scritte[i]
+			controlla(absf(v.size.y - v.get_combined_minimum_size().y) < 1.0 and v.size.y < 200.0,
+				"capitolo %d, scritta %d: alta come il testo, %.0f" % [n, i, v.size.y])
+			controlla(Rect2(Vector2.ZERO, scena.size).encloses(v.get_rect()), "capitolo %d, scritta %d: sta nel foglio" % [n, i])
+			for k in i:
+				controlla(not v.get_rect().intersects(scena._scritte[k].get_rect()), "capitolo %d: le scritte %d e %d non si toccano" % [n, k, i])
+		scena.free()
+
+
+## Che cosa e acceso nel capitolo 6 (R-COS-2478), e le ere del finale come le dice l'orologio (R-COS-1264).
+func prova_i_disegni_dicono_il_vero() -> void:
+	for o in SceneDeiCapitoli.OGGETTI[6]:
+		controlla(o[3] == (o[0] in ["Sole", "Terra"]), "nel Sistema Solare e acceso solo il Sole con la Terra: %s" % o[0])
+	controlla(SceneDeiCapitoli.testi_dell_era(1) == ["L'era degenere", "da 10¹⁵ anni"], "l'era degenere")
+	controlla(SceneDeiCapitoli.testi_dell_era(3) == ["L'era oscura", "oltre 10¹⁰⁰ anni"], "l'era oscura")
+	controlla(SceneDeiCapitoli.RICHIAMI[Finale.CAPITOLO].size() == Finale.ERE.size(), "una scritta per era")
+
+
+## Una pagina salvata prima dei disegni: prende la frase, e le sue righe vanno in Tutta la run (R-COS-2041).
+func prova_la_pagina_di_un_capitolo_salvata_prima() -> void:
+	var c := PaginaDellaFine.aggiornata({"tutta": [], "fila": [],
+		"capitolo": {"numero": 4.0, "frase": "", "righe": ["una riga di prima"]}})
+	controlla(c["capitolo"]["frase"] == PaginaDellaFine.FRASI_DEI_CAPITOLI[4] and not c["capitolo"].has("righe"), "ha la frase")
+	controlla(c["tutta"] == [{"tipo": "testo", "testo": "una riga di prima"}], "la riga sta in Tutta la run")
 
 
 func prova_la_fila_in_ordine_e_tagliata() -> void:
@@ -68,15 +125,27 @@ func prova_la_fila_in_ordine_e_tagliata() -> void:
 	r["voci"] = []
 	r["elementi_nuovi"] = ["ossigeno", "carbonio"]
 	var fila: Array = PaginaDellaFine.dal_reset(p, r)["fila"]
-	controlla(fila.size() == 2 and fila[0]["chiave"] == "carbonio" and fila[1]["chiave"] == "ossigeno",
+	controlla(fila.size() == 3 and fila[0]["chiave"] == "carbonio" and fila[1]["chiave"] == "ossigeno",
 		"gli elementi in ordine di protoni: %s" % [fila])
+	controlla(fila[2]["tipo"] == "altre" and fila[2]["nome"] == "dettagli",
+		"in fondo c'e sempre la casella che apre Tutta la run: %s" % [fila])
+	controlla(PaginaDellaFine.con_l_ultima_casella(fila, true) == fila, "la casella non si aggiunge due volte")
 	p.album.aggiungi_copia("Stella di neutroni")
 	p.album.aggiungi_copia("Nana bruna")
 	p.album.aggiungi_copia("Nana bruna")
 	r["voci"] = ["Nana bruna", "Stella di neutroni (dai venti)"]
 	fila = PaginaDellaFine.dal_reset(p, r)["fila"]
 	controlla(fila.size() == 4 and fila[2]["tipo"] == "voce" and fila[2]["chiave"] == "Stella di neutroni"
-		and fila[3]["tipo"] == "copia", "dopo gli elementi le voci nuove, poi le copie: %s" % [fila])
+		and fila[3]["nome"] == "un'altra", "dopo gli elementi le voci nuove, poi le copie: %s" % [fila])
+	r["elementi_nuovi"] = ["carbonio"]
+	fila = PaginaDellaFine.dal_reset(p, r)["fila"]
+	controlla(fila.size() == 4 and fila[1]["tipo"] == "voce" and fila[2]["tipo"] == "copia",
+		"le copie dopo le voci nuove: %s" % [fila])
+	r["elementi_nuovi"] = ["ossigeno", "carbonio"]
+	# Una pagina salvata con quattro cose e senza la casella la riceve quando si riapre.
+	var salvata := {"fila": [fila[0], fila[0], fila[1], fila[2]], "tutta": [{"tipo": "testo", "testo": ""}]}
+	controlla(PaginaDellaFine.aggiornata(salvata)["fila"].size() == 4 and salvata["fila"][3]["nome"] == "un'altra",
+		"una pagina di prima ha la sua casella: %s" % [salvata["fila"]])
 	r["processi_completati"] = [EffettiDegliElementi.PROCESSO_DI_PARTENZA]
 	var c := PaginaDellaFine.dal_reset(p, r)
 	fila = c["fila"]
@@ -130,20 +199,20 @@ func prova_i_bottoni_con_il_tronco_e_dopo() -> void:
 	var c: Dictionary = partenza[1]
 	controlla(c["tipo"] == "reset" and c["fine"] == PaginaDellaFine.DEBOLE, "la prima stella esplode debole: %s" % c["fine"])
 	controlla(c["frasi"].size() == 2, "sotto l'esplosione due frasi (R-COS-2030): %s" % [c["frasi"]])
-	controlla(_bottoni(p, c) == ["tronco:arancio", "albero:testo"],
-		"con il tronco da prendere un bottone solo, e la strada per l'albero (R-COS-2039): %s" % [_bottoni(p, c)])
+	controlla(_bottoni(p, c) == ["albero:blu", "tronco:arancio"],
+		"con il tronco da prendere un bottone principale solo, e la strada per l'albero (R-COS-2421): %s" % [_bottoni(p, c)])
 	var presi := p.prendi_il_tronco()
 	var frasi := PaginaDellaFine.frasi_del_tronco_preso(presi)
 	controlla(not presi.is_empty() and String(frasi[0]).begins_with("✓ Preso:"), "preso il tronco il testo cambia: %s" % [frasi])
 	p.metallicita_spendibile = NumeroGrande.zero()
-	controlla(_bottoni(p, c) == ["nuova:avorio", "albero:blu"],
-		"niente da comprare: avorio la stella nuova (R-COS-2040): %s" % [_bottoni(p, c)])
+	controlla(_bottoni(p, c) == ["albero:blu", "nuova:avorio"],
+		"niente da comprare: avorio la stella nuova (R-COS-2422): %s" % [_bottoni(p, c)])
 	p.metallicita_spendibile = NumeroGrande.da(1000000)
 	controlla(_bottoni(p, c) == ["albero:avorio", "nuova:blu"],
 		"con qualcosa da comprare l'albero e avorio: %s" % [_bottoni(p, c)])
 	p.apri_il_capitolo(3)
 	p.metallicita_spendibile = NumeroGrande.zero()
-	controlla(_bottoni(p, c) == ["nuova:avorio", "banco:blu", "albero:blu"],
+	controlla(_bottoni(p, c) == ["albero:blu", "banco:blu", "nuova:avorio"],
 		"dal capitolo 3 il banco accanto alla stella nuova: %s" % [_bottoni(p, c)])
 	p.e_la_run_del_sole = true
 	controlla("Run del Sole" in PaginaDellaFine.bottoni(p, c).map(func(b): return b["testo"]),
@@ -157,10 +226,10 @@ func prova_il_resto_va_nel_cielo_solo_se_guadagnato() -> void:
 	r.erase("elementi_della_magnetorotazionale")
 	r["classe"] = Classi.MOLTO_MASSICCIA
 	var senza: Dictionary = PaginaDellaFine.dal_reset(p, r)["resto"]
-	controlla(senza["tipo"] == "buco nero" and not senza["nel_cielo"] and "è diventato" in senza["frase"],
-		"senza il nodo del resto si dice solo che cosa e successo (R-COS-1651): %s" % [senza])
+	controlla(senza["tipo"] == "buco nero" and not senza["nel_cielo"] and senza["nome"] == "Buco nero",
+		"senza il nodo del resto si dice solo che cosa e, e nel cielo non va (R-COS-1651): %s" % [senza])
 	var con: Dictionary = PaginaDellaFine.dal_reset(_partita_di_oggi(), r)["resto"]
-	controlla(con["nel_cielo"] and con["frase"] == "Resta un buco nero.", "con il nodo il resto va nel cielo: %s" % [con])
+	controlla(con["nel_cielo"] and con["nome"] == senza["nome"], "con il nodo il resto va nel cielo: %s" % [con])
 
 
 func prova_la_pagina_resta_riaprendo() -> void:
@@ -240,6 +309,47 @@ func prova_la_strada_sta_su_una_linea() -> void:
 				strada["titolo"], int(largo), int(riga.get_combined_minimum_size().x), int(colonna)])
 			v.free()
 	fine.free()
+
+
+## Un nodo del tronco da prendere senza la metallicita per pagarlo (un salvataggio di prima): la stella nuova resta
+## accesa, e il primo tocco prende il nodo (R-COS-1769). Preso un nodo dalla sua scheda, il bottone dice il costo che resta.
+func prova_il_tronco_senza_metallicita_e_a_pezzi() -> void:
+	var partenza := _alla_prima_fine()
+	var p: Partita = partenza[0]
+	var c: Dictionary = partenza[1]
+	p.metallicita_spendibile = NumeroGrande.zero()
+	controlla(_bottoni(p, c).any(func(b): return String(b).begins_with("nuova:")),
+		"senza metallicita la partita non resta ferma: %s" % [_bottoni(p, c)])
+	var altra: Partita = _alla_prima_fine()[0]
+	altra.metallicita_spendibile = NumeroGrande.zero()
+	altra.tocca()
+	controlla(altra.albero.pronti.is_empty() and altra.metallicita_spendibile.e_zero(), "il primo tocco prende il nodo, e resta zero")
+	p.albero.pronti = ["neon", "magnesio"]
+	p.metallicita_spendibile = NumeroGrande.da(5)
+	var costo := func(): return PaginaDellaFine.bottoni(p, c).filter(func(b): return b["azione"] == "tronco")[0]["sotto"]
+	controlla(String(costo.call()).begins_with("costa 2,"), "due nodi: %s" % costo.call())
+	p.prendi_il_tronco(["neon"])
+	controlla(String(costo.call()).begins_with("costa 1,"), "preso uno, ne resta uno: %s" % costo.call())
+
+
+func prova_le_durate_lunghe_in_ore() -> void:
+	controlla(PaginaDellaFine.durata(12.5) == "12,5 minuti", "una run corta in minuti")
+	controlla(PaginaDellaFine.durata(2149.3) == "35,8 ore", "una run di giorni in ore: %s" % PaginaDellaFine.durata(2149.3))
+	var r := {"run_del_sole": true, "numero_run": 9, "minuti": 2149.3, "completata": true, "minuti_al_completamento": 1800.0,
+		"totale_dopo": NumeroGrande.da(9000)}
+	var tutto := _testi(PaginaDellaFine.dalla_run_del_sole(_partita_di_oggi(), r))
+	controlla("35,8 ore" in tutto and "30,0 ore" in tutto and not "2149" in tutto and not "1800" in tutto,
+		"la run del Sole dice le ore: %s" % tutto)
+
+
+## Il Sole non ha generatori: prima della sua run il bonus delle Fusioni e delle stelle dopo (R-COS-2305).
+func prova_il_bonus_delle_fusioni_prima_del_sole() -> void:
+	var r := _riepilogo_pieno()
+	var tutto := _testi(PaginaDellaFine.dal_reset(_partita_di_oggi(), r))
+	controlla("dopo la run del Sole la stella produce il 10% in più" in tutto, "prima del Sole dice da quando vale: %s" % tutto)
+	r["prossima_run_del_sole"] = false
+	tutto = _testi(PaginaDellaFine.dal_reset(_partita_di_oggi(), r))
+	controlla("nana: la stella produce il 10% in più" in tutto, "prima di una stella resta la frase di sempre")
 
 
 func prova_le_pagine_senza_esplosione() -> void:

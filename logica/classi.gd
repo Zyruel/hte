@@ -5,8 +5,7 @@ extends RefCounted
 ## la run la gioca Partita, che legge di qui il profilo della classe della run.
 ##
 ## I numeri vengono dal simulatore (tools/cosmo_multirun.py, PARAMETRI['classi'] e
-## PARAMETRI['fattore_di_resa']) e da docs/cosmo/03-bilanciamento.md (R-COS-363, R-COS-553), letti il
-## 2026-11-23. I testi della scelta vengono dalle tabelle di R-COS-221 e R-COS-223.
+## PARAMETRI['fattore_di_resa']) e da docs/cosmo/03-bilanciamento.md (R-COS-363, R-COS-553). I testi della scelta vengono dalle tabelle di R-COS-221 e R-COS-223.
 ##
 ## Le run si giocano allo stesso modo fino all'avviso di fine vita; cambia cio che succede dopo
 ## (R-COS-223). Per questo una classe e solo un profilo: quanto produce, quanta metallicita rende, in
@@ -80,7 +79,7 @@ const PROFILI := {
 	# tronco aperto; senza venti, Rotazione e resto, come nel simulatore (la classe "prime_stelle"). La loro supernova
 	# debole apre lo strato dopo. Il finale e normale: dopo l'avviso la stella continua, e il reset lo sceglie il
 	# giocatore. Il nome a schermo e "Stella senza metalli", la definizione delle stelle di Popolazione III in parole
-	# semplici, come i nomi descrittivi delle altre classi (scelta di design del prompt 93); gli altri testi sono proposte.
+	# semplici, come i nomi descrittivi delle altre classi.
 	PRIME_STELLE: {"nome": "Stella senza metalli", "masse": "molte decine di masse solari",
 		"produzione": 1.0, "quota": 1.0, "fascia": [13.0, 25.0], "finale": NORMALE,
 		"fusioni": 7, "venti": false, "rotazione": false, "in_piu": {},
@@ -92,7 +91,7 @@ const PROFILI := {
 }
 
 ## La nube troppo piccola nella scelta (R-COS-224): pochi secondi di tap, un bagliore di deuterio, e la
-## fusione dell'idrogeno non parte. Il gioco e in nube_troppo_piccola.gd (prompt 75, sessione 3).
+## fusione dell'idrogeno non parte. Il gioco e in nube_troppo_piccola.gd.
 const NUBE := {"nome": "Nube troppo piccola", "nel_prototipo": true,
 	"testo": "Pochi secondi di tocchi e un bagliore, poi niente: non si accende. Niente reset e niente metallicità, solo una nana bruna nell'album."}
 
@@ -112,11 +111,24 @@ const FASCE_DELL_ASSE := [
 	{"id": NUBE_TROPPO_PICCOLA, "breve": "Nube troppo piccola", "articolo": "la nube troppo piccola", "da": 0.013, "a": 0.08},
 ]
 
+## Quanto e larga una stella appena accesa, in larghezze del Sole (F-COS-2194): [massa, logaritmo del raggio] dei modelli
+## di Pols e altri 1998 con i metalli del Sole, dalla massa piu piccola alla piu grande del gioco.
+const LARGHEZZE_ALLA_NASCITA := [[2.0, 0.2066], [12.6988, 0.6553], [16.0, 0.7106], [20.0, 0.7637], [25.0, 0.8167],
+	[32.0, 0.8757], [40.0, 0.9296]]
+
+
+## La larghezza di una stella appena accesa, in volte il Sole, dalla sua massa. Tra due masse della tabella il logaritmo
+## del raggio segue in linea retta quello della massa, come fanno quasi i modelli; fuori vale la massa piu vicina.
+static func larghezza_alla_nascita(massa: float) -> float:
+	var posto := Interpolazione.in_scala_logaritmica(LARGHEZZE_ALLA_NASCITA, massa)
+	return pow(10.0, lerpf(LARGHEZZE_ALLA_NASCITA[posto[0]][1], LARGHEZZE_ALLA_NASCITA[posto[1]][1], posto[2]))
+
+
 # --- i capitoli (R-COS-236, R-COS-248) ---
 ## La soglia di metallicita totale del capitolo 2 (R-COS-248; il valore in "Soglie di metallicita
-## totale" di 03-bilanciamento.md): apre anche la stella molto massiccia (R-COS-222).
+## totale" di 03-bilanciamento.md): da qui si comprano le due stelle, e la prima comprata apre il capitolo (R-COS-2456).
 const SOGLIA_DEL_CAPITOLO_2 := 40.0
-## La soglia del Raffreddamento del gas, che apre la stella di massa intermedia (R-COS-222, R-COS-364): non
+## La soglia del Raffreddamento del gas, che apre la stella di massa intermedia (R-COS-2456, R-COS-364): non
 ## puo essere piu bassa di quella del capitolo 2.
 const SOGLIA_DEL_RAFFREDDAMENTO := 40.0
 ## La soglia del capitolo 3 (R-COS-930, Deciso): con i tre resti nell'album (R-COS-254). E 40: gli elementi della
@@ -124,7 +136,7 @@ const SOGLIA_DEL_RAFFREDDAMENTO := 40.0
 const SOGLIA_DEL_CAPITOLO_3 := 40.0
 ## La soglia del capitolo 4 (R-COS-570, segnaposto tarato nel simulatore), che si somma alla prima kilonova
 ## (R-COS-238): il prototipo non ha il capitolo 4, e serve alla strada verso di lui nel riepilogo.
-const SOGLIA_DEL_CAPITOLO_4 := 570.0
+const SOGLIA_DEL_CAPITOLO_4 := 340.0
 ## I tre resti che, con la soglia, aprono il capitolo 3 (R-COS-254): basta lo strato 1 di una voce per
 ## resto; le due nane bianche valgono tutte e due per la nana bianca.
 const RESTI_DEL_CAPITOLO_3 := [["Stella di neutroni"], ["Buco nero stellare"],
@@ -136,8 +148,8 @@ const NOMI_DEI_CAPITOLI := {1: "La prima stella", 2: "Destini stellari", 3: "Cop
 	8: "Espansione continua"}
 
 
-## Il capitolo aperto con questa metallicita totale, fino al 2. I capitoli si aprono in ordine (R-COS-650); il
-## capitolo 3 vuole anche i tre resti nell'album, e lo dice Partita.capitolo().
+## Il capitolo che questa metallicita totale permette, fino al 2; in gioco lo apre il nodo di una stella
+## (Partita.capitolo()). I capitoli si aprono in ordine (R-COS-650).
 static func capitolo(totale: float) -> int:
 	return 2 if totale >= SOGLIA_DEL_CAPITOLO_2 else 1
 
@@ -166,7 +178,7 @@ static func metallicita_che_manca(soglia: float, totale: float) -> int:
 	return int(ceilf(soglia - totale)) if totale < soglia else 0
 
 
-## Vero se la classe e aperta (R-COS-222): la massiccia sempre, la molto massiccia con il capitolo 2,
+## Vero se la classe e aperta (R-COS-2456): la massiccia sempre, la molto massiccia dalla soglia del capitolo 2,
 ## l'intermedia con la soglia del Raffreddamento del gas, che non arriva prima del capitolo 2.
 static func aperta(classe: String, totale: float) -> bool:
 	match classe:
@@ -189,8 +201,8 @@ static func giocabile(classe: String, totale: float) -> bool:
 	return aperta(classe, totale) and PROFILI[classe]["nel_prototipo"]
 
 
-## Vero se c'e una scelta da fare: dal capitolo 2. Nel capitolo 1 esiste solo la massiccia (R-COS-222), e
-## la schermata della scelta non compare (scelta di design del 2026-11-23).
+## Vero se c'e una scelta da fare: dal capitolo 2. Nel capitolo 1 esiste solo la massiccia (R-COS-2456), e
+## la schermata della scelta non compare.
 static func c_e_una_scelta(totale: float) -> bool:
 	return capitolo(totale) >= 2
 
@@ -226,7 +238,7 @@ static func nome_breve(classe: String) -> String:
 	return fascia_dell_asse(classe).get("breve", profilo(classe)["nome"])
 
 
-## Le masse tra cui sta il segno della stella nella riga della Run (R-COS-1912): la fascia della classe, 13-25 per la
+## Le masse tra cui sta il segno della stella nell'elenco degli elementi (R-COS-2425): la fascia della classe, 13-25 per la
 ## massiccia e 25-40 per la molto massiccia, come nel gioco; l'intermedia, che vale sempre 2, ha la sua fascia dell'asse,
 ## da 0,4 a 8.
 static func fascia_della_riga(classe: String) -> Array:
@@ -237,7 +249,7 @@ static func fascia_della_riga(classe: String) -> Array:
 	return [sull_asse["da"], sull_asse["a"]] if not sull_asse.is_empty() else [0.0, 1.0]
 
 
-## Dove sta una massa nella fascia della riga, da 0 a 1 (R-COS-1912). Le fasce delle massicce sono strette e crescono in
+## Dove sta una massa nella sua fascia, da 0 a 1 (R-COS-2425). Le fasce delle massicce sono strette e crescono in
 ## linea retta con la metallicita (R-COS-550): la posizione e lineare. La fascia dell'intermedia e larga venti volte, e
 ## come l'asse e in scala logaritmica.
 static func posizione_nella_fascia(classe: String, massa: float) -> float:
@@ -269,3 +281,11 @@ static func elementi_della_classe(classe: String) -> Array:
 		if chiavi.has(e):
 			lista.append(e)
 	return lista
+
+
+## La voce d'album di un resto: quella della classe che lo lascia.
+static func voce_del_resto(resto: String) -> String:
+	for id in PROFILI:
+		if PROFILI[id]["resto"] == resto:
+			return PROFILI[id]["voce_del_resto"]
+	return ""

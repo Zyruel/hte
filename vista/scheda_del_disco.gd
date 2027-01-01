@@ -17,6 +17,11 @@ static func nuova(la_partita: Partita, dopo: Callable) -> SchedaDelDisco:
 	return s
 
 
+## Le righe della finestra: il titolo e questa scheda, che scorre.
+func righe_della_finestra() -> Array:
+	return [Stile.testo("Disco", "Titolo"), self]
+
+
 func _sistema() -> RefCounted:
 	return partita.disco
 
@@ -37,7 +42,7 @@ func _sotto_il_gas() -> void:
 	add_child(_prima)
 
 
-func aggiorna(quanti_: int) -> void:
+func aggiorna(quanti_ := 1) -> void:
 	quanti = quanti_
 	var d := partita.disco
 	var acceso := d.attivo and partita.fase == Partita.Fase.ACCESA
@@ -48,8 +53,8 @@ func aggiorna(quanti_: int) -> void:
 		_zone[zona]["riga"].visible = acceso
 	if not acceso:
 		return
-	_polvere.text = "Polvere %s" % _numero(d.polvere_disponibile())
-	_al_secondo.text = "+%s al secondo" % _numero(d.polvere_al_secondo)
+	_polvere.text = "Polvere %s" % numero(d.polvere_disponibile())
+	_al_secondo.text = "+%s al secondo" % numero(d.polvere_al_secondo)
 	_gas.text = ("Gas: %s" % _durata(d.gas_che_resta())) if not d.gas_finito() \
 		else "Gas finito: la zona fredda cresce solo verso il %s." % Nomi.voce(Disco.MONDO_OCEANICO).to_lower()
 	Stile.ridisegna_se_cambia(_barra_del_gas, [d.fine_del_gas, d.gas_che_resta()])
@@ -59,7 +64,7 @@ func aggiorna(quanti_: int) -> void:
 		z["linea"].mostra(d.massa[zona], d.voce[zona], d.gas_finito())
 		var pianeta: String = Nomi.voce(d.voce[zona]) if d.voce[zona] != "" else "nessun pianeta"
 		# La massa per difetto: "1,00" solo quando il nucleo e davvero arrivato al gradino.
-		z["info"].text = "Nucleo %s masse terrestri · al reset: %s" % [_numero(floorf(d.massa[zona] * 100.0) / 100.0), pianeta]
+		z["info"].text = "Nucleo %s masse terrestri · al reset: %s" % [numero(floorf(d.massa[zona] * 100.0) / 100.0), pianeta]
 		_scrivi_il_bottone(zona, d.polvere_disponibile())
 
 

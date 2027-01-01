@@ -8,10 +8,9 @@ extends RefCounted
 ## di tools/cosmo_multirun.py, letti il 2026-11-22):
 ## - un numero di reset (10, 25, 50, 100, 250, 500, 1.000): metallicita spendibile pari a quella della
 ##   run che arriva al numero;
-## - un gruppo di risorse, quando tutti gli elementi che una fusione produce sono allo strato 2: alla
-##   run dopo, una scorta di quegli elementi pari al 10% di quanto la fusione ne ha prodotto nella run.
-##   Conta solo cio che paga i generatori: la scorta paga come il prodotto, ma non e prodotta (non
-##   conta per la tavola e per gli album);
+## - un gruppo di risorse, quando tutti gli elementi che una fusione produce sono allo strato 2: il 10% in
+##   più alla produzione di quella fusione, per sempre (R-COS-2306). Entra con la run che comincia, perché gli
+##   achievement arrivano al reset;
 ## - un gruppo di voci, quando tutte le sue voci sono nell'album: una copia di ogni voce del gruppo.
 ##   Sono due, come nel simulatore: i tre resti che aprono il capitolo 3 (dalla 2.4.3, scelta di design del
 ##   2026-11-27: prima il prototipo non lo dava) e la luce della supernova.
@@ -20,10 +19,8 @@ extends RefCounted
 ## Gli achievement degli eventi tappati (prompt 68, scelte di design del 2026-11-23, Proposta; i numeri in
 ## docs/cosmo/03-bilanciamento-tavola-e-album.md, sezione Album) arrivano invece al tocco, non al reset:
 ## - contano solo i tocchi del dito, non la raccolta automatica: l'achievement festeggia il gesto;
-## - Berillio-8 e il Raggio cosmico a 5, 10 e 20 tocchi: ogni achievement aggiunge per sempre un passo
-##   alla garanzia dell'evento (R-GEN-180), sommato a quello dello strato 2 della voce (R-COS-797);
-## - il Grumo di gas in caduta, che non ha una garanzia, a 10, 25, 50 e 100 tocchi: alla run dopo una
-##   scorta d'idrogeno pari all'idrogeno di tanti Grumi quanti l'achievement festeggia, misurato al tocco.
+## - Berillio-8 e il Raggio cosmico a 5, 10 e 20 tocchi, il Grumo di gas in caduta a 10, 25, 50 e 100: ogni
+##   achievement da il bonus per sempre alla cosa abbinata all'evento (R-GEN-549, bonus_degli_eventi.gd).
 ##
 ## Gli achievement degli album al 100% (R-GEN-180, R-COS-1084): l'album ha tutte le sue voci, almeno una copia di
 ## ognuna. Dalla sessione 9b-16 c'e solo Ogni filo, la Ragnatela cosmica, che si completa nel finale con la galassia nata
@@ -33,7 +30,7 @@ extends RefCounted
 const R := preload("res://logica/regole_capitolo_1.gd")
 
 const NUMERI_DI_RESET := [10, 25, 50, 100, 250, 500, 1000]
-const QUOTA_DELLA_SCORTA := 0.1
+const BONUS_DEL_GRUPPO := 0.1
 ## I gruppi di voci, nell'ordine del simulatore. "nana bianca" vale per tutte e due le nane bianche: basta
 ## una delle due, e il premio da una copia a ognuna di quelle che ci sono (come il simulatore, partita.py).
 const GRUPPI_DI_VOCI := {
@@ -41,11 +38,6 @@ const GRUPPI_DI_VOCI := {
 	"la luce della supernova": ["Nichel-56", "Cobalto-56", "Ferro-56"],
 }
 const NANE_BIANCHE := ["Nana bianca di carbonio e ossigeno", "Nana bianca di ossigeno, neon e magnesio"]
-## Il ferro della fusione del silicio: non paga nessun generatore, e la sua scorta va nel totale prodotto, dove conta
-## per il livello della riga del ferro (R-COS-996). E la sola scorta che conta come prodotta.
-const FERRO := "ferro"
-## Gli elementi che pagano un generatore: la scorta e fatta solo di questi.
-const PAGANO := ["elio", "carbonio", "neon", "ossigeno", "silicio"]
 
 ## Gli achievement degli eventi: a quanti tocchi del dito arriva ognuno, per evento.
 const TOCCHI_DEGLI_EVENTI := {
@@ -53,9 +45,6 @@ const TOCCHI_DEGLI_EVENTI := {
 	"Berillio-8": [5, 10, 20],
 	"Raggio cosmico": [5, 10, 20],
 }
-## L'evento senza garanzia: il suo premio e una scorta d'idrogeno, non un passo.
-const EVENTO_SENZA_GARANZIA := "Grumo di gas in caduta"
-
 ## Gli album che hanno gia il loro achievement al 100% nel prototipo; il nome dell'achievement e "Album al 100%: " e
 ## l'album, e quello a schermo lo da Nomi.achievement.
 const ALBUM_AL_100 := ["Ragnatela cosmica"]
@@ -76,13 +65,21 @@ static func gruppi_di_risorse() -> Dictionary:
 	return gruppi
 
 
+## Il nome dell'achievement del gruppo di risorse della fusione k, come si salva.
+static func nome_del_gruppo(k: int) -> String:
+	return "Gruppo di risorse: " + String(R.GENERATORI[k]["nome"]).to_lower()
+
+
+## Quanto in piu ha la fusione k per il suo gruppo di risorse: 0 senza.
+func bonus_del_gruppo(k: int) -> float:
+	return BONUS_DEL_GRUPPO if nome_del_gruppo(k) in fatti and gruppi_di_risorse().has(k) else 0.0
+
+
 ## Al reset, dopo che i contatori e gli album hanno ricevuto la run. "numero" e la run che si chiude,
-## "guadagno" la sua metallicita, "livello_di" una funzione che da il livello di un elemento,
-## "prodotto_dal_generatore" quanto ha prodotto ogni generatore del suo prodotto nella run.
+## "guadagno" la sua metallicita, "livello_di" una funzione che da il livello di un elemento.
 ## Da le copie dei gruppi di voci all'album. Restituisce gli achievement arrivati, ognuno con il suo
-## premio: {"nome", "metallicita" (NumeroGrande), "scorta" ({elemento: NumeroGrande}), "copie" ([voci])}.
-func al_reset(numero: int, guadagno: NumeroGrande, album: Album, livello_di: Callable,
-		prodotto_dal_generatore: Array) -> Array:
+## premio: {"nome", "metallicita" (NumeroGrande), "generatore" (la fusione del gruppo), "copie" ([voci])}.
+func al_reset(numero: int, guadagno: NumeroGrande, album: Album, livello_di: Callable) -> Array:
 	var arrivati := []
 	for gruppo in GRUPPI_DI_VOCI:
 		var nome: String = "Gruppo di voci: " + gruppo
@@ -105,28 +102,10 @@ func al_reset(numero: int, guadagno: NumeroGrande, album: Album, livello_di: Cal
 		arrivati.append({"nome": "%d reset" % numero, "metallicita": guadagno})
 	var gruppi := gruppi_di_risorse()
 	for k in gruppi:
-		var nome: String = "Gruppo di risorse: " + String(R.GENERATORI[k]["nome"]).to_lower()
+		var nome := nome_del_gruppo(k)
 		if nome in fatti or not gruppi[k].all(func(e): return livello_di.call(e) >= 1):
 			continue
-		var scorta := {}
-		var ferro := NumeroGrande.zero()
-		var g: Dictionary = R.GENERATORI[k]
-		for e in gruppi[k]:
-			if not e in PAGANO and e != FERRO:
-				continue
-			var rapporto: float = 1.0 if e == g["produce"] else g["in_piu"].get(e, 0.0)
-			var quanto: NumeroGrande = prodotto_dal_generatore[k].per(rapporto * QUOTA_DELLA_SCORTA)
-			if quanto.e_zero():
-				continue
-			if e in PAGANO:
-				scorta[e] = quanto
-			else:
-				ferro = quanto
-		var premio := {"nome": nome, "scorta": scorta}
-		# Il ferro non paga nessun generatore: la sua scorta entra nel totale prodotto e conta per la Tavola (R-COS-996).
-		if not ferro.e_zero():
-			premio["ferro_alla_tavola"] = ferro
-		arrivati.append(premio)
+		arrivati.append({"nome": nome, "generatore": k})
 	# Gli album al 100%, dopo gli altri: tutte le voci dell'album con almeno una copia. Nessun premio, per ora.
 	for nome_album in ALBUM_AL_100:
 		var nome := nome_dell_album_al_100(nome_album)
@@ -150,31 +129,16 @@ static func nome_dell_evento(evento: String, quanti: int) -> String:
 	return "%s: %d tocchi" % [evento, quanti]
 
 
-## Un tocco del dito su un evento (non la raccolta automatica). "idrogeno_del_grumo" e l'idrogeno che il
-## Grumo ha appena dato: la scorta e quella di tanti Grumi quanti l'achievement festeggia. Restituisce gli
-## achievement arrivati con questo tocco: {"nome", "evento", e "passo" (vero) per Berillio-8 e il Raggio,
-## "idrogeno" (NumeroGrande, la scorta della run dopo) per il Grumo}.
-func al_tocco(evento: String, idrogeno_del_grumo: NumeroGrande = NumeroGrande.zero()) -> Array:
+## Un tocco del dito su un evento (non la raccolta automatica). Restituisce gli achievement arrivati con questo
+## tocco: {"nome", "evento"}.
+func al_tocco(evento: String) -> Array:
 	tocchi[evento] = int(tocchi.get(evento, 0)) + 1
 	var quanti: int = tocchi[evento]
 	var nome := nome_dell_evento(evento, quanti)
 	if not quanti in TOCCHI_DEGLI_EVENTI.get(evento, []) or nome in fatti:
 		return []
 	fatti.append(nome)
-	if evento == EVENTO_SENZA_GARANZIA:
-		return [{"nome": nome, "evento": evento, "idrogeno": idrogeno_del_grumo.per(quanti)}]
-	return [{"nome": nome, "evento": evento, "passo": true}]
-
-
-## I passi in piu sulla garanzia di ogni evento, uno per achievement arrivato: {evento: passi}.
-func passi_in_piu() -> Dictionary:
-	var passi := {}
-	for evento in TOCCHI_DEGLI_EVENTI:
-		if evento == EVENTO_SENZA_GARANZIA:
-			continue
-		passi[evento] = TOCCHI_DEGLI_EVENTI[evento].filter(
-			func(n): return nome_dell_evento(evento, n) in fatti).size()
-	return passi
+	return [{"nome": nome, "evento": evento}]
 
 
 func a_dizionario() -> Dictionary:

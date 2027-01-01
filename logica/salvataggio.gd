@@ -12,6 +12,7 @@ extends RefCounted
 ## diventa la riserva ("_riserva") e il nuovo prende il suo nome. All'apertura, se il file manca o non si legge si
 ## prova il nuovo (la chiusura puo essere arrivata prima del cambio di nome), poi la riserva e per ultimo il file di
 ## prima a meta del suo passaggio a riserva ("_vecchio"); un file rotto si mette da parte ("_rotto"), non si cancella.
+## I passi di questa scrittura stanno in salvataggio_a_passi.gd.
 
 ## I percorsi sono variabili e non costanti perche le prove li puntano a file loro, anche per la scena intera, e non
 ## toccano mai il salvataggio vero.
@@ -34,38 +35,43 @@ static func salva_con_istante(partita: Partita, istante: float) -> bool:
 ## Come salva_con_istante, in un file dato: le prove lo usano con file loro. "scrittore" prende il posto della
 ## scrittura del file (percorso, testo) -> riuscita: le prove ci mettono un disco pieno.
 static func salva_in(percorso: String, partita: Partita, istante: float, scrittore := Callable()) -> bool:
-	var dati := partita.a_dizionario()
-	dati["istante"] = istante
-	var testo := JSON.stringify(dati, "", false, true)
-	var nuovo := _accanto(percorso, "_nuovo")
-	var scrivi: Callable = scrittore if scrittore.is_valid() else _scrivi_il_file
-	# Riletto e confrontato: una scrittura tagliata che non da errore (disco pieno) si vede solo cosi.
-	if not scrivi.call(nuovo, testo) or FileAccess.get_file_as_string(nuovo) != testo or _dati_di(nuovo) == null:
-		push_error("Salvataggio non riuscito: il file nuovo non si rilegge")
-		_togli(nuovo)
-		return false
-	# Il file di prima diventa la riserva solo se si legge: uno rotto non deve coprire una riserva buona. Passa da
-	# "_vecchio", un nome libero: per spostare un file sopra un altro Windows prima cancella quello che c'e, e se il
-	# file della partita e tenuto aperto da un altro programma la riserva andrebbe persa senza avere il ricambio.
-	var precedente := ""  # dove e finito il file di prima, per rimetterlo se il nuovo non prende il suo nome
-	if _dati_di(percorso) != null:
-		var vecchio := _accanto(percorso, "_vecchio")
-		if not _sposta(percorso, vecchio):
-			push_error("Salvataggio non riuscito: il file di prima non si sposta")
-			_togli(nuovo)
-			return false
-		# Se la riserva e lei a non lasciarsi sostituire, resta quella di prima e il salvataggio va avanti.
-		var riserva := _accanto(percorso, "_riserva")
-		precedente = riserva if _sposta(vecchio, riserva) else vecchio
-	if not _sposta(nuovo, percorso):
-		push_error("Salvataggio non riuscito: il file nuovo non prende il suo nome")
-		# Chi ha chiesto il salvataggio sente un no, e deve restare la partita di prima: il suo file torna al suo posto e
-		# il nuovo si toglie, senno alla riapertura vincerebbe lui. Senza un file di prima, o se non torna, il nuovo
-		# resta: e la sola copia intera.
-		if precedente != "" and _sposta(precedente, percorso):
-			_togli(nuovo)
-		return false
-	return true
+	finisci()
+	return SalvataggioAPassi.new(percorso, partita, istante, scrittore).fino_in_fondo()
+
+
+## Il salvataggio cominciato mentre si gioca e non ancora finito, o null.
+static var _in_corso: SalvataggioAPassi = null
+
+
+## Comincia un salvataggio da portare avanti un passo per fotogramma (R-GEN-557), con avanti(). Uno ancora in corso si
+## finisce prima: due insieme scriverebbero gli stessi file.
+static func comincia(partita: Partita) -> void:
+	finisci()
+	_in_corso = SalvataggioAPassi.new(percorso_della_partita, partita, Time.get_unix_time_from_system())
+
+
+static func in_corso() -> bool:
+	return _in_corso != null
+
+
+## Fa un passo del salvataggio in corso e dice com'e andata: IN_CORSO finche ne restano. Nel browser li fa tutti: i file
+## stanno in memoria, e Godot li copia in quella del browser a fine fotogramma solo dopo una scrittura. Un cambio di nome
+## fatto nei fotogrammi dopo ci arriverebbe con il salvataggio seguente.
+static func avanti() -> SalvataggioAPassi.Esito:
+	if OS.has_feature("web"):
+		_in_corso.fino_in_fondo()
+	_in_corso.avanti()
+	var esito := _in_corso.esito
+	if esito != SalvataggioAPassi.Esito.IN_CORSO:
+		_in_corso = null
+	return esito
+
+
+## Porta in fondo il salvataggio in corso, se c'e.
+static func finisci() -> void:
+	if _in_corso != null:
+		_in_corso.fino_in_fondo()
+		_in_corso = null
 
 
 static func _scrivi_il_file(percorso: String, testo: String) -> bool:
@@ -92,6 +98,7 @@ static func carica() -> Dictionary:
 ## Come carica, da un file dato; "di_prima" e dove mettere da parte un salvataggio di prima dell'albero. Le prove lo
 ## usano con file loro, per non toccare il salvataggio vero.
 static func carica_da(percorso: String, di_prima: String) -> Dictionary:
+	finisci()
 	var nuovo := _accanto(percorso, "_nuovo")
 	var riserva := _accanto(percorso, "_riserva")
 	var rotto := _accanto(percorso, "_rotto")
@@ -201,5 +208,7 @@ static func cancella() -> void:
 
 
 static func cancella_in(percorso: String) -> void:
+	# Un salvataggio a meta riscriverebbe la partita cancellata.
+	_in_corso = null
 	for file in [percorso, _accanto(percorso, "_nuovo"), _accanto(percorso, "_vecchio"), _accanto(percorso, "_riserva")]:
 		_togli(file)

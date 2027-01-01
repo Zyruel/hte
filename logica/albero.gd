@@ -5,8 +5,8 @@ extends RefCounted
 ## la vista (vista/schermata_albero.gd) disegna l'albero.
 ##
 ## I numeri vengono da docs/cosmo/03-bilanciamento.md, sezione Albero del Cosmo (R-COS-364), e da
-## PARAMETRI['nodi'] di tools/cosmo_multirun.py. I nodi degli eventi hanno dieci livelli (R-COS-1008, dalla ritaratura
-## di R-COS-1015) e il capitolo 3 ha i suoi nodi (R-COS-970): i loro costi non sono scritti qui uno
+## PARAMETRI['nodi'] di tools/cosmo_multirun.py. La frequenza e i Grumi piu grossi hanno dieci livelli, la raccolta
+## automatica uno (R-COS-2176, R-COS-2179), e il capitolo 3 ha i suoi nodi (R-COS-970): i loro costi non sono scritti qui uno
 ## per uno, li calcola costi_del_nodo() con la scala dei nodi di capitolo, come il simulatore (R-COS-1002, R-COS-1009),
 ## e le prove li confrontano con i casi del simulatore. Le regole:
 ## - si divide in nodi che si comprano e nodi che si aprono con la metallicita totale (R-COS-316,
@@ -36,26 +36,37 @@ const NODI := [
 		"effetto": "Ogni tap vale {ora}: l'innesco dura {secondi} secondi."},
 	{"id": "venti", "nome": "Venti stellari", "costi": [8, 16, 32],
 		"effetto": "I venti danno {ora} di metallicità al minuto, fino a metà di quella del reset."},
-	{"id": "rotazione", "nome": "Rotazione", "costi": [10],
-		"effetto": "La stella fa anche azoto, e puoi usare l'acquisto automatico."},
-	{"id": "reset_auto", "nome": "Reset automatico", "costi": [20],
+	# Gli automatismi, uno alla volta (R-COS-2271, automatismi.gd), con i costi del simulatore (R-COS-2289).
+	{"id": "rotazione", "nome": "Rotazione", "costi": [4, 6, 8, 12, 16, 22, 30],
+		"effetto": "La stella fa anche azoto. Generatori che si comprano da soli: {ora}."},
+	{"id": "cattura_auto", "nome": "Cattura lenta automatica", "costi": [20], "dal_capitolo": 2,
+		"effetto": "I livelli della cattura lenta di neutroni si comprano da soli."},
+	{"id": "reset_auto", "nome": "Reset automatico", "costi": [40],
 		"effetto": "La supernova parte da sola a fine vita."},
+	{"id": "stella_dopo", "nome": "Stella dopo automatica", "costi": [60],
+		"effetto": "Dopo il reset parte da sola la run nuova, della stessa classe."},
 	# I nodi del tocco sulla stella accesa, sotto Tocco (Proposta): senza, il
 	# tocco sulla stella accesa non da niente (R-COS-791). Non hanno una versione automatica: sono il
 	# ramo di chi gioca attivo. I numeri sono in tocco.gd; costi segnaposto. Nei loro effetti i numeri si scrivono
-	# "{nome}", e effetto_del_nodo li prende da tocco.gd: un numero scritto a mano qui resterebbe indietro quando tocco.gd
-	# cambia (R-COS-1011). Lo stesso per tutti i nodi con piu livelli: "{ora}" e il valore del livello, da numeri_dell_effetto (R-COS-1667).
+	# "{nome}", e TestiDellAlbero.effetto_del_nodo li prende da tocco.gd: un numero scritto a mano qui resterebbe indietro quando tocco.gd
+	# cambia (R-COS-1011). Lo stesso per tutti i nodi con piu livelli: "{ora}" e il valore del livello, da TestiDellAlbero.numeri_dell_effetto (R-COS-1667).
 	# La Pioggia di gas (R-COS-1876, R-COS-1879): dieci livelli e nessuna riserva. I costi sono quelli del simulatore
 	# (PARAMETRI['nodi']['tocco_gas']): i primi tre 2, 4 e 6, poi crescono per 1,36 a livello (A-COS-247).
 	{"id": "tocco_gas", "gruppo": "Tocco", "nome": "Pioggia di gas", "costi": [2, 4, 6, 8, 11, 15, 21, 28, 38, 52],
 		"effetto": "Ogni tocco fa cadere il gas di {ora} secondi, senza limite: tenendo premuto ne fa {tocchi_al_secondo} al secondo."},
 	{"id": "tocco_calore", "gruppo": "Tocco", "nome": "Compressione del nucleo", "costi": [3, 5, 8],
-		"effetto": "Ogni tocco scalda il nucleo e alza le fusioni fino a {ora}; troppo calore gonfia la stella per {secondi_di_gonfiore} secondi."},
-	# La Pulsazione si compra solo da 94 di metallicita totale: le pulsazioni delle stelle massicce
-	# (beta Cephei) partono da Z = 0,007, meta della metallicita della Galassia, che sulla scala della
-	# metallicita del gioco (R-COS-930: 20 punti per ogni fattore 10, 40 a [Fe/H] -3) vale 94. Scelta di design.
-	{"id": "tocco_pulsazione", "gruppo": "Tocco", "nome": "Pulsazione", "costi": [3, 5, 8], "soglia_totale": 94.0,
-		"effetto": "Il primo tocco di ogni pulsazione, a stella stretta, dà {ora} secondi delle fusioni."},
+		"effetto": "Scorrendo sul bordo della stella la scaldi e alzi le fusioni fino a {ora}; nel rosso il bonus si perde per {secondi_di_gonfiore} secondi."},
+	# I quattro nodi del calore (R-COS-2148), con i costi della Compressione del nucleo (R-COS-2153: da tarare).
+	{"id": "tocco_innesco", "gruppo": "Tocco", "nome": "Innesco facile", "costi": [3, 5, 8],
+		"effetto": "Il giallo è di {ora} blocchi: il bonus pieno arriva prima."},
+	{"id": "tocco_termostato", "gruppo": "Tocco", "nome": "Termostato", "costi": [3, 5],
+		"effetto": "Il rosso è di {ora} blocchi: più spazio prima del gonfiore."},
+	# Calore trattenuto si compra solo da 94 di metallicita totale (R-COS-2149): la soglia viene dalle pulsazioni delle
+	# stelle massicce, sulla scala della metallicita del gioco (R-COS-930).
+	{"id": "tocco_trattenuto", "gruppo": "Tocco", "nome": "Calore trattenuto", "costi": [3, 5, 8], "soglia_totale": 94.0,
+		"effetto": "Il calore perde un blocco ogni {ora} secondi."},
+	{"id": "tocco_mano", "gruppo": "Tocco", "nome": "Mano pesante", "costi": [3, 5, 8],
+		"effetto": "Ogni swipe riempie {ora} blocchi."},
 	# Negli effetti un evento o una voce si scrive "[voce:nome umano]": a schermo prende il nome che gli da Nomi.voce,
 	# il nome descrittivo, come l'evento a schermo (R-COS-854; A-COS-194, scelta di design "Descrittivo per tutti").
 	# I potenziamenti degli eventi, un nodo per potenziamento, sotto Eventi (R-COS-745). Frequenza e
@@ -66,15 +77,21 @@ const NODI := [
 	{"id": "grumo_ricompensa", "gruppo": "Eventi", "evento": "Grumo di gas in caduta", "nome": "Grumi più grossi",
 		"scala": "frequenza", "effetto": "[voce:Grumo di gas in caduta] più grosso: gas {ora}."},
 	{"id": "grumo_raccolta", "gruppo": "Eventi", "evento": "Grumo di gas in caduta", "nome": "Grumi raccolti",
-		"scala": "raccolta", "effetto": "[voce:Grumo di gas in caduta]: {ora} su dieci arrivano anche senza tocco."},
+		"scala": "raccolta", "effetto": "[voce:Grumo di gas in caduta] arriva anche senza tocco."},
 	{"id": "berillio_frequenza", "gruppo": "Eventi", "evento": "Berillio-8", "nome": "Berillio-8 più frequente",
 		"scala": "frequenza", "effetto": "[voce:Berillio-8] più spesso: attesa {ora}."},
 	{"id": "berillio_raccolta", "gruppo": "Eventi", "evento": "Berillio-8", "nome": "Berillio-8 raccolto",
-		"scala": "raccolta", "effetto": "[voce:Berillio-8]: {ora} su dieci arrivano anche senza tocco."},
+		"scala": "raccolta", "effetto": "[voce:Berillio-8] arriva anche senza tocco."},
 	{"id": "raggio_frequenza", "gruppo": "Eventi", "evento": "Raggio cosmico", "nome": "Raggi più frequenti",
 		"scala": "frequenza", "effetto": "[voce:Raggio cosmico] più spesso: attesa {ora}."},
 	{"id": "raggio_raccolta", "gruppo": "Eventi", "evento": "Raggio cosmico", "nome": "Raggi raccolti",
-		"scala": "raccolta", "effetto": "[voce:Raggio cosmico]: {ora} su dieci arrivano anche senza tocco."},
+		"scala": "raccolta", "effetto": "[voce:Raggio cosmico] arriva anche senza tocco."},
+	# La fortuna del Raggio cosmico (R-COS-2186, R-COS-2187): le sue voci rare non hanno garanzia, e questi due nodi ne
+	# alzano la probabilita. Costi del simulatore (Proposta, R-COS-2200).
+	{"id": "raggio_fortuna", "gruppo": "Eventi", "evento": "Raggio cosmico", "nome": "Raggi fortunati",
+		"scala": "fortuna", "costi": [2, 5, 10, 20, 39], "effetto": "[voce:Raggio cosmico]: una voce rara con probabilità {ora}."},
+	{"id": "raggio_sicuro", "gruppo": "Eventi", "evento": "Raggio cosmico", "nome": "Raggio sicuro",
+		"scala": "sicuro", "costi": [79], "effetto": "[voce:Raggio cosmico] porta ogni volta una voce rara che manca."},
 	# I due nodi del Brillamento di nana rossa (scelta di design del 2026-11-24, Proposta): come quelli di
 	# Berillio-8, l'evento gemello, con gli stessi costi. "dal_capitolo" dice da quale capitolo il nodo
 	# c'e: prima non si vede nella lista e non si compra, per non nominare la nana rossa prima del tempo.
@@ -83,12 +100,12 @@ const NODI := [
 		"effetto": "[voce:Brillamento di nana rossa] più spesso: attesa {ora}."},
 	{"id": "brillamento_raccolta", "gruppo": "Eventi", "evento": "Brillamento di nana rossa", "dal_capitolo": 2,
 		"nome": "Brillamenti raccolti", "scala": "raccolta",
-		"effetto": "[voce:Brillamento di nana rossa]: {ora} su dieci arrivano anche senza tocco."},
+		"effetto": "[voce:Brillamento di nana rossa] arriva anche senza tocco."},
 	# Il nodo del Lampo gamma e onda gravitazionale (R-COS-915, R-COS-918): solo la raccolta automatica, perche il
 	# Lampo compare a ogni kilonova e la sua frequenza non si compra. Dal capitolo 3, con l'evento.
 	{"id": "lampo_raccolta", "gruppo": "Eventi", "evento": "Lampo gamma e onda gravitazionale", "dal_capitolo": 3,
 		"nome": "Lampi raccolti", "scala": "raccolta",
-		"effetto": "[voce:Lampo gamma e onda gravitazionale]: {ora} su dieci arrivano anche senza tocco."},
+		"effetto": "[voce:Lampo gamma e onda gravitazionale] arriva anche senza tocco."},
 	# I due nodi della Galassia nana in arrivo (R-COS-915, R-COS-920): la frequenza e la raccolta automatica, dal
 	# capitolo 4, con la scala dei costi del capitolo 4 (R-COS-1009: B 29,7). "capitolo_dei_costi" dice la scala.
 	{"id": "galassia_nana_frequenza", "gruppo": "Eventi", "evento": "Galassia nana in arrivo", "dal_capitolo": 4,
@@ -96,7 +113,7 @@ const NODI := [
 		"effetto": "[voce:Galassia nana in arrivo] più spesso: attesa {ora}."},
 	{"id": "galassia_nana_raccolta", "gruppo": "Eventi", "evento": "Galassia nana in arrivo", "dal_capitolo": 4,
 		"capitolo_dei_costi": 4, "nome": "Galassie nane raccolte", "scala": "raccolta",
-		"effetto": "[voce:Galassia nana in arrivo]: {ora} su dieci arrivano anche senza tocco."},
+		"effetto": "[voce:Galassia nana in arrivo] arriva anche senza tocco."},
 	# I due nodi della Collisione nel disco di detriti (R-COS-898, R-COS-902): la frequenza e la raccolta automatica, dal
 	# capitolo 5, dopo quelli della Galassia nana, con la scala dei costi del capitolo 5 (R-COS-1009: B 25,9).
 	{"id": "collisione_frequenza", "gruppo": "Eventi", "evento": "Collisione nel disco di detriti", "dal_capitolo": 5,
@@ -104,7 +121,7 @@ const NODI := [
 		"effetto": "[voce:Collisione nel disco di detriti] più spesso: attesa {ora}."},
 	{"id": "collisione_raccolta", "gruppo": "Eventi", "evento": "Collisione nel disco di detriti", "dal_capitolo": 5,
 		"capitolo_dei_costi": 5, "nome": "Collisioni raccolte", "scala": "raccolta",
-		"effetto": "[voce:Collisione nel disco di detriti]: {ora} su dieci arrivano anche senza tocco."},
+		"effetto": "[voce:Collisione nel disco di detriti] arriva anche senza tocco."},
 	# I due nodi dello Sciame di meteore (R-COS-915, R-COS-920): la frequenza e la raccolta automatica, dal capitolo 6, dopo
 	# quelli della Collisione, con la scala dei costi del capitolo 6, che e quella del capitolo 5 (R-COS-1009: B 25,9).
 	{"id": "sciame_frequenza", "gruppo": "Eventi", "evento": "Sciame di meteore", "dal_capitolo": 6,
@@ -112,7 +129,7 @@ const NODI := [
 		"effetto": "[voce:Sciame di meteore] più spesso: attesa {ora}."},
 	{"id": "sciame_raccolta", "gruppo": "Eventi", "evento": "Sciame di meteore", "dal_capitolo": 6,
 		"capitolo_dei_costi": 6, "nome": "Sciami raccolti", "scala": "raccolta",
-		"effetto": "[voce:Sciame di meteore]: {ora} su dieci arrivano anche senza tocco, il primo con [voce:Comete]."},
+		"effetto": "[voce:Sciame di meteore] arriva anche senza tocco."},
 	# I due nodi dello Scontro tra ammassi (R-COS-898, R-COS-902): la frequenza e la raccolta automatica, dal capitolo 7,
 	# dopo quelli dello Sciame, con la scala dei costi del capitolo 7 (R-COS-1009: B 103,4).
 	{"id": "scontro_frequenza", "gruppo": "Eventi", "evento": "Scontro tra ammassi", "dal_capitolo": 7,
@@ -120,7 +137,7 @@ const NODI := [
 		"effetto": "[voce:Scontro tra ammassi] più spesso: attesa {ora}."},
 	{"id": "scontro_raccolta", "gruppo": "Eventi", "evento": "Scontro tra ammassi", "dal_capitolo": 7,
 		"capitolo_dei_costi": 7, "nome": "Scontri raccolti", "scala": "raccolta",
-		"effetto": "[voce:Scontro tra ammassi]: {ora} su dieci arrivano anche senza tocco."},
+		"effetto": "[voce:Scontro tra ammassi] arriva anche senza tocco."},
 	# I nodi di capitolo del capitolo 3 (R-COS-970, R-COS-972, R-COS-973, R-COS-974), in un gruppo con il titolo del
 	# capitolo, dopo Eventi (R-COS-988): ci sono dal capitolo 3. Potenziano lo strumento nuovo del capitolo, il posto
 	# "compagno" e il banco. I livelli e gli effetti sono quelli di R-COS-1001, i costi la scala del capitolo 3
@@ -150,7 +167,7 @@ const NODI := [
 		"effetto": "Il buco nero centrale consuma {ora} buchi neri stellari."},
 	{"id": "spinta_lunga", "gruppo": GRUPPO_DEL_CAPITOLO_4, "dal_capitolo": 4, "nome": "Spinta lunga",
 		"scala": "capitolo", "livelli": 1,
-		"effetto": "La spinta della Fusione con una galassia nana dura due run."},
+		"effetto": "Ogni Fusione con una galassia nana vale il 7,5% in più invece del 5%."},
 	# Gas riciclato (R-COS-1863, R-COS-1866, R-COS-1867): come Esplosioni ricche, per il tratto del capitolo 4, con i
 	# costi extra 30, 59 e 119.
 	{"id": "gas_riciclato", "gruppo": GRUPPO_DEL_CAPITOLO_4, "dal_capitolo": 4, "nome": "Gas riciclato",
@@ -233,31 +250,36 @@ const NODI_DELL_ALBERO := [
 	{"id": "grumo_di_gas_in_caduta", "nome": "Grumo di gas in caduta", "codice": "R-COS-1458", "tipo": "Evento", "genitore": "idrogeno"},
 	{"id": "grumo_frequenza", "nome": "Grumi più frequenti", "codice": "R-COS-1459", "tipo": "Potenziamento", "acquisti": 10, "genitore": "grumo_di_gas_in_caduta"},
 	{"id": "grumo_ricompensa", "nome": "Grumi più grossi", "codice": "R-COS-1460", "tipo": "Potenziamento", "acquisti": 10, "genitore": "grumo_di_gas_in_caduta"},
-	{"id": "grumo_raccolta", "nome": "Grumi raccolti", "codice": "R-COS-1461", "tipo": "Potenziamento", "acquisti": 10, "genitore": "grumo_di_gas_in_caduta"},
+	{"id": "grumo_raccolta", "nome": "Grumi raccolti", "codice": "R-COS-1461", "tipo": "Potenziamento", "genitore": "grumo_di_gas_in_caduta", "metallicita_totale": 40},
 	{"id": "nube_troppo_piccola", "nome": "Nube troppo piccola", "codice": "R-COS-1462", "tipo": "Classe", "genitore": "raffreddamento_del_gas"},
 	{"id": "stelle_di_popolazione_iii", "nome": "Stelle di Popolazione III", "codice": "R-COS-1463", "tipo": "Meccanica", "genitore": "idrogeno", "aperto_dall_inizio": true},
 	{"id": "elio", "nome": "Elio", "codice": "R-COS-1464", "tipo": "Elemento", "genitore": "idrogeno", "aperto_dall_inizio": true},
 	{"id": "tocco_calore", "nome": "Compressione del nucleo", "codice": "R-COS-1465", "tipo": "Potenziamento", "acquisti": 3, "genitore": "elio"},
+	{"id": "tocco_innesco", "nome": "Innesco facile", "codice": "R-COS-2164", "tipo": "Potenziamento", "acquisti": 3, "genitore": "tocco_calore"},
+	{"id": "tocco_termostato", "nome": "Termostato", "codice": "R-COS-2165", "tipo": "Potenziamento", "acquisti": 2, "genitore": "tocco_calore"},
+	{"id": "tocco_mano", "nome": "Mano pesante", "codice": "R-COS-2166", "tipo": "Potenziamento", "acquisti": 3, "genitore": "tocco_calore", "al_massimo": ["tocco_termostato"]},
 	{"id": "berillio_8", "nome": "Berillio-8", "codice": "R-COS-1466", "tipo": "Evento", "genitore": "elio"},
 	{"id": "berillio_frequenza", "nome": "Berillio-8 più frequente", "codice": "R-COS-1467", "tipo": "Potenziamento", "acquisti": 10, "genitore": "berillio_8"},
-	{"id": "berillio_raccolta", "nome": "Berillio-8 raccolto", "codice": "R-COS-1468", "tipo": "Potenziamento", "acquisti": 10, "genitore": "berillio_8"},
+	{"id": "berillio_raccolta", "nome": "Berillio-8 raccolto", "codice": "R-COS-1468", "tipo": "Potenziamento", "genitore": "berillio_8", "metallicita_totale": 40},
 	{"id": "carbonio", "nome": "Carbonio", "codice": "R-COS-1469", "tipo": "Elemento", "genitore": "elio", "aperto_dall_inizio": true},
 	{"id": "ossigeno", "nome": "Ossigeno", "codice": "R-COS-1470", "tipo": "Elemento", "genitore": "carbonio", "si_apre_giocando": true},
 	{"id": "cno", "nome": "Azoto", "codice": "R-COS-1471", "tipo": "Elemento", "acquisti": 5, "genitore": "carbonio"},
-	{"id": "rotazione", "nome": "Rotazione", "codice": "R-COS-1472", "tipo": "Potenziamento", "genitore": "cno", "metallicita_totale": 10},
+	{"id": "rotazione", "nome": "Rotazione", "codice": "R-COS-1472", "tipo": "Potenziamento", "acquisti": 7, "genitore": "cno", "metallicita_totale": 10},
 	{"id": "raggio_cosmico", "nome": "Raggio cosmico", "codice": "R-COS-1473", "tipo": "Evento", "genitore": "supernova_da_collasso", "anche": ["ossigeno"]},
 	{"id": "litio", "nome": "Litio", "codice": "R-COS-1474", "tipo": "Elemento", "genitore": "elio", "aperto_dall_inizio": true},
 	{"id": "berillio", "nome": "Berillio", "codice": "R-COS-1475", "tipo": "Elemento", "genitore": "raggio_cosmico"},
-	{"id": "boro", "nome": "Boro", "codice": "R-COS-1476", "tipo": "Elemento", "genitore": "raggio_cosmico"},
+	{"id": "boro", "nome": "Boro", "codice": "R-COS-1476", "tipo": "Elemento", "genitore": "raggio_cosmico", "anche": ["tocco_calore"]},
 	{"id": "raggio_frequenza", "nome": "Raggi più frequenti", "codice": "R-COS-1477", "tipo": "Potenziamento", "acquisti": 10, "genitore": "raggio_cosmico"},
-	{"id": "raggio_raccolta", "nome": "Raggi raccolti", "codice": "R-COS-1478", "tipo": "Potenziamento", "acquisti": 10, "genitore": "raggio_cosmico"},
+	{"id": "raggio_raccolta", "nome": "Raggi raccolti", "codice": "R-COS-1478", "tipo": "Potenziamento", "genitore": "raggio_cosmico", "metallicita_totale": 40},
+	{"id": "raggio_fortuna", "nome": "Raggi fortunati", "codice": "R-COS-2207", "tipo": "Potenziamento", "acquisti": 5, "genitore": "raggio_cosmico"},
+	{"id": "raggio_sicuro", "nome": "Raggio sicuro", "codice": "R-COS-2208", "tipo": "Potenziamento", "genitore": "raggio_cosmico", "al_massimo": ["raggio_fortuna"], "metallicita_totale": 340},
 	{"id": "venti", "nome": "Venti stellari", "codice": "R-COS-1479", "tipo": "Potenziamento", "acquisti": 3, "genitore": "ferro", "metallicita_totale": 20},
 	{"id": "raffreddamento_del_gas", "nome": "Raffreddamento del gas", "codice": "R-COS-1480", "tipo": "Potenziamento", "genitore": "ossigeno", "metallicita_totale": 40},
 	{"id": "neon", "nome": "Neon", "codice": "R-COS-1481", "tipo": "Elemento", "genitore": "carbonio", "si_apre_giocando": true},
-	{"id": "sodio", "nome": "Sodio", "codice": "R-COS-1482", "tipo": "Elemento", "genitore": "neon"},
-	{"id": "alluminio", "nome": "Alluminio", "codice": "R-COS-1483", "tipo": "Elemento", "genitore": "neon"},
-	{"id": "fosforo", "nome": "Fosforo", "codice": "R-COS-1484", "tipo": "Elemento", "genitore": "neon"},
-	{"id": "cloro", "nome": "Cloro", "codice": "R-COS-1485", "tipo": "Elemento", "genitore": "neon"},
+	{"id": "sodio", "nome": "Sodio", "codice": "R-COS-1482", "tipo": "Elemento", "genitore": "neon", "anche": ["brillamento_di_nana_rossa"]},
+	{"id": "alluminio", "nome": "Alluminio", "codice": "R-COS-1483", "tipo": "Elemento", "genitore": "neon", "anche": ["stella_di_massa_intermedia"]},
+	{"id": "fosforo", "nome": "Fosforo", "codice": "R-COS-1484", "tipo": "Elemento", "genitore": "neon", "anche": ["venti"]},
+	{"id": "cloro", "nome": "Cloro", "codice": "R-COS-1485", "tipo": "Elemento", "genitore": "neon", "anche": ["venti"]},
 	{"id": "arricchimento", "nome": "Arricchimento chimico", "codice": "R-COS-1486", "tipo": "Potenziamento", "acquisti": 6, "genitore": "supernova_da_collasso", "metallicita_totale": 10},
 	{"id": "riga_del_neon", "nome": "Riga del neon", "codice": "R-COS-1487", "tipo": "Meccanica", "genitore": "neon", "anche": ["cno", "stronzio"]},
 	{"id": "rame", "nome": "Rame", "codice": "R-COS-1488", "tipo": "Elemento", "genitore": "riga_del_neon"},
@@ -268,20 +290,21 @@ const NODI_DELL_ALBERO := [
 	{"id": "magnesio", "nome": "Magnesio", "codice": "R-COS-1493", "tipo": "Elemento", "genitore": "neon", "si_apre_giocando": true},
 	{"id": "silicio", "nome": "Silicio", "codice": "R-COS-1494", "tipo": "Elemento", "genitore": "magnesio", "si_apre_giocando": true},
 	{"id": "zolfo", "nome": "Zolfo", "codice": "R-COS-1495", "tipo": "Elemento", "genitore": "silicio"},
-	{"id": "argon", "nome": "Argon", "codice": "R-COS-1496", "tipo": "Elemento", "genitore": "zolfo"},
-	{"id": "calcio", "nome": "Calcio", "codice": "R-COS-1497", "tipo": "Elemento", "genitore": "argon"},
-	{"id": "polvere", "nome": "Polvere", "codice": "R-COS-1498", "tipo": "Apertura", "genitore": "silicio", "metallicita_totale": 1960, "dal_capitolo": 4, "capitolo_dei_costi": 4, "fuori": true},
+	{"id": "argon", "nome": "Argon", "codice": "R-COS-1496", "tipo": "Elemento", "genitore": "zolfo", "anche": ["grumo_di_gas_in_caduta"]},
+	{"id": "calcio", "nome": "Calcio", "codice": "R-COS-1497", "tipo": "Elemento", "genitore": "argon", "anche": ["stella_di_massa_intermedia"]},
+	{"id": "polvere", "nome": "Polvere", "codice": "R-COS-1498", "tipo": "Apertura", "genitore": "silicio", "metallicita_totale": 2400, "dal_capitolo": 4, "capitolo_dei_costi": 4, "fuori": true},
 	{"id": "ferro", "nome": "Ferro", "codice": "R-COS-1499", "tipo": "Elemento", "genitore": "silicio", "si_apre_giocando": true},
-	{"id": "tocco_pulsazione", "nome": "Pulsazione", "codice": "R-COS-1500", "tipo": "Potenziamento", "acquisti": 3, "genitore": "ferro", "metallicita_totale": 94},
+	{"id": "tocco_trattenuto", "nome": "Calore trattenuto", "codice": "R-COS-1500", "tipo": "Potenziamento", "acquisti": 3, "genitore": "ferro", "anche": ["tocco_calore"], "metallicita_totale": 94},
 	{"id": "supernova_da_collasso", "nome": "Supernova da collasso", "codice": "R-COS-1501", "tipo": "Meccanica", "genitore": "ferro", "si_apre_giocando": true},
 	{"id": "stella_di_massa_intermedia", "nome": "Stella di massa intermedia", "codice": "R-COS-1502", "tipo": "Classe", "genitore": "raffreddamento_del_gas"},
-	{"id": "fluoro", "nome": "Fluoro", "codice": "R-COS-1503", "tipo": "Elemento", "genitore": "stella_di_massa_intermedia", "anche": ["cno"]},
+	{"id": "fluoro", "nome": "Fluoro", "codice": "R-COS-1503", "tipo": "Elemento", "genitore": "stella_di_massa_intermedia", "anche": ["cno", "tocco_gas"]},
 	{"id": "nana_bianca_di_carbonio_e_ossigeno", "nome": "Nana bianca di carbonio e ossigeno", "codice": "R-COS-1504", "tipo": "Meccanica", "genitore": "stella_di_massa_intermedia"},
 	{"id": "brillamento_di_nana_rossa", "nome": "Brillamento di nana rossa", "codice": "R-COS-1505", "tipo": "Evento", "genitore": "raffreddamento_del_gas", "dal_capitolo": 2, "capitolo_dei_costi": 2},
 	{"id": "brillamento_frequenza", "nome": "Brillamenti più frequenti", "codice": "R-COS-1506", "tipo": "Potenziamento", "acquisti": 10, "genitore": "brillamento_di_nana_rossa"},
-	{"id": "brillamento_raccolta", "nome": "Brillamenti raccolti", "codice": "R-COS-1507", "tipo": "Potenziamento", "acquisti": 10, "genitore": "brillamento_di_nana_rossa"},
+	{"id": "brillamento_raccolta", "nome": "Brillamenti raccolti", "codice": "R-COS-1507", "tipo": "Potenziamento", "genitore": "brillamento_di_nana_rossa", "metallicita_totale": 40},
 	{"id": "cattura_lenta_di_neutroni", "nome": "Cattura lenta di neutroni", "codice": "R-COS-1508", "tipo": "Meccanica", "genitore": "stella_di_massa_intermedia", "anche": ["ferro"]},
 	{"id": "stronzio", "nome": "Stronzio", "codice": "R-COS-1509", "tipo": "Elemento", "genitore": "cattura_lenta_di_neutroni"},
+	{"id": "cattura_auto", "nome": "Cattura lenta automatica", "codice": "R-COS-2264", "tipo": "Potenziamento", "genitore": "cattura_lenta_di_neutroni", "al_livello": {"rotazione": 3}},
 	{"id": "ittrio", "nome": "Ittrio", "codice": "R-COS-1510", "tipo": "Elemento", "genitore": "stronzio"},
 	{"id": "zirconio", "nome": "Zirconio", "codice": "R-COS-1511", "tipo": "Elemento", "genitore": "ittrio"},
 	{"id": "niobio", "nome": "Niobio", "codice": "R-COS-1512", "tipo": "Elemento", "genitore": "zirconio", "porta": ["zirconio", 1], "capitolo_dei_costi": 4, "fuori": true},
@@ -304,16 +327,17 @@ const NODI_DELL_ALBERO := [
 	{"id": "tallio", "nome": "Tallio", "codice": "R-COS-1529", "tipo": "Elemento", "genitore": "mercurio", "capitolo_dei_costi": 7, "fuori": true},
 	{"id": "piombo", "nome": "Piombo", "codice": "R-COS-1530", "tipo": "Elemento", "genitore": "bario"},
 	{"id": "bismuto", "nome": "Bismuto", "codice": "R-COS-1531", "tipo": "Elemento", "genitore": "piombo", "porta": ["piombo", 1], "capitolo_dei_costi": 4, "fuori": true},
-	{"id": "reset_auto", "nome": "Reset automatico", "codice": "R-COS-1532", "tipo": "Potenziamento", "genitore": "supernova_da_collasso"},
-	{"id": "nichel", "nome": "Nichel", "codice": "R-COS-1533", "tipo": "Elemento", "genitore": "supernova_da_collasso"},
-	{"id": "cobalto", "nome": "Cobalto", "codice": "R-COS-1534", "tipo": "Elemento", "genitore": "nichel"},
-	{"id": "manganese", "nome": "Manganese", "codice": "R-COS-1535", "tipo": "Elemento", "genitore": "cobalto"},
-	{"id": "cromo", "nome": "Cromo", "codice": "R-COS-1536", "tipo": "Elemento", "genitore": "manganese"},
-	{"id": "zinco", "nome": "Zinco", "codice": "R-COS-1537", "tipo": "Elemento", "genitore": "nichel"},
-	{"id": "titanio", "nome": "Titanio", "codice": "R-COS-1538", "tipo": "Elemento", "genitore": "supernova_da_collasso"},
-	{"id": "scandio", "nome": "Scandio", "codice": "R-COS-1539", "tipo": "Elemento", "genitore": "supernova_da_collasso"},
-	{"id": "vanadio", "nome": "Vanadio", "codice": "R-COS-1540", "tipo": "Elemento", "genitore": "supernova_da_collasso"},
-	{"id": "potassio", "nome": "Potassio", "codice": "R-COS-1541", "tipo": "Elemento", "genitore": "supernova_da_collasso"},
+	{"id": "reset_auto", "nome": "Reset automatico", "codice": "R-COS-1532", "tipo": "Potenziamento", "genitore": "supernova_da_collasso", "al_massimo": ["rotazione"]},
+	{"id": "stella_dopo", "nome": "Stella dopo automatica", "codice": "R-COS-2265", "tipo": "Potenziamento", "genitore": "reset_auto"},
+	{"id": "nichel", "nome": "Nichel", "codice": "R-COS-1533", "tipo": "Elemento", "genitore": "supernova_da_collasso", "anche": ["tocco_calore"]},
+	{"id": "cobalto", "nome": "Cobalto", "codice": "R-COS-1534", "tipo": "Elemento", "genitore": "nichel", "anche": ["stella_di_massa_intermedia"]},
+	{"id": "manganese", "nome": "Manganese", "codice": "R-COS-1535", "tipo": "Elemento", "genitore": "cobalto", "anche": ["stella_di_massa_intermedia"]},
+	{"id": "cromo", "nome": "Cromo", "codice": "R-COS-1536", "tipo": "Elemento", "genitore": "manganese", "anche": ["stella_di_massa_intermedia"]},
+	{"id": "zinco", "nome": "Zinco", "codice": "R-COS-1537", "tipo": "Elemento", "genitore": "nichel", "anche": ["stella_di_massa_intermedia"]},
+	{"id": "titanio", "nome": "Titanio", "codice": "R-COS-1538", "tipo": "Elemento", "genitore": "supernova_da_collasso", "anche": ["stella_di_massa_intermedia"]},
+	{"id": "scandio", "nome": "Scandio", "codice": "R-COS-1539", "tipo": "Elemento", "genitore": "supernova_da_collasso", "anche": ["stella_di_massa_intermedia"]},
+	{"id": "vanadio", "nome": "Vanadio", "codice": "R-COS-1540", "tipo": "Elemento", "genitore": "supernova_da_collasso", "anche": ["stella_di_massa_intermedia"]},
+	{"id": "potassio", "nome": "Potassio", "codice": "R-COS-1541", "tipo": "Elemento", "genitore": "supernova_da_collasso", "anche": ["nube_troppo_piccola"]},
 	{"id": "stella_di_neutroni", "nome": "Stella di neutroni", "codice": "R-COS-1542", "tipo": "Meccanica", "genitore": "supernova_da_collasso"},
 	{"id": "stella_molto_massiccia", "nome": "Stella molto massiccia", "codice": "R-COS-1543", "tipo": "Classe", "genitore": "supernova_da_collasso", "metallicita_totale": 40},
 	{"id": "buco_nero_stellare", "nome": "Buco nero stellare", "codice": "R-COS-1544", "tipo": "Meccanica", "genitore": "stella_molto_massiccia"},
@@ -330,7 +354,7 @@ const NODI_DELL_ALBERO := [
 	{"id": "supernova_di_tipo_ia", "nome": "Supernova di tipo Ia", "codice": "R-COS-1554", "tipo": "Ricetta", "genitore": "banco_delle_ricette", "metallicita_totale": 80, "capitolo_dei_costi": 3, "fuori": true},
 	{"id": "kilonova", "nome": "Kilonova", "codice": "R-COS-1555", "tipo": "Ricetta", "genitore": "banco_delle_ricette", "capitolo_dei_costi": 3, "fuori": true},
 	{"id": "lampo_gamma_e_onda_gravitazionale", "nome": "Lampo gamma e onda gravitazionale", "codice": "R-COS-1556", "tipo": "Evento", "genitore": "kilonova", "capitolo_dei_costi": 3, "fuori": true},
-	{"id": "lampo_raccolta", "nome": "Lampi raccolti", "codice": "R-COS-1557", "tipo": "Potenziamento", "acquisti": 10, "genitore": "lampo_gamma_e_onda_gravitazionale", "capitolo_dei_costi": 3, "fuori": true},
+	{"id": "lampo_raccolta", "nome": "Lampi raccolti", "codice": "R-COS-1557", "tipo": "Potenziamento", "genitore": "lampo_gamma_e_onda_gravitazionale", "metallicita_totale": 340, "capitolo_dei_costi": 3, "fuori": true},
 	{"id": "cattura_rapida_di_neutroni", "nome": "Cattura rapida di neutroni", "codice": "R-COS-1558", "tipo": "Meccanica", "genitore": "kilonova", "capitolo_dei_costi": 3, "fuori": true},
 	{"id": "selenio", "nome": "Selenio", "codice": "R-COS-1559", "tipo": "Elemento", "genitore": "cattura_rapida_di_neutroni", "kilonove": 1, "capitolo_dei_costi": 3, "fuori": true},
 	{"id": "bromo", "nome": "Bromo", "codice": "R-COS-1560", "tipo": "Elemento", "genitore": "selenio", "capitolo_dei_costi": 3, "fuori": true},
@@ -360,7 +384,7 @@ const NODI_DELL_ALBERO := [
 	{"id": "torio", "nome": "Torio", "codice": "R-COS-1584", "tipo": "Elemento", "genitore": "oro", "capitolo_dei_costi": 3, "fuori": true},
 	{"id": "uranio", "nome": "Uranio", "codice": "R-COS-1585", "tipo": "Elemento", "genitore": "torio", "capitolo_dei_costi": 3, "fuori": true},
 	{"id": "plutonio", "nome": "Plutonio", "codice": "R-COS-1586", "tipo": "Elemento", "genitore": "uranio", "kilonove": 5, "capitolo_dei_costi": 3, "fuori": true},
-	{"id": "capitolo_4_generazioni_e_galassia", "nome": "Capitolo 4: Generazioni e galassia", "codice": "R-COS-1587", "tipo": "Apertura", "genitore": "kilonova", "metallicita_totale": 570, "capitolo_dei_costi": 3, "fuori": true},
+	{"id": "capitolo_4_generazioni_e_galassia", "nome": "Capitolo 4: Generazioni e galassia", "codice": "R-COS-1587", "tipo": "Apertura", "genitore": "kilonova", "metallicita_totale": 340, "capitolo_dei_costi": 3, "fuori": true},
 	{"id": "censimento_galattico", "nome": "Censimento galattico", "codice": "R-COS-1588", "tipo": "Meccanica", "genitore": "capitolo_4_generazioni_e_galassia", "capitolo_dei_costi": 4, "fuori": true},
 	{"id": "stelle_in_ammassi", "nome": "Stelle in ammassi", "codice": "R-COS-1589", "tipo": "Potenziamento", "acquisti": 3, "genitore": "censimento_galattico", "capitolo_dei_costi": 4, "fuori": true},
 	{"id": "buco_nero_supermassiccio_centrale", "nome": "Buco nero supermassiccio centrale", "codice": "R-COS-1590", "tipo": "Ricetta", "genitore": "capitolo_4_generazioni_e_galassia", "anche": ["buco_nero_stellare"], "capitolo_dei_costi": 4, "fuori": true},
@@ -368,7 +392,7 @@ const NODI_DELL_ALBERO := [
 	{"id": "crescita_per_accrescimento", "nome": "Crescita per accrescimento", "codice": "R-COS-1591", "tipo": "Potenziamento", "acquisti": 3, "genitore": "buco_nero_supermassiccio_centrale", "capitolo_dei_costi": 4, "fuori": true},
 	{"id": "galassia_nana_in_arrivo", "nome": "Galassia nana in arrivo", "codice": "R-COS-1592", "tipo": "Evento", "genitore": "capitolo_4_generazioni_e_galassia", "capitolo_dei_costi": 4, "fuori": true},
 	{"id": "galassia_nana_frequenza", "nome": "Galassie nane più frequenti", "codice": "R-COS-1593", "tipo": "Potenziamento", "acquisti": 10, "genitore": "galassia_nana_in_arrivo", "capitolo_dei_costi": 4, "fuori": true},
-	{"id": "galassia_nana_raccolta", "nome": "Galassie nane raccolte", "codice": "R-COS-1594", "tipo": "Potenziamento", "acquisti": 10, "genitore": "galassia_nana_in_arrivo", "capitolo_dei_costi": 4, "fuori": true},
+	{"id": "galassia_nana_raccolta", "nome": "Galassie nane raccolte", "codice": "R-COS-1594", "tipo": "Potenziamento", "genitore": "galassia_nana_in_arrivo", "metallicita_totale": 2400, "capitolo_dei_costi": 4, "fuori": true},
 	{"id": "fusione_con_una_galassia_nana", "nome": "Fusione con una galassia nana", "codice": "R-COS-1595", "tipo": "Ricetta", "genitore": "galassia_nana_in_arrivo", "capitolo_dei_costi": 4, "fuori": true},
 	{"id": "spinta_lunga", "nome": "Spinta lunga", "codice": "R-COS-1596", "tipo": "Potenziamento", "genitore": "fusione_con_una_galassia_nana", "capitolo_dei_costi": 4, "fuori": true},
 	{"id": "disco_protoplanetario", "nome": "Disco protoplanetario", "codice": "R-COS-1597", "tipo": "Meccanica", "genitore": "polvere", "capitolo_dei_costi": 5, "fuori": true},
@@ -379,14 +403,14 @@ const NODI_DELL_ALBERO := [
 	{"id": "disco_massiccio", "nome": "Disco massiccio", "codice": "R-COS-1871", "tipo": "Potenziamento", "acquisti": 3, "genitore": "disco_protoplanetario", "capitolo_dei_costi": 5, "fuori": true},
 	{"id": "collisione_nel_disco_di_detriti", "nome": "Collisione nel disco di detriti", "codice": "R-COS-1602", "tipo": "Evento", "genitore": "disco_protoplanetario", "capitolo_dei_costi": 5, "fuori": true},
 	{"id": "collisione_frequenza", "nome": "Collisioni più frequenti", "codice": "R-COS-1603", "tipo": "Potenziamento", "acquisti": 10, "genitore": "collisione_nel_disco_di_detriti", "capitolo_dei_costi": 5, "fuori": true},
-	{"id": "collisione_raccolta", "nome": "Collisioni raccolte", "codice": "R-COS-1604", "tipo": "Potenziamento", "acquisti": 10, "genitore": "collisione_nel_disco_di_detriti", "capitolo_dei_costi": 5, "fuori": true},
+	{"id": "collisione_raccolta", "nome": "Collisioni raccolte", "codice": "R-COS-1604", "tipo": "Potenziamento", "genitore": "collisione_nel_disco_di_detriti", "metallicita_totale": 3000, "capitolo_dei_costi": 5, "fuori": true},
 	{"id": "run_del_sole", "nome": "Run del Sole", "codice": "R-COS-1605", "tipo": "Apertura", "genitore": "disco_protoplanetario", "prodotti": ["uranio", "torio"], "voci_di_pianeti": 5, "capitolo_dei_costi": 5, "fuori": true},
 	{"id": "nebulosa_massiccia", "nome": "Nebulosa massiccia", "codice": "R-COS-1606", "tipo": "Potenziamento", "acquisti": 3, "genitore": "run_del_sole", "capitolo_dei_costi": 6, "fuori": true},
 	{"id": "giove_che_migra", "nome": "Giove che migra", "codice": "R-COS-1607", "tipo": "Potenziamento", "acquisti": 3, "genitore": "run_del_sole", "capitolo_dei_costi": 6, "fuori": true},
 	{"id": "polvere_della_zona_fredda", "nome": "Polvere della zona fredda", "codice": "R-COS-1872", "tipo": "Potenziamento", "acquisti": 3, "genitore": "run_del_sole", "capitolo_dei_costi": 6, "fuori": true},
 	{"id": "sciame_di_meteore", "nome": "Sciame di meteore", "codice": "R-COS-1608", "tipo": "Evento", "genitore": "run_del_sole", "capitolo_dei_costi": 6, "fuori": true},
 	{"id": "sciame_frequenza", "nome": "Sciami più frequenti", "codice": "R-COS-1609", "tipo": "Potenziamento", "acquisti": 10, "genitore": "sciame_di_meteore", "capitolo_dei_costi": 6, "fuori": true},
-	{"id": "sciame_raccolta", "nome": "Sciami raccolti", "codice": "R-COS-1610", "tipo": "Potenziamento", "acquisti": 10, "genitore": "sciame_di_meteore", "capitolo_dei_costi": 6, "fuori": true},
+	{"id": "sciame_raccolta", "nome": "Sciami raccolti", "codice": "R-COS-1610", "tipo": "Potenziamento", "genitore": "sciame_di_meteore", "metallicita_totale": 5000, "capitolo_dei_costi": 6, "fuori": true},
 	{"id": "promezio", "nome": "Promezio", "codice": "R-COS-1611", "tipo": "Elemento", "genitore": "run_del_sole", "anche": ["uranio"], "capitolo_dei_costi": 6, "fuori": true},
 	{"id": "radio", "nome": "Radio", "codice": "R-COS-1612", "tipo": "Elemento", "genitore": "run_del_sole", "anche": ["torio"], "capitolo_dei_costi": 6, "fuori": true},
 	{"id": "radon", "nome": "Radon", "codice": "R-COS-1613", "tipo": "Elemento", "genitore": "radio", "capitolo_dei_costi": 6, "fuori": true},
@@ -395,14 +419,14 @@ const NODI_DELL_ALBERO := [
 	{"id": "attinio", "nome": "Attinio", "codice": "R-COS-1616", "tipo": "Elemento", "genitore": "protoattinio", "capitolo_dei_costi": 6, "fuori": true},
 	{"id": "francio", "nome": "Francio", "codice": "R-COS-1617", "tipo": "Elemento", "genitore": "attinio", "capitolo_dei_costi": 6, "fuori": true},
 	{"id": "astato", "nome": "Astato", "codice": "R-COS-1618", "tipo": "Elemento", "genitore": "francio", "capitolo_dei_costi": 6, "fuori": true},
-	{"id": "capitolo_7_oltre_la_galassia", "nome": "Capitolo 7: Oltre la galassia", "codice": "R-COS-1619", "tipo": "Apertura", "genitore": "censimento_galattico", "anche": ["run_del_sole"], "censimento": 8110, "capitolo_dei_costi": 6, "fuori": true},
+	{"id": "capitolo_7_oltre_la_galassia", "nome": "Capitolo 7: Oltre la galassia", "codice": "R-COS-1619", "tipo": "Apertura", "genitore": "censimento_galattico", "anche": ["run_del_sole"], "censimento": 3960, "capitolo_dei_costi": 6, "fuori": true},
 	{"id": "flusso_guidato", "nome": "Flusso guidato", "codice": "R-COS-1620", "tipo": "Potenziamento", "acquisti": 6, "genitore": "capitolo_7_oltre_la_galassia", "capitolo_dei_costi": 7, "fuori": true},
 	{"id": "pozzi_di_materia_oscura", "nome": "Pozzi di materia oscura", "codice": "R-COS-1621", "tipo": "Potenziamento", "acquisti": 6, "genitore": "capitolo_7_oltre_la_galassia", "capitolo_dei_costi": 7, "fuori": true},
 	{"id": "galassie_che_cadono", "nome": "Galassie che cadono", "codice": "R-COS-1622", "tipo": "Potenziamento", "acquisti": 6, "genitore": "capitolo_7_oltre_la_galassia", "capitolo_dei_costi": 7, "fuori": true},
 	{"id": "alone_in_crescita", "nome": "Alone in crescita", "codice": "R-COS-1858", "tipo": "Potenziamento", "acquisti": 6, "genitore": "capitolo_7_oltre_la_galassia", "capitolo_dei_costi": 7, "fuori": true},
 	{"id": "scontro_tra_ammassi", "nome": "Scontro tra ammassi", "codice": "R-COS-1623", "tipo": "Evento", "genitore": "capitolo_7_oltre_la_galassia", "capitolo_dei_costi": 7, "fuori": true},
 	{"id": "scontro_frequenza", "nome": "Scontri più frequenti", "codice": "R-COS-1624", "tipo": "Potenziamento", "acquisti": 10, "genitore": "scontro_tra_ammassi", "capitolo_dei_costi": 7, "fuori": true},
-	{"id": "scontro_raccolta", "nome": "Scontri raccolti", "codice": "R-COS-1625", "tipo": "Potenziamento", "acquisti": 10, "genitore": "scontro_tra_ammassi", "capitolo_dei_costi": 7, "fuori": true},
+	{"id": "scontro_raccolta", "nome": "Scontri raccolti", "codice": "R-COS-1625", "tipo": "Potenziamento", "genitore": "scontro_tra_ammassi", "metallicita_totale": 8000, "capitolo_dei_costi": 7, "fuori": true},
 	{"id": "galassia_ellittica", "nome": "Galassia ellittica", "codice": "R-COS-1626", "tipo": "Ricetta", "genitore": "capitolo_7_oltre_la_galassia", "capitolo_dei_costi": 7, "fuori": true},
 	{"id": "finale_espansione_continua", "nome": "Finale: Espansione continua", "codice": "R-COS-1627", "tipo": "Meccanica", "genitore": "capitolo_7_oltre_la_galassia", "voci": ["Laniakea"], "capitolo_dei_costi": 7, "fuori": true},
 ]
@@ -415,27 +439,27 @@ const NODI_DELL_ALBERO := [
 const PREZZI_IN_ELEMENTI := {
 	"germanio": ["gallio", 22.0],
 	"arsenico": ["germanio", 86.0],
-	"zirconio": ["ittrio", 0.24],
-	"niobio": ["zirconio", 0.6],
-	"molibdeno": ["niobio", 0.034],
-	"tecnezio": ["molibdeno", 0.071],
-	"rutenio": ["tecnezio", 0.0013],
-	"palladio": ["rutenio", 0.025],
-	"cadmio": ["palladio", 0.031],
-	"stagno": ["cadmio", 0.053],
-	"bario": ["zirconio", 0.6],
-	"lantanio": ["bario", 0.57],
-	"cerio": ["lantanio", 0.039],
-	"praseodimio": ["cerio", 0.11],
-	"neodimio": ["praseodimio", 0.011],
-	"itterbio": ["bario", 0.57],
-	"afnio": ["itterbio", 0.02],
-	"tantalio": ["afnio", 0.019],
-	"tungsteno": ["tantalio", 0.0019],
-	"mercurio": ["bario", 0.57],
-	"tallio": ["mercurio", 0.025],
-	"piombo": ["bario", 0.57],
-	"bismuto": ["piombo", 0.46],
+	"zirconio": ["ittrio", 0.25],
+	"niobio": ["zirconio", 0.49],
+	"molibdeno": ["niobio", 0.029],
+	"tecnezio": ["molibdeno", 0.061],
+	"rutenio": ["tecnezio", 0.0012],
+	"palladio": ["rutenio", 0.083],
+	"cadmio": ["palladio", 0.029],
+	"stagno": ["cadmio", 0.045],
+	"bario": ["zirconio", 0.49],
+	"lantanio": ["bario", 0.5],
+	"cerio": ["lantanio", 0.03],
+	"praseodimio": ["cerio", 0.092],
+	"neodimio": ["praseodimio", 0.0094],
+	"itterbio": ["bario", 0.5],
+	"afnio": ["itterbio", 0.022],
+	"tantalio": ["afnio", 0.02],
+	"tungsteno": ["tantalio", 0.002],
+	"mercurio": ["bario", 0.5],
+	"tallio": ["mercurio", 5.8],
+	"piombo": ["bario", 0.5],
+	"bismuto": ["piombo", 3.0],
 	"manganese": ["cobalto", 69.0],
 	"cromo": ["manganese", 110.0],
 }
@@ -454,10 +478,19 @@ const METALLICITA_DEI_CAPITOLI := {3: 521.0, 4: 1572.0, 5: 2132.0, 7: 6384.0}
 ## I nodi degli eventi dei capitoli 1, 2 e 3 usano la B del capitolo 3: i capitoli 1 e 2 insieme danno 40 di
 ## metallicita, e i loro nodi si pagano dal capitolo 3 (R-COS-1009).
 const CAPITOLO_DEI_COSTI_DEGLI_EVENTI := 3
-## I nodi degli eventi hanno dieci livelli (R-COS-1008). La frequenza e i Grumi piu grossi costano da B/4 al livello 1
-## a 4B al livello 10, la raccolta da B/2 a 8B: ogni livello per 16 alla un nono, circa 1,36.
+## La frequenza e i Grumi piu grossi hanno dieci livelli e costano da B/4 al livello 1 a 4B al livello 10: ogni livello
+## per 16 alla un nono, circa 1,36. La raccolta automatica ha un livello solo e costa 4B (R-COS-2179, R-COS-2210). I
+## costi di Raggi fortunati e Raggio sicuro sono scritti nel nodo.
 const LIVELLI_DEI_NODI_DEGLI_EVENTI := 10
-const SCALE_DEGLI_EVENTI := {"frequenza": [0.25, 4.0], "raccolta": [0.5, 8.0]}
+const SCALE_DEGLI_EVENTI := {"frequenza": [0.25, 4.0]}
+const PARTI_DELLA_RACCOLTA := 4
+## La scala della raccolta di prima, a dieci livelli da B/2 a 8B: serve solo a rimborsare i salvataggi vecchi.
+const SCALA_DI_PRIMA_DELLA_RACCOLTA := [0.5, 8.0]
+
+## La fortuna del Raggio cosmico (R-COS-2211, R-COS-2200): la probabilita di una voce rara a ogni Raggio, senza garanzia,
+## e quanto la alza ogni livello di Raggi fortunati. Con Raggio sicuro e certa.
+const PROBABILITA_DEL_RAGGIO := 0.05
+const FORTUNA_PER_LIVELLO := 0.10
 
 
 ## I nodi che si aprivano con la metallicita totale (R-COS-316) sono, con l'albero degli elementi, nodi che si comprano
@@ -512,20 +545,42 @@ var effetti_accesi := true
 var pronti: Array = []
 
 
+## I conti gia fatti che dipendono solo dai livelli comprati ({chiave: risultato}), e i livelli con cui sono stati fatti.
+var _ricordati := {}
+var _livelli_dei_ricordati := 0
+
+
 func livello(id: String) -> int:
 	return livelli.get(id, 0)
 
 
+## Il risultato di "conto", rifatto solo quando cambiano i livelli comprati o l'interruttore degli effetti. Per i conti
+## che passano tutti gli elementi e che la vista chiede piu volte al secondo; il risultato non si modifica. Si guarda
+## l'impronta dei livelli e non chi li ha cambiati, cosi nessuno deve ricordarsi di avvisare.
+func ricorda(chiave: String, conto: Callable) -> Variant:
+	var adesso := hash([livelli, effetti_accesi])
+	if adesso != _livelli_dei_ricordati:
+		_livelli_dei_ricordati = adesso
+		_ricordati.clear()
+	if not _ricordati.has(chiave):
+		_ricordati[chiave] = conto.call()
+	return _ricordati[chiave]
+
+
+## I dati di un nodo di oggi (NODI), o vuoto se non lo e.
 static func dati_del_nodo(id: String) -> Dictionary:
-	for n in NODI:
-		if n["id"] == id:
-			return n
-	return {}
+	if _di_oggi_per_id.is_empty():
+		for n in NODI:
+			_di_oggi_per_id[n["id"]] = n
+	return _di_oggi_per_id.get(id, {})
 
 
 ## I nodi dell'albero degli elementi per id, fatti la prima volta che servono: una variabile statica e una sola per
 ## tutta la classe, come una costante, ma si puo riempire.
 static var _nodi_per_id := {}
+## I nodi di oggi (NODI) per id, e i costi di ogni nodo, che dipendono solo da costanti: fatti anche loro una volta.
+static var _di_oggi_per_id := {}
+static var _costi_per_id := {}
 ## B di ogni capitolo, calcolata una volta (base_dei_costi).
 static var _basi_dei_costi := {}
 
@@ -551,117 +606,6 @@ static func strato_di(id: String) -> String:
 			return n["id"]
 		n = nodo_dell_albero(n.get("genitore", ""))
 	return ""
-
-
-## Il testo dell'effetto di un nodo al livello dato, come lo legge il giocatore prima dei nomi a schermo
-## (Nomi.effetto_del_nodo). In un nodo con piu livelli ogni numero e scritto "{chiave}" e diventa il valore di adesso e,
-## subito dopo, il valore al livello dopo, segnato per la vista che lo scrive tra parentesi e in celeste (R-COS-1667;
-## scelta di design "Solo i numeri"): "produce ×3,38 (×5,06)". Al livello massimo resta il solo valore di adesso.
-## String.format sostituisce ogni "{chiave}" del testo con il valore della chiave nel dizionario; i segni "{1}" dei
-## nomi degli elementi non sono chiavi del dizionario, e restano per Nomi.
-## "base" e l'albero della partita: i numeri si calcolano con gli elementi gia comprati, che li cambiano (lo zolfo
-## l'innesco, il fluoro il gas dei tocchi, il fosforo i venti). Senza, si calcolano sul solo nodo.
-static func effetto_del_nodo(id: String, livello_: int = 0, base: Albero = null) -> String:
-	var valori := {
-		"tocchi_al_secondo": _cifra(RegoleCapitolo1.TAP_AL_SECONDO),
-		"secondi_di_gonfiore": _cifra(Tocco.SECONDI_DI_GONFIORE),
-	}
-	var adesso := numeri_dell_effetto(id, livello_, base)
-	var dopo := numeri_dell_effetto(id, livello_ + 1, base) if livello_ < livello_massimo(id) else {}
-	for chiave in adesso:
-		valori[chiave] = adesso[chiave] + (" " + Nomi.livello_dopo(dopo[chiave]) if dopo.has(chiave) else "")
-	return String(dati_del_nodo(id)["effetto"]).format(valori)
-
-
-## I numeri dell'effetto di un nodo con piu livelli a un livello, per chiave, scritti come li legge il giocatore. Li
-## calcolano le stesse funzioni che usa la partita, su un albero con il solo nodo a quel livello: cosi il testo non
-## ripete i conti e non resta indietro quando cambiano. Al livello 0 il valore e quello senza il nodo (×1, 0 su dieci).
-## Un nodo a un livello solo non ha numeri: il suo testo dice che cosa apre.
-## Con "base", l'albero della partita, il conto parte da una copia di lui con il solo nodo cambiato al livello dato: cosi
-## gli elementi comprati, che cambiano questi numeri, ci sono. Senza, l'albero e vuoto.
-static func numeri_dell_effetto(id: String, l: int, base: Albero = null) -> Dictionary:
-	var a := Albero.new()
-	if base != null:
-		a = Albero.da_dizionario(base.a_dizionario())
-		a.effetti_accesi = base.effetti_accesi
-	a.livelli[id] = l
-	var n := dati_del_nodo(id)
-	if n.has("evento"):
-		match String(n["scala"]):
-			"frequenza":
-				if id == "grumo_ricompensa":
-					return {"ora": NumeroGrande.fattore(a.fattore_grumo())}
-				return {"ora": NumeroGrande.fattore(a.fattore_frequenza(String(n["evento"])))}
-			"raccolta":
-				return {"ora": str(a.livello_della_raccolta(String(n["evento"])))}
-	var disco := a.effetti_del_disco()
-	match id:
-		"cno":
-			return {"ora": NumeroGrande.fattore(a.fattore_cno())}
-		"arricchimento":
-			var somma := 0
-			for x in a.livelli_di_partenza():
-				somma += int(x)
-			return {"ora": str(somma)}
-		"innesco":
-			var per_tap := a.idrogeno_per_tap(RegoleCapitolo1.IDROGENO_PER_TAP)
-			return {"ora": NumeroGrande.fattore(per_tap / RegoleCapitolo1.IDROGENO_PER_TAP),
-				"secondi": _cifra(RegoleCapitolo1.SOGLIA_DI_INNESCO * EffettiDegliElementi.fattore_dell_innesco(a)
-					/ (RegoleCapitolo1.TAP_AL_SECONDO * per_tap))}
-		"venti":
-			# Un minuto di venti con metallicita totale 0 e senza il tetto, che qui non conta: il numero del nodo da solo,
-			# senza il fattore di Esplosioni ricche, che vale in un tratto di metallicita.
-			return {"ora": _cifra(a.venti(1.0, 0.0, INF) / a.fattore_della_resa_dei_nodi(0.0))}
-		"tocco_gas":
-			return {"ora": _cifra(Tocco.SECONDI_DI_GAS[l - 1] * EffettiDegliElementi.fattore_del_gas(a)) if l > 0 else "0"}
-		"tocco_calore":
-			return {"ora": "+%s%%" % _cifra(Tocco.BONUS_DEL_CALORE[l - 1] * 100.0) if l > 0 else "+0%"}
-		"tocco_pulsazione":
-			return {"ora": _cifra(Tocco.SECONDI_DI_PULSAZIONE[l - 1]) if l > 0 else "0"}
-		"accensione_precoce":
-			return {"ora": _cifra(a.soglia_della_nova(Compagno.IDROGENO_PER_NOVA))}
-		"trasferimento_di_massa":
-			return {"ora": NumeroGrande.fattore(a.fattore_del_trasferimento())}
-		"stelle_in_ammassi":
-			return {"ora": NumeroGrande.fattore(a.fattore_delle_stelle_in_ammassi())}
-		"crescita_per_accrescimento":
-			return {"ora": str(a.copie_del_buco_nero_centrale(Banco.COPIE_DEL_BUCO_NERO_CENTRALE))}
-		"esplosioni_ricche":
-			return {"ora": NumeroGrande.fattore(pow(PASSO_DEI_NODI_DI_CAPITOLO, l))}
-		"gas_riciclato":
-			return {"ora": NumeroGrande.fattore(pow(PASSO_DEI_NODI_DI_CAPITOLO, l))}
-		"disco_massiccio":
-			return {"ora": NumeroGrande.fattore(disco.get("disco", 1.0))}
-		"polvere_della_zona_fredda":
-			return {"ora": NumeroGrande.fattore(disco.get("zona_fredda", 1.0))}
-		"linea_della_neve":
-			return {"ora": NumeroGrande.fattore(disco.get("fredda", 1.0))}
-		"accrescimento_di_ciottoli":
-			return {"ora": NumeroGrande.fattore(disco.get("calda", 1.0))}
-		"ambiente_tranquillo":
-			return {"ora": NumeroGrande.fattore(disco.get("gas", 1.0))}
-		"compagna_larga":
-			return {"ora": _cifra(disco.get("compagno", Disco.POLVERE_CON_COMPAGNO) * 100.0) + "%"}
-		"nebulosa_massiccia":
-			return {"ora": NumeroGrande.fattore(disco.get("sole", 1.0))}
-		"giove_che_migra":
-			return {"ora": NumeroGrande.fattore(disco.get("giove", 1.0))}
-		"flusso_guidato":
-			return {"ora": _cifra(Ragnatela.quota_del_filamento(a.livelli) * 100.0) + "%"}
-		"pozzi_di_materia_oscura", "galassie_che_cadono":
-			return {"ora": NumeroGrande.fattore(Ragnatela.cala(l))}
-		"alone_in_crescita":
-			return {"ora": NumeroGrande.fattore(Ragnatela.attrazione_per_i_livelli(a.livelli))}
-	return {}
-
-
-## Un numero come lo scrive un testo: senza decimali se e intero, con la virgola se no (1,5). snappedf arrotonda al
-## centesimo, perche 0,1 x 100 da 10,000000000000002.
-static func _cifra(x: float) -> String:
-	var arrotondato := snappedf(x, 0.01)
-	if arrotondato == floorf(arrotondato):
-		return str(int(arrotondato))
-	return String.num(arrotondato).replace(".", ",")
 
 
 static func livello_massimo(id: String) -> int:
@@ -748,8 +692,16 @@ static func _parti_del_nodo(quanti_livelli: int) -> Array:
 
 ## I costi di tutti i livelli di un nodo, in metallicita spendibile. I nodi con "costi" li hanno scritti; quelli con
 ## "scala" li calcolano come il simulatore, e li arrotondano all'intero piu vicino (R-COS-1002, R-COS-1009), come il
-## simulatore dal passo 7c (A-COS-188).
+## simulatore dal passo 7c (A-COS-188). Si calcolano una volta per nodo, e l'elenco che torna non si modifica.
 static func costi_del_nodo(id: String) -> Array:
+	if not _costi_per_id.has(id):
+		var costi := _calcola_i_costi(id).duplicate()
+		costi.make_read_only()
+		_costi_per_id[id] = costi
+	return _costi_per_id[id]
+
+
+static func _calcola_i_costi(id: String) -> Array:
 	var n := dati_del_nodo(id)
 	if n.is_empty():
 		return _costi_del_nodo_nuovo(id)
@@ -767,16 +719,32 @@ static func costi_del_nodo(id: String) -> Array:
 			# I livelli oltre la scala (la mappa spinta, R-COS-1838) costano 1,5 volte il livello prima.
 			while costi.size() < int(n["livelli"]):
 				costi.append(_al_intero(float(costi[-1]) * COSTO_DAL_QUARTO))
+		"raccolta":
+			# Un livello solo, con la B di prima dell'albero come gli altri nodi degli eventi (R-COS-1648).
+			costi.append(_al_intero(_base_degli_eventi(n) * PARTI_DELLA_RACCOLTA))
 		_:
 			# Gli eventi dei capitoli 1-3 usano la B del capitolo 3; quelli dei capitoli dopo la B del loro (R-COS-1009),
 			# la B di prima dell'albero (R-COS-1648).
-			var b_degli_eventi := base_dei_costi_di_prima(int(n.get("capitolo_dei_costi", CAPITOLO_DEI_COSTI_DEGLI_EVENTI)))
-			var primo: float = SCALE_DEGLI_EVENTI[n["scala"]][0]
-			var ultimo: float = SCALE_DEGLI_EVENTI[n["scala"]][1]
-			var passo := pow(ultimo / primo, 1.0 / (LIVELLI_DEI_NODI_DEGLI_EVENTI - 1))
-			for k in LIVELLI_DEI_NODI_DEGLI_EVENTI:
-				costi.append(int(roundf(b_degli_eventi * primo * pow(passo, k))))
+			costi = _scala_dell_evento(_base_degli_eventi(n), SCALE_DEGLI_EVENTI[n["scala"]])
 	return costi
+
+
+static func _base_degli_eventi(n: Dictionary) -> float:
+	return base_dei_costi_di_prima(int(n.get("capitolo_dei_costi", CAPITOLO_DEI_COSTI_DEGLI_EVENTI)))
+
+
+## I costi dei dieci livelli di un nodo di un evento, dal primo all'ultimo moltiplicatore di B.
+static func _scala_dell_evento(b: float, estremi: Array) -> Array:
+	var passo := pow(float(estremi[1]) / float(estremi[0]), 1.0 / (LIVELLI_DEI_NODI_DEGLI_EVENTI - 1))
+	var costi := []
+	for k in LIVELLI_DEI_NODI_DEGLI_EVENTI:
+		costi.append(int(roundf(b * float(estremi[0]) * pow(passo, k))))
+	return costi
+
+
+## I costi che aveva la raccolta automatica a dieci livelli, per rimborsarla nei salvataggi di prima (R-COS-2185).
+static func costi_di_prima_della_raccolta(id: String) -> Array:
+	return _scala_dell_evento(_base_degli_eventi(dati_del_nodo(id)), SCALA_DI_PRIMA_DELLA_RACCOLTA)
 
 
 ## I costi di un nodo nuovo dell'albero degli elementi (R-COS-1452): i nodi del tronco non si comprano, e non hanno costi
@@ -809,7 +777,7 @@ const CLASSE_DEL_PROCESSO := {"cattura_lenta_di_neutroni": "intermedia", "supern
 	"riga_del_neon": "massiccia"}
 
 
-## La classe di stella che serve al prezzo del nodo (R-COS-1899): quella che fa l'elemento che il nodo chiede. Vuota se il
+## La classe di stella che serve al prezzo del nodo (R-COS-2335): quella che fa l'elemento che il nodo chiede. Vuota se il
 ## nodo non ha un prezzo in elementi.
 static func classe_del_prezzo(id: String) -> String:
 	var prezzo := prezzo_in_elementi(id)
@@ -868,15 +836,7 @@ func azoto(carbonio: float, totale: float) -> float:
 
 ## Vero se c'e almeno un nodo del Tocco: solo allora il tocco sulla stella accesa da qualcosa.
 func ha_nodi_del_tocco() -> bool:
-	return livello("tocco_gas") + livello("tocco_calore") + livello("tocco_pulsazione") > 0
-
-
-func acquisto_automatico() -> bool:
-	return livello("rotazione") > 0
-
-
-func reset_automatico() -> bool:
-	return livello("reset_auto") > 0
+	return livello("tocco_gas") + livello("tocco_calore") > 0
 
 
 ## Per quanto si moltiplica l'attesa tra due comparse dell'evento: circa 0,935 a ogni livello della frequenza
@@ -887,17 +847,17 @@ func fattore_frequenza(evento: String) -> float:
 	return pow(FREQUENZA_PER_LIVELLO, livello(NODI_DEGLI_EVENTI[evento]["frequenza"]))
 
 
-## Il livello della raccolta automatica dell'evento, da 0 a 10 (R-COS-346, R-COS-1008).
-func livello_della_raccolta(evento: String) -> int:
-	return livello(NODI_DEGLI_EVENTI[evento]["raccolta"]) if NODI_DEGLI_EVENTI.has(evento) else 0
+## Vero se c'e il nodo della raccolta automatica dell'evento: allora ogni evento non toccato arriva lo stesso, senza il
+## nodo e perso (R-COS-2176, R-COS-2178).
+func raccoglie(evento: String) -> bool:
+	return NODI_DEGLI_EVENTI.has(evento) and livello(NODI_DEGLI_EVENTI[evento]["raccolta"]) > 0
 
 
-## Vero se la raccolta automatica dell'evento raccoglie l'evento non toccato numero "numero", contato da 0
-## dall'inizio della partita (R-COS-1010): il livello L su dieci ne raccoglie L su dieci, a turno, senza caso. Lo
-## raccoglie quando L per (numero + 1) diviso 10, per difetto, e piu grande di L per numero diviso 10, per difetto.
-func raccoglie(evento: String, numero: int) -> bool:
-	var l := livello_della_raccolta(evento)
-	return (numero + 1) * l / LIVELLI_DEI_NODI_DEGLI_EVENTI > numero * l / LIVELLI_DEI_NODI_DEGLI_EVENTI
+## La probabilita che un Raggio cosmico porti una delle sue voci rare che mancano (R-COS-2186, R-COS-2187).
+func probabilita_del_raggio() -> float:
+	if livello("raggio_sicuro") > 0:
+		return 1.0
+	return minf(1.0, PROBABILITA_DEL_RAGGIO + FORTUNA_PER_LIVELLO * livello("raggio_fortuna"))
 
 
 ## Per quanto si moltiplica l'idrogeno di un Grumo di gas in caduta: il 15% in piu a ogni livello (R-COS-1008).
@@ -939,11 +899,6 @@ func fattore_delle_stelle_in_ammassi() -> float:
 ## meno a ogni livello, almeno una, come nel simulatore (copie_del_buco_nero_centrale).
 func copie_del_buco_nero_centrale(copie: int) -> int:
 	return maxi(1, copie - COPIE_IN_MENO_PER_LIVELLO * livello("crescita_per_accrescimento"))
-
-
-## Spinta lunga (R-COS-977): le run della spinta della Fusione con una galassia nana, una, due con il nodo.
-func run_della_spinta() -> int:
-	return 1 + livello("spinta_lunga")
 
 
 # --- gli effetti dei nodi del capitolo 5 (R-COS-1001) ---

@@ -36,6 +36,7 @@ func prova_dei_numeri() -> void:
 	controlla(vicini(Disco.GRADINO_DEL_MONDO_OCEANICO, float(n["gradino_mondo_oceanico"])), "il gradino del mondo oceanico")
 	controlla(vicini(Disco.GIOVE_CALDO_QUOTA_DEL_GAS, float(n["giove_caldo_quota_gas"])), "la quota del gas del Giove caldo (R-COS-597)")
 	controlla(vicini(Disco.POLVERE_CON_COMPAGNO, float(n["polvere_con_compagno"])), "la polvere con il compagno (R-COS-598)")
+	controlla(vicini(Disco.ESPONENTE_DEI_GRADINI, float(n["esponente_dei_gradini"])), "l'esponente dei gradini che salgono (A-COS-334)")
 	# Le voci comuni e rare del simulatore sono voci del prototipo: dalla 9b-6 anche il Disco di detriti.
 	for v in n["voci_comuni"] + n["voci_rare"]:
 		controlla(not DatiDegliAlbum.VOCI.filter(func(x): return x["nome"] == v).is_empty(),
@@ -73,6 +74,28 @@ func prova_delle_run_del_disco() -> void:
 			controlla(vicini(d.secondo_della_voce[Disco.CALDA], float(r["sec_calda"]), 1e-7), "%s: il secondo del pianeta della zona calda" % nome)
 		if r["fredda"] != "":
 			controlla(vicini(d.secondo_della_voce[Disco.FREDDA], float(r["sec_fredda"]), 1e-7), "%s: il secondo del pianeta della zona fredda" % nome)
+
+
+## I gradini salgono con la metallicita (A-COS-334): sotto la soglia Polvere e alla soglia la massa al secondo e quella di
+## prima, sopra si divide per il rapporto alla potenza dell'esponente; il salvataggio tiene il numero della run.
+func prova_dei_gradini_che_salgono() -> void:
+	var alla_soglia := Disco.new()
+	alla_soglia.prepara(Classi.INTERMEDIA, Capitolo4.SOGLIA_POLVERE, false, {})
+	alla_soglia.livelli[Disco.CALDA] = 10
+	var doppio := Disco.new()
+	doppio.prepara(Classi.INTERMEDIA, Capitolo4.SOGLIA_POLVERE * 2.0, false, {})
+	doppio.livelli[Disco.CALDA] = 10
+	controlla(vicini(alla_soglia.lentezza_dei_nuclei, 1.0), "alla soglia Polvere il nucleo cresce come prima")
+	controlla(vicini(doppio.lentezza_dei_nuclei, pow(2.0, Disco.ESPONENTE_DEI_GRADINI)),
+		"con il doppio della metallicita il nucleo e %s volte piu lento" % pow(2.0, Disco.ESPONENTE_DEI_GRADINI))
+	controlla(vicini(doppio.massa_al_secondo(Disco.CALDA) * doppio.lentezza_dei_nuclei, alla_soglia.massa_al_secondo(Disco.CALDA)),
+		"la massa al secondo si divide per la lentezza")
+	var sotto := Disco.new()
+	sotto.prepara(Classi.INTERMEDIA, Capitolo4.SOGLIA_POLVERE * 0.5, false, {})
+	controlla(vicini(sotto.lentezza_dei_nuclei, 1.0), "sotto la soglia il nucleo non e piu veloce (mai meno di 1)")
+	var letto := Disco.da_dizionario(doppio.a_dizionario())
+	controlla(vicini(letto.lentezza_dei_nuclei, doppio.lentezza_dei_nuclei), "il salvataggio tiene la lentezza dei nuclei")
+	controlla(vicini(Disco.da_dizionario({"attivo": true}).lentezza_dei_nuclei, 1.0), "un salvataggio di prima non rallenta il nucleo")
 
 
 func prova_del_gas_e_del_giove_caldo() -> void:
@@ -208,7 +231,9 @@ func prova_dei_pianeti_al_reset() -> void:
 	controlla(p.disco.attivo and p.disco.classe == Classi.INTERMEDIA, "la run partita a capitolo 5 aperto ha il disco")
 	controlla(vicini(p.disco.polvere_al_secondo, Disco.POLVERE_BASE * 4.0 * p.effetti_tavola["disco"]["polvere"]),
 		"la polvere al secondo della run: quattro volte il numero base alla soglia")
-	# Il giocatore compra le zone e aspetta: il nucleo caldo passa 2, il freddo arriva a 2 con il gas.
+	# Il giocatore compra le zone e aspetta: il nucleo caldo passa 2, il freddo arriva a 2 con il gas. Qui il nucleo corre come
+	# alla soglia Polvere: la prova guarda i pianeti al reset, non i gradini che salgono.
+	p.disco.lentezza_dei_nuclei = 1.0
 	p.disco.polvere_prodotta += 40.0
 	controlla(p.compra_zona(Disco.CALDA) and p.compra_zona(Disco.FREDDA), "con la polvere si comprano le due zone")
 	p.avanza(30.0)
@@ -236,6 +261,7 @@ func prova_del_compagno() -> void:
 	_gioca_fino_all_avviso(p)
 	controlla(vicini(p.disco.polvere_al_secondo, Disco.POLVERE_BASE * 4.0 * Disco.POLVERE_CON_COMPAGNO * p.effetti_tavola["disco"]["polvere"]),
 		"con un resto al posto il disco fa un terzo della polvere (R-COS-598)")
+	p.disco.lentezza_dei_nuclei = 1.0
 	p.disco.livelli[Disco.CALDA] = 1
 	p.avanza(15.0)
 	var r := p.fai_reset()
@@ -247,6 +273,7 @@ func prova_del_compagno() -> void:
 	q.album.aggiungi_copia(Compagno.NANA_CO)
 	q.scegli_compagno(Compagno.NANA_CO)
 	_gioca_fino_all_avviso(q)
+	q.disco.lentezza_dei_nuclei = 1.0
 	q.disco.livelli[Disco.CALDA] = 1
 	q.avanza(15.0)
 	var rq := q.fai_reset()
@@ -286,6 +313,15 @@ func prova_del_salvataggio() -> void:
 	controlla(vicini(di_nuovo.disco.massa[Disco.FREDDA], p.disco.massa[Disco.FREDDA]) and di_nuovo.disco.livelli[Disco.FREDDA] == 1
 		and vicini(di_nuovo.disco.polvere_disponibile(), p.disco.polvere_disponibile()) and di_nuovo.disco.voce == p.disco.voce,
 		"il disco si rilegge com'era: livelli, masse, polvere e pianeti")
+	# Una run in corso salvata prima dei gradini che salgono non ha la lentezza: si rifa dalla metallicita
+	# dell'accensione, e non torna a 1 (la run non cambia regola a meta).
+	var senza_lentezza := p.a_dizionario()
+	senza_lentezza["disco"].erase("lentezza_dei_nuclei")
+	var riletto := Partita.da_dizionario(senza_lentezza)
+	controlla(vicini(riletto.disco.lentezza_dei_nuclei, Disco.lentezza_per(p.metallicita_all_accensione.a_float()))
+		and riletto.disco.lentezza_dei_nuclei > 1.0, "un disco in corso senza la lentezza la rifa dalla metallicita dell'accensione")
+	var guasto := Disco.da_dizionario({"attivo": true, "lentezza_dei_nuclei": 0.0})
+	controlla(guasto.lentezza_dei_nuclei == 1.0, "una lentezza guasta nel file non scende sotto 1")
 	var vecchio := p.a_dizionario()
 	# Un salvataggio di prima della 2.9.0 ha i capitoli 3 e 4 aperti con i loro booleani, e non ha il capitolo 5.
 	vecchio.erase("capitolo_aperto")
@@ -384,8 +420,7 @@ func prova_dell_evento_del_capitolo_5() -> void:
 	var c: Dictionary = caso("capitolo_5/nodi_e_evento/collisione")
 	var d: Dictionary = Eventi.DATI[RicompenseDegliEventi.COLLISIONE]
 	controlla(vicini(d["intervallo"][0], c["attesa"][0]) and vicini(d["intervallo"][1], c["attesa"][1])
-		and vicini(d["a_schermo"], c["a_schermo"]) and vicini(d["allungo"], c["allungo"])
-		and vicini(d["a_schermo_massimo"], c["a_schermo_massimo"]), "i numeri della Collisione sono quelli del simulatore (R-COS-899)")
+		and vicini(d["a_schermo"], c["a_schermo"]), "i numeri della Collisione sono quelli del simulatore (R-COS-899)")
 	controlla(vicini(Disco.SECONDI_DI_POLVERE_DELLA_COLLISIONE, float(c["secondi_di_polvere"])),
 		"la Collisione porta la polvere di 15 secondi, come nel simulatore (R-COS-896)")
 	# Compare a capitolo 5 aperto, con la stella accesa e il gas del disco finito (R-COS-342); prima no.
@@ -424,17 +459,17 @@ func prova_dell_evento_del_capitolo_5() -> void:
 
 
 func prova_della_raccolta_della_collisione() -> void:
-	# Con la raccolta al livello 10 una Collisione che nessuno tocca da lo stesso le voci e la polvere (R-COS-898).
+	# Con il nodo della raccolta una Collisione che nessuno tocca da lo stesso le voci e la polvere (R-COS-898).
 	var p := _al_capitolo_5_acceso()
 	p.disco.avanza(p.disco.gas_che_resta() + 0.5)
-	p.albero.livelli["collisione_raccolta"] = 10
+	p.albero.livelli["collisione_raccolta"] = 1
 	var prima := p.disco.polvere_delle_collisioni
 	p.eventi.stato[RicompenseDegliEventi.COLLISIONE]["visibile"] = true
 	p.eventi.stato[RicompenseDegliEventi.COLLISIONE]["trascorso"] = 100.0
 	p.avanza_eventi(0.1)
 	controlla(p.album.copie_di("Disco di detriti") == 1 and p.disco.polvere_delle_collisioni > prima,
 		"la Collisione raccolta con il nodo da il Disco di detriti e la polvere")
-	# Senza il nodo e un'occasione mancata, che allunga il tempo a schermo (R-COS-647, R-COS-021).
+	# Senza il nodo e un'occasione mancata.
 	var q := _al_capitolo_5_acceso()
 	q.disco.avanza(q.disco.gas_che_resta() + 0.5)
 	q.eventi.stato[RicompenseDegliEventi.COLLISIONE]["visibile"] = true
@@ -442,7 +477,6 @@ func prova_della_raccolta_della_collisione() -> void:
 	q.avanza_eventi(0.1)
 	controlla(q.album.copie_di("Disco di detriti") == 0 and q.album.falliti.get(RicompenseDegliEventi.COLLISIONE, 0) == 1,
 		"senza il nodo la Collisione non toccata e un'occasione mancata")
-	controlla(vicini(Eventi.durata_a_schermo(RicompenseDegliEventi.COLLISIONE, 1), 0.75), "e la prossima resta a schermo 0,75 secondi")
 	# Il nodo della frequenza accorcia l'attesa (R-COS-1008).
 	var a := Albero.new()
 	a.livelli["collisione_frequenza"] = 10
@@ -467,3 +501,21 @@ func prova_dei_nodi_nella_partita() -> void:
 	var di_nuovo := Partita.da_dizionario(p.a_dizionario())
 	controlla(vicini(di_nuovo.disco.massa_in_piu[Disco.FREDDA], 1.25) and vicini(di_nuovo.disco.fine_del_gas, p.disco.fine_del_gas),
 		"gli effetti dei nodi sul disco si salvano con la run")
+
+
+## Con le righe e i nodi del disco le masse arrivano ai milioni: il disegno di un nucleo si ferma alla grandezza di
+## Giove, e i due non coprono la stella, il cuore, ne il compagno a destra in basso.
+func prova_dei_nuclei_che_non_coprono_la_stella() -> void:
+	var prima := 0.0
+	for massa in [0.01, 1.0, 14.5, 95.2, RunDelSole.MASSA_DI_GIOVE]:
+		var r := DiscoNellaScena.raggio_del_nucleo(massa)
+		controlla(r > prima, "il nucleo cresce fino a Giove: %s masse, %s pixel" % [massa, r])
+		prima = r
+	controlla(DiscoNellaScena.raggio_del_nucleo(5.0e6) == prima, "oltre Giove resta uguale")
+	var raggio := 230.0
+	var stella := Vector2(300.0, 600.0)
+	var compagno := stella + Vector2(1.3, 0.55) * raggio
+	controlla(prima < raggio * 0.15, "e piccolo rispetto alla stella: %s" % prima)
+	for dove: Array in [DiscoNellaScena.NUCLEO_CALDO, DiscoNellaScena.NUCLEO_FREDDO]:
+		var p := DiscoNellaScena.punto(stella, raggio, 720.0, dove[0], dove[1])
+		controlla(p.distance_to(compagno) > prima + 40.0, "il nucleo in %s non sta sul compagno in %s" % [p, compagno])

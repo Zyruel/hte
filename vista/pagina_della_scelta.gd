@@ -13,8 +13,7 @@ var _grande: SferaAFacce
 var _accanto := Control.new()
 var _scorri := ScrollContainer.new()
 var _dettaglio := VBoxContainer.new()
-var _fascia := FasciaDiRoccia.new(Stile.C_FOGLIO_DELLE_IMPOSTAZIONI, 17,
-	Stile.MARGINE_SOPRA_NELLA_FASCIA_DELLA_SCELTA, Stile.MARGINE_SOTTO_NELLA_FASCIA_DELLA_SCELTA)
+var _fascia := FasciaDellaLista.new(Stile.MARGINE_SOPRA_NELLA_FASCIA_DELLA_SCELTA, Stile.MARGINE_SOTTO_NELLA_FASCIA_DELLA_SCELTA)
 var asse: AsseDellaScelta
 var bottone := Button.new()
 var compagno: CompagnoNellaScelta

@@ -1,24 +1,25 @@
 class_name ImmagineDellaVoce
 extends SubViewportContainer
-## L'immagine di una voce d'album, in cima alla sua scheda e nelle caselle dell'album (R-GEN-491, R-COS-2061), nello
+## L'immagine di una voce d'album, in cima alla sua scheda e nelle caselle dell'album (R-GEN-567, R-COS-2354), nello
 ## stile Plastico (R-GEN-334): un modello a poligoni piatti costruito in codice dalla sua forma (logica/forme_delle_voci.gd),
 ## come la stella (stella.gd), con la stessa luce finta, la stessa camera a 3/4 e il colore scritto nelle facce.
 ## Niente file di modelli e niente immagini salvate: la forma nasce quando la scheda si apre (R-GEN-407).
 ##
 ## Un SubViewportContainer mostra sullo schermo cio che disegna la sua SubViewport, una piccola finestra 3D a parte.
 ## L'immagine e ferma (R-GEN-409): la finestra si disegna una volta sola e poi non si ridisegna piu (UPDATE_ONCE), e costa come
-## un'immagine piatta (R-GEN-320). Toccata, fa un giro fluido, a ogni fotogramma (R-GEN-461), e si ferma: solo durante
-## il giro la finestra si ridisegna. Con le animazioni ridotte (R-GEN-458) non gira.
+## un'immagine piatta (R-GEN-320). Toccata, si muove a ogni fotogramma (R-GEN-582) e torna ferma: ogni voce fa cio che
+## rappresenta (moti_delle_voci.gd). Solo allora la finestra si ridisegna. Con le animazioni ridotte (R-GEN-458) non si muove
+## niente. Nel codice questo moto si chiama "giro".
 ##
-## Il modello di ogni voce lo fa la funzione della sua famiglia (R-COS-1300), un file per famiglia, con i pezzi comuni
-## in pezzi_delle_immagini.gd (R-GEN-430, scelta di design "Al capitolo 6"): immagini_dei_nuclei.gd (Nucleo),
-## immagini_dei_corpi.gd (Corpo: le stelle piccole, i resti e i pianeti), immagini_dei_gusci.gd (Guscio e nube),
-## immagini_degli_sciami.gd (Sciame), immagini_dei_dischi.gd (Anello e disco), immagini_delle_galassie.gd (Disco di
-## galassia, e i pezzi delle galassie che servono anche alle altre), immagini_dei_disegni_propri.gd (i disegni
-## propri), immagini_delle_reti.gd (Rete: i nodi e i filamenti della ragnatela, dalla sessione 9b-14). Questo file tiene il riquadro della scheda, il giro al tocco e la scelta della famiglia (modello).
+## Il modello di ogni voce lo fa la funzione della sua famiglia, un file per famiglia (R-GEN-430): immagini_dei_nuclei.gd,
+## immagini_dei_destini.gd, immagini_dei_corpi.gd (i pianeti, le lune, il Sole), immagini_dei_sistemi.gd (dischi, fasce,
+## comete), immagini_delle_galassie.gd (la Galassia e la ragnatela). I pezzi comuni sono in scultura.gd.
 
-## Quanto dura il giro al tocco, in secondi.
-const DURATA_DEL_GIRO := 3.0
+## Un giro comincia (vero) o finisce (falso).
+signal giro_cambiato(gira: bool)
+
+## Quanto si aspetta, aperta la scheda, prima di preparare i pezzi del moto, in secondi.
+const DOPO_L_APERTURA := 0.4
 ## Il raggio della cornice: un modello che arriva a questo raggio riempie l'altezza del riquadro.
 const RAGGIO_DELLA_CORNICE := 2.3
 ## L'apertura della camera, in gradi, e di quanto si allarga oltre il necessario per un modello che non ci sta.
@@ -32,31 +33,39 @@ var _modello: Node3D
 var _gira: Node3D
 ## Quanto manca alla fine del giro, in secondi (0: ferma), e il tempo dall'inizio del giro.
 var _resta_del_giro := 0.0
+## Il riquadro per cui la camera e gia a posto: inquadrare rilegge tutti i vertici del modello.
+var _misura_inquadrata := Vector2.ZERO
+## Il moto della voce (moti_delle_voci.gd); nessuno se la voce non ha un'immagine.
+var _moto: MotiDelleVoci
 var _tempo := 0.0
 
 
 func _init(forma: Dictionary) -> void:
 	_forma = forma
 	stretch = true
+	material = FigureDelleVoci.materiale_della_finestra()
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_prepara_la_finestra(_finestra)
 	add_child(_finestra)
-	_metti_il_modello(0.0)
+	_metti_il_modello()
 	# Se il riquadro cambia misura, la finestra si ridisegna una volta alla misura nuova.
 	resized.connect(_sulla_misura_nuova)
 
 
 func _sulla_misura_nuova() -> void:
 	# Durante il giro il modello e girato: l'inquadratura si rifa alla fine, sulla figura ferma.
-	if _resta_del_giro <= 0.0 and size.x > 0.0 and size.y > 0.0:
+	if _resta_del_giro <= 0.0 and size.x > 0.0 and size.y > 0.0 and size != _misura_inquadrata:
 		_inquadra(_finestra, _modello, size)
-	_disegna_ancora()
+		_misura_inquadrata = size
+	if _resta_del_giro <= 0.0:
+		_disegna_ancora()
 
 
 ## La finestra 3D di un'immagine di voce: trasparente, con il suo mondo, la camera a 3/4, e disegnata una volta sola.
 static func _prepara_la_finestra(finestra: SubViewport) -> void:
 	finestra.own_world_3d = true
 	finestra.transparent_bg = true
+	finestra.msaa_3d = Viewport.MSAA_4X
 	finestra.render_target_update_mode = SubViewport.UPDATE_ONCE
 	var camera := Camera3D.new()
 	camera.name = "camera"
@@ -73,8 +82,8 @@ static func _prepara_la_finestra(finestra: SubViewport) -> void:
 
 
 ## Con il modello fermo e il riquadro di questa misura, allarga l'apertura quanto serve perche il soggetto ci stia
-## tutto (il pianeta con la Terra accanto, R-COS-1345, o con le sue due stelle): chi ci sta gia resta com'era, e i pezzi
-## fatti per uscire (PezziDelleImmagini.PUO_USCIRE) non contano.
+## tutto (R-COS-2069): chi ci sta gia resta com'era, e i pezzi fatti per uscire (PezziDelleImmagini.PUO_USCIRE) non
+## contano.
 static func _inquadra(finestra: SubViewport, pezzo: Node3D, misura: Vector2) -> void:
 	var camera: Camera3D = finestra.get_node("camera")
 	var tangente := tan(deg_to_rad(APERTURA / 2.0))
@@ -115,17 +124,28 @@ static func finestra_ferma(forma: Dictionary, pixel: Vector2i) -> SubViewport:
 
 
 ## Un SubViewportContainer, entrando nella scena e ogni volta che torna visibile, rimette da se la sua finestra a
-## disegnare a ogni fotogramma: qui la si rimette com'era, ferma (R-GEN-461), o in giro se sta girando.
+## disegnare a ogni fotogramma: qui la si rimette com'era, ferma (R-GEN-582), o in giro se sta girando.
 func _notification(cosa: int) -> void:
 	if cosa in [NOTIFICATION_ENTER_TREE, NOTIFICATION_VISIBILITY_CHANGED] and is_visible_in_tree():
 		_finestra.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE if _resta_del_giro > 0.0 \
 			else SubViewport.UPDATE_ONCE
+	elif cosa == NOTIFICATION_VISIBILITY_CHANGED and is_inside_tree():
+		_ferma_se_non_si_vede()
+	elif cosa == NOTIFICATION_EXIT_TREE:
+		# La scheda che si rifa toglie l'immagine e la rimette subito, e il moto continua: si guarda a fine fotogramma.
+		_ferma_se_non_si_vede.call_deferred()
 
 
-## L'immagine in cima alla scheda, larga quanto la scheda e senza lastra sotto, sul buio (R-GEN-491). E un bottone:
-## toccato, l'immagine fa un giro. Dentro una lista che scorre il bottone lascia passare il trascinamento
-## (Stile.lascia_scorrere), come le caselle.
-static func nella_scheda(forma: Dictionary) -> Button:
+## Chi non si vede non si muove: riaperta la scheda, l'oggetto e fermo.
+func _ferma_se_non_si_vede() -> void:
+	if _resta_del_giro > 0.0 and not is_visible_in_tree():
+		_finisci_il_giro()
+
+
+## L'immagine in cima alla scheda, larga quanto la scheda e senza lastra sotto, sul buio (R-GEN-567). E un bottone:
+## toccato, l'immagine si muove. Dentro una lista che scorre il bottone lascia passare il trascinamento
+## (Stile.lascia_scorrere), come le caselle. "si_tocca" falso: la sagoma di chi manca, che non si muove mai.
+static func nella_scheda(forma: Dictionary, si_tocca := true) -> Button:
 	var b := Button.new()
 	b.focus_mode = Control.FOCUS_NONE
 	b.custom_minimum_size = Vector2(0, Stile.ALTEZZA_DELL_IMMAGINE_DELLA_VOCE)
@@ -135,18 +155,53 @@ static func nella_scheda(forma: Dictionary) -> Button:
 	var immagine := ImmagineDellaVoce.new(forma)
 	immagine.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	b.add_child(immagine)
-	b.pressed.connect(immagine.fai_un_giro)
+	if si_tocca and not RisparmioEnergetico.accesa(RisparmioEnergetico.ANIMAZIONI_RIDOTTE):
+		immagine._prepara_il_moto()
+		immagine.ready.connect(immagine._prepara_i_pezzi_del_moto, CONNECT_ONE_SHOT)
+	if si_tocca:
+		b.pressed.connect(immagine.fai_un_giro)
 	return b
 
 
-## Un giro al tocco: la finestra si ridisegna a ogni passo per DURATA_DEL_GIRO secondi, poi torna ferma.
+## Il moto al tocco: la finestra si ridisegna a ogni fotogramma per quanto_dura() secondi, poi torna ferma.
 func fai_un_giro() -> void:
 	# Con le animazioni ridotte (R-GEN-458) l'immagine resta ferma.
 	if _resta_del_giro > 0.0 or RisparmioEnergetico.accesa(RisparmioEnergetico.ANIMAZIONI_RIDOTTE):
 		return
-	_resta_del_giro = DURATA_DEL_GIRO
+	_prepara_il_moto()
+	if _moto == null:
+		return
+	_moto.comincia()
+	_resta_del_giro = quanto_dura()
 	_tempo = 0.0
 	_finestra.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
+	giro_cambiato.emit(true)
+
+
+func _prepara_il_moto() -> void:
+	if _moto == null:
+		_moto = MotiDelleVoci.della_forma(_forma, _gira)
+
+
+## I pezzi che si vedono solo durante il moto nascono appena la scheda si e aperta: ne all'apertura ne al tocco si aspetta.
+func _prepara_i_pezzi_del_moto() -> void:
+	if _moto != null:
+		get_tree().create_timer(DOPO_L_APERTURA).timeout.connect(_comincia_se_si_vede)
+
+
+## Una scheda gia chiusa non prepara niente: se si riapre, i pezzi nascono al tocco.
+func _comincia_se_si_vede() -> void:
+	if is_visible_in_tree():
+		_moto.comincia()
+
+
+## Quanti secondi dura il moto al tocco.
+func quanto_dura() -> float:
+	return _moto.durata if _moto != null else 0.0
+
+
+func sta_girando() -> bool:
+	return _resta_del_giro > 0.0
 
 
 func _process(delta: float) -> void:
@@ -154,140 +209,53 @@ func _process(delta: float) -> void:
 		return
 	_resta_del_giro -= delta
 	_tempo += delta
-	var finito := _resta_del_giro <= 0.0
-	var angolo := TAU * clampf(_tempo / DURATA_DEL_GIRO, 0.0, 1.0)
-	if finito:
-		angolo = 0.0
-	if _forma.get("famiglia", "") in ["buco_nero", "guscio"] or _forma.get("pianeta", false) 			or _forma.get("tipo", "") == "binaria_a_raggi_x":
-		# Il disco e i gusci si rifanno girati: il lato chiaro del disco resta dalla parte del gas che viene verso
-		# di noi, e lo spicchio tolto dei gusci resta davanti alla camera. Cambia solo il disegno delle facce.
-		# I pianeti girano su se stessi con lo spicchio davanti, e la luce della loro stella resta dov'e.
-		_metti_il_modello(angolo)
-	elif _gira != null:
-		_gira.rotation.y = angolo
-	if finito:
-		_resta_del_giro = 0.0
-		_sulla_misura_nuova()
+	if _resta_del_giro <= 0.0:
+		_finisci_il_giro()
+	else:
+		_muovi(clampf(_tempo / quanto_dura(), 0.0, 1.0))
+
+
+## La figura a questa parte del suo moto: 0 e 1 sono la figura ferma.
+func _muovi(fatto: float) -> void:
+	if _moto != null:
+		_moto.al_tempo(fatto)
+
+
+func _finisci_il_giro() -> void:
+	_resta_del_giro = 0.0
+	_muovi(0.0)
+	_sulla_misura_nuova()
+	giro_cambiato.emit(false)
 
 
 func _disegna_ancora() -> void:
 	_finestra.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 
-func _metti_il_modello(angolo: float) -> void:
+func _metti_il_modello() -> void:
 	if _modello != null:
 		_finestra.remove_child(_modello)
 		_modello.queue_free()
-	_modello = ImmagineDellaVoce.modello(_forma, angolo)
+	_modello = ImmagineDellaVoce.modello(_forma)
 	_finestra.add_child(_modello)
 	_gira = _modello.get_node_or_null("gira")
+	_misura_inquadrata = Vector2.ZERO
 
 
-## Le famiglie (la chiave "famiglia" della forma) disegnate nel carattere Morbido (R-COS-1675): tutte, scelta di design
-## sul foglio di prova del prompt 104. Una famiglia nuova si aggiunge qui. Una forma con "morbido" vero o falso sceglie
-## da sola: cosi la galleria mostra la stessa voce prima e dopo ("NOME|morbido=no").
-const FAMIGLIE_MORBIDE: Array[String] = ["nucleo", "corpo", "anello_e_disco", "buco_nero", "guscio", "rete",
-	"disco_di_galassia", "sciame", "proprio"]
-
-
-## La forma di una voce: un Node3D con dentro le sue mesh. Se ha una parte che gira, si chiama "gira".
-## "angolo" serve alle famiglie che durante il giro si rifanno (il disco del buco nero, i gusci).
-static func modello(forma: Dictionary, angolo: float = 0.0) -> Node3D:
-	PezziDelleImmagini.morbido = forma.get("morbido", forma.get("famiglia", "") in FAMIGLIE_MORBIDE)
-	var fatto := _modello_della_famiglia(forma, angolo)
-	PezziDelleImmagini.morbido = false
-	return fatto
-
-
-static func _modello_della_famiglia(forma: Dictionary, angolo: float) -> Node3D:
+## La forma di una voce, dalla sua famiglia (R-COS-2359): un Node3D con dentro le sue mesh. La parte che gira si chiama
+## "gira".
+static func modello(forma: Dictionary) -> Node3D:
 	match forma.get("famiglia", ""):
 		"nucleo":
 			return ImmaginiDeiNuclei.nucleo(forma["protoni"], forma["neutroni"])
+		"destino":
+			return ImmaginiDeiDestini.destino(forma["disegno"])
 		"corpo":
-			if forma.get("pianeta", false):
-				return ImmaginiDeiCorpi.pianeta(forma, angolo)
 			return ImmaginiDeiCorpi.corpo(forma)
-		"anello_e_disco":
-			match forma.get("tipo", ""):
-				"anelli":
-					return ImmaginiDeiDischi.anelli_attorno_al_pianeta(forma)
-				"binaria_a_raggi_x":
-					return ImmaginiDeiDischi.binaria_a_raggi_x(angolo)
-				"fascia":
-					return ImmaginiDeiDischi.fascia(forma)
-			return ImmaginiDeiDischi.disco_attorno_alla_stella(forma)
-		"buco_nero":
-			if forma.get("stelle_attorno", false):
-				return ImmaginiDeiDischi.buco_nero_centrale(angolo)
-			if forma.get("collasso_diretto", false):
-				return ImmaginiDeiDischi.collasso_diretto(forma, angolo)
-			if forma.get("evapora", false):
-				return ImmaginiDeiDischi.buco_nero_che_evapora(forma, angolo)
-			return ImmaginiDeiDischi.buco_nero(angolo)
-		"guscio":
-			match forma.get("tipo", "nebulosa"):
-				"nube_molecolare":
-					return ImmaginiDeiGusci.nube_molecolare(angolo)
-				"alone_oscuro":
-					return ImmaginiDeiGusci.alone_oscuro(angolo)
-				"bolle_di_fermi":
-					return ImmaginiDeiGusci.bolle_di_fermi(angolo)
-				"nube_di_oort":
-					return ImmaginiDeiGusci.nube_di_oort(angolo)
-				"eliosfera":
-					return ImmaginiDeiGusci.eliosfera(angolo)
-				"luce_piu_antica":
-					return ImmaginiDeiGusci.luce_piu_antica(angolo, forma)
-				"bolla_che_si_svuota":
-					return ImmaginiDeiGusci.bolla_che_si_svuota(angolo)
-				"resto_di_supernova":
-					return ImmaginiDeiGusci.resto_di_supernova(angolo, forma)
-				"nova":
-					return ImmaginiDeiGusci.nova(angolo)
-				"supernova_ia":
-					return ImmaginiDeiGusci.supernova_ia(angolo)
-				"kilonova":
-					return ImmaginiDeiGusci.kilonova(angolo)
-				"magnetorotazionale":
-					return ImmaginiDeiGusci.magnetorotazionale(angolo)
-				"grumo_in_caduta":
-					return ImmaginiDeiGusci.grumo_in_caduta(angolo)
-			return ImmaginiDeiGusci.nebulosa(angolo)
-		"rete":
-			match forma.get("tipo", ""):
-				"gas_dei_filamenti":
-					return ImmaginiDelleReti.filamento(true)
-				"grande_attrattore":
-					return ImmaginiDelleReti.grande_attrattore()
-				"laniakea":
-					return ImmaginiDelleReti.laniakea()
-				"ammasso_in_collisione":
-					return ImmaginiDelleReti.ammasso_in_collisione()
-			return ImmaginiDelleReti.filamento(false)
-		"disco_di_galassia":
-			return ImmaginiDelleGalassie.disco_di_galassia(forma)
-		"sciame":
-			if forma.get("tipo", "") == "solidi_antichi":
-				return ImmaginiDegliSciami.solidi_antichi()
-			return ImmaginiDegliSciami.sciame(forma)
-		"proprio":
-			match forma.get("disegno", ""):
-				"nana_in_arrivo":
-					return ImmaginiDeiDisegniPropri.nana_in_arrivo()
-				"fusione":
-					return ImmaginiDeiDisegniPropri.fusione()
-				"collisione":
-					return ImmaginiDeiDisegniPropri.collisione()
-				"comete":
-					return ImmaginiDeiDisegniPropri.comete()
-				"sciame_di_meteore":
-					return ImmaginiDeiDisegniPropri.sciame_di_meteore(forma)
-				"raggio_cosmico":
-					return ImmaginiDeiDisegniPropri.raggio_cosmico(forma)
-				"lampo":
-					return ImmaginiDeiDisegniPropri.lampo(forma)
-				"scontro_tra_nodi":
-					# Lo Scontro tra nodi (R-COS-649), come la sua voce a schermo (R-COS-1395): il momento
-					# dell'incontro dei due ammassi della famiglia Rete, uno sull'altro, con il gas acceso nel mezzo.
-					return ImmaginiDelleReti.due_ammassi(0.0)
+		"sistema":
+			return ImmaginiDeiSistemi.sistema(forma["disegno"])
+		"galassia":
+			return ImmaginiDelleGalassie.galassia(forma["disegno"])
+		"capitolo":
+			return SceneDeiCapitoli.modello(forma["disegno"])
 	return Node3D.new()

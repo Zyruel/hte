@@ -1,102 +1,131 @@
 class_name CorrentiDellaDiscesa
 extends Node2D
-## I filoni della discesa (prompt 138, R-COS-1933, R-COS-1934): le correnti di materia dei legami lunghi, con i grani
-## chiari che scorrono. Stanno sopra il fondale e sotto le gallerie, i nodi e i nomi di AlberoDisegnato, in punti della
-## discesa. Ogni filone e un nodo suo: il letto scuro e il corpo si disegnano una volta, i grani li muove uno shader su
-## un nastro lungo la strada, e un filone fuori dallo schermo e nascosto, cosi non costa niente.
-## Con le animazioni ridotte (R-COS-1936) i grani stanno fermi, disegnati insieme al corpo.
+## I filoni della discesa dell'albero (R-COS-1934): le scie di polvere dei legami lunghi, che scorrono dal nodo di partenza a
+## quello d'arrivo, e la polvere da cui comincia ogni filo che se ne stacca (R-COS-2459). Stanno sopra il fondale e sotto i
+## legami e i nodi di AlberoDisegnato, in punti della discesa. Ogni filone e un nastro suo lungo la strada, che lo shader riempie di polvere; fuori dallo schermo e nascosto, cosi non costa
+## niente. Con le animazioni ridotte (R-COS-1936) la polvere sta ferma.
 
 const SHADER := preload("res://vista/correnti_della_discesa.gdshader")
-## I trattini dei grani di un filone, pieno e vuoto a turno, per i filoni pari e dispari.
-const GRANI := [[8.0, 36.0, 2.0, 42.0], [2.0, 20.0, 10.0, 56.0]]
+## Quanto e larga la polvere da ogni lato, in spessori del filone.
+const LARGHEZZA := 1.25
+const VELOCITA := 34.0
+## Quanto e larga la polvere di una diramazione dove e ormai filo, da ogni lato.
+const MEZZA_NEL_FILO := 9.0
+## Quanto si vede un filone che non e ancora arrivato: il suo nodo d'arrivo e chiuso.
+const NON_ANCORA_ARRIVATO := 0.4
 
 var _albero: AlberoDisegnato
 var _filoni: Array[Filone] = []
+## {id del nodo: la polvere da cui comincia il suo filo}.
+var _diramazioni := {}
 
 
-## Un filone solo.
-class Filone extends Node2D:
-	var punti: PackedVector2Array
+## Un nastro di polvere: un filone, o l'inizio di un filo staccato.
+class Filone extends MeshInstance2D:
+	## Quanta strada fa: la sua, e con la coda di chi lo ospita.
 	var lunga := 0.0
-	var spesso := 0.0
-	var colore: Color
-	var disegno: Array
+	var con_la_coda := 0.0
+	## Il riquadro di quello che si vede adesso, e i due tra cui si sceglie.
 	var riquadro: Rect2
-	var grani := MeshInstance2D.new()
+	var riquadro_suo: Rect2
+	var riquadro_con_la_coda: Rect2
+	## Per una diramazione: quanto e lungo il filo che comincia con lei, e da quale filone esce.
+	var di_tutto_il_filo := 0.0
+	var della_scia := -1
 	var materiale := ShaderMaterial.new()
-	## C'e nella mappa (il nodo di partenza e aperto), e il nodo d'arrivo e aperto.
+	## C'e nella mappa: il nodo di partenza del filone e aperto (e, per una diramazione, il suo nodo si vede).
 	var esiste := false
-	var giunto := false
-	var fermi := false
-	## Quanta parte della strada si vede, da 0 a 1: meno di 1 solo mentre un passaggio lo disegna.
-	var parte := 1.0
-
-	func _draw() -> void:
-		var strada := LegamiDellaDiscesa.taglia(punti, parte)
-		if strada.size() < 2:
-			return
-		draw_polyline(strada, Stile.C_CAVITA_DELL_ALBERO, spesso + 12.0, true)
-		draw_polyline(strada, colore if giunto else colore.lerp(Stile.C_CAVITA_DELL_ALBERO, 0.5), spesso, true)
-		if fermi:
-			draw_multiline(LegamiDellaDiscesa.trattini(strada, disegno), colore_dei_grani(), larghezza_dei_grani())
-
-	func colore_dei_grani() -> Color:
-		return Color.WHITE if giunto else colore
-
-	func larghezza_dei_grani() -> float:
-		return maxf(3.2, spesso * 0.42)
 
 
 func _init(albero: AlberoDisegnato) -> void:
 	_albero = albero
-	var i := 0
 	for f in FormaDellAlbero.filoni():
-		var filone := Filone.new()
-		filone.punti = f["punti"]
-		filone.spesso = f["spessore"]
-		filone.colore = f["colore"]
-		filone.disegno = GRANI[i % 2]
-		filone.lunga = lunghezza(filone.punti)
-		filone.riquadro = riquadro_di(filone.punti).grow(filone.spesso + 12.0)
-		filone.materiale.shader = SHADER
-		var d: Array = filone.disegno
-		filone.materiale.set_shader_parameter("disegno", Vector4(d[0], d[1], d[2], d[3]))
-		filone.materiale.set_shader_parameter("mezza_larghezza", filone.larghezza_dei_grani() / 2.0)
-		filone.grani.mesh = nastro(filone.punti, filone.larghezza_dei_grani() / 2.0 + 1.0)
-		filone.grani.material = filone.materiale
-		filone.add_child(filone.grani)
-		filone.visible = false
-		add_child(filone)
+		var mezza: float = f["spessore"] * LARGHEZZA
+		var tutta: PackedVector2Array = f["punti"] + f["coda"]
+		var filone := _nuovo(nastro(tutta, mezza), mezza)
+		filone.lunga = lunghezza(f["punti"])
+		filone.con_la_coda = lunghezza(tutta)
+		filone.riquadro_suo = riquadro_di(f["punti"]).grow(mezza)
+		filone.riquadro_con_la_coda = riquadro_di(tutta).grow(mezza)
 		_filoni.append(filone)
-		i += 1
+	_crea_le_diramazioni()
 
 
-## Mette ogni filone come la partita: c'e da quando il nodo di partenza e aperto (e, per l'uranio, il capitolo 4), ed e
-## attenuato finche il nodo d'arrivo e chiuso. Si ridisegna solo cio che cambia.
+## Vero se un filone c'e: il suo nodo di partenza si vede ed e aperto (e, per l'uranio, il capitolo 4).
+static func c_e(f: Dictionary, albero: AlberoDisegnato) -> bool:
+	var a := albero.partita.albero
+	return f["da"] in albero.visibili and AlberoDegliElementi.aperto(a, f["da"]) \
+		and (f["poi"] == "" or AlberoDegliElementi.aperto(a, f["poi"]))
+
+
+## Mette ogni filone come la partita: c'e da quando il nodo di partenza e aperto, ed e attenuato finche il nodo d'arrivo e
+## chiuso. Chi confluisce in un altro percorre anche la sua coda finche l'altro non c'e.
 func aggiorna() -> void:
 	var a := _albero.partita.albero
-	var fermi := RisparmioEnergetico.accesa(RisparmioEnergetico.ANIMAZIONI_RIDOTTE)
+	var velocita := 0.0 if RisparmioEnergetico.accesa(RisparmioEnergetico.ANIMAZIONI_RIDOTTE) else VELOCITA
 	var dati := FormaDellAlbero.filoni()
 	for i in _filoni.size():
 		var f: Dictionary = dati[i]
 		var filone := _filoni[i]
-		var esiste: bool = f["da"] in _albero.visibili and AlberoDegliElementi.aperto(a, f["da"]) \
-			and (f["poi"] == "" or AlberoDegliElementi.aperto(a, f["poi"]))
-		var giunto := AlberoDegliElementi.aperto(a, f["a"])
-		var parte := _albero.parte_del_filone(i)
-		if giunto != filone.giunto or fermi != filone.fermi or parte != filone.parte or esiste != filone.esiste:
-			filone.queue_redraw()
-		filone.esiste = esiste
-		filone.giunto = giunto
-		filone.fermi = fermi
-		filone.parte = parte
-		filone.grani.visible = not fermi
-		filone.materiale.set_shader_parameter("colore", filone.colore_dei_grani())
-		filone.materiale.set_shader_parameter("fino", filone.lunga * parte)
+		filone.esiste = c_e(f, _albero)
+		filone.materiale.set_shader_parameter("colore",
+			Color(f["colore"], 1.0 if AlberoDegliElementi.aperto(a, f["a"]) else NON_ANCORA_ARRIVATO))
+		filone.materiale.set_shader_parameter("velocita", velocita)
+		var ospitato: bool = f["ospite"] >= 0 and c_e(dati[f["ospite"]], _albero)
+		filone.riquadro = filone.riquadro_suo if ospitato else filone.riquadro_con_la_coda
+		filone.materiale.set_shader_parameter("fino",
+			(filone.lunga if ospitato else filone.con_la_coda) * _albero.parte_del_filone(i))
+	for id: String in _diramazioni:
+		var polvere: Filone = _diramazioni[id]
+		var scia: Dictionary = dati[polvere.della_scia]
+		polvere.esiste = id in _albero.visibili and c_e(scia, _albero)
+		polvere.materiale.set_shader_parameter("colore",
+			Color(scia["colore"], 1.0 if _albero.acceso(id) else NON_ANCORA_ARRIVATO))
+		polvere.materiale.set_shader_parameter("velocita", velocita)
+	ridisegna(_diramazioni.keys())
 	_nascondi_i_lontani()
 
 
 var _in_vista := Rect2()
+
+
+## Quanta se ne vede mentre il filo cresce, per i nodi che si stanno animando.
+func ridisegna(ids: Array) -> void:
+	for id: String in ids:
+		if _diramazioni.has(id):
+			var polvere: Filone = _diramazioni[id]
+			polvere.materiale.set_shader_parameter("fino",
+				minf(polvere.lunga, polvere.di_tutto_il_filo * _albero.parte_della_linea(id)))
+
+
+## La polvere sopra l'inizio di ogni filo che si stacca: parte larga come la scia e si stringe dentro il filo.
+func _crea_le_diramazioni() -> void:
+	for id: String in FormaDellAlbero.STACCHI:
+		var i := FormaDellAlbero.filone_dello_stacco(id)
+		var strada := LegamiDellaDiscesa.strada_del_filo(id)
+		var di_tutto := lunghezza(strada)
+		var pezzo := LegamiDellaDiscesa.taglia(strada, LegamiDellaDiscesa.quanto_sfuma(id) / di_tutto)
+		var mezza: float = FormaDellAlbero.filoni()[i]["spessore"] * LARGHEZZA
+		var polvere := _nuovo(nastro(pezzo, mezza, MEZZA_NEL_FILO), mezza)
+		polvere.lunga = lunghezza(pezzo)
+		polvere.di_tutto_il_filo = di_tutto
+		polvere.della_scia = i
+		polvere.riquadro = riquadro_di(pezzo).grow(mezza)
+		polvere.materiale.set_shader_parameter("muore_da", polvere.lunga * 0.65)
+		polvere.materiale.set_shader_parameter("muore_a", polvere.lunga)
+		_diramazioni[id] = polvere
+
+
+## Un nastro di polvere nella mappa, ancora nascosto.
+func _nuovo(mesh: ArrayMesh, mezza: float) -> Filone:
+	var filone := Filone.new()
+	filone.materiale.shader = SHADER
+	filone.materiale.set_shader_parameter("mezza_larghezza", mezza)
+	filone.material = filone.materiale
+	filone.mesh = mesh
+	filone.visible = false
+	add_child(filone)
+	return filone
 
 
 ## Quali filoni si vedono: quelli che ci sono e toccano il rettangolo della discesa che e a schermo.
@@ -106,7 +135,7 @@ func in_vista(rettangolo: Rect2) -> void:
 
 
 func _nascondi_i_lontani() -> void:
-	for filone in _filoni:
+	for filone: Filone in _filoni + _diramazioni.values():
 		filone.visible = filone.esiste and (not _in_vista.has_area() or _in_vista.intersects(filone.riquadro))
 
 
@@ -129,10 +158,10 @@ static func riquadro_di(punti: PackedVector2Array) -> Rect2:
 	return r
 
 
-## Un nastro largo 2 "mezza" lungo una linea spezzata, per lo shader dei grani: ogni vertice sa quanta strada c'e
+## Un nastro largo 2 "mezza" lungo una linea spezzata, per lo shader della polvere: ogni vertice sa quanta strada c'e
 ## dall'inizio (UV.x) e quanto e lontano dall'asse (UV.y). In Godot le UV sono due numeri che ogni vertice porta con se,
 ## e la scheda grafica li calcola per ogni punto in mezzo.
-static func nastro(punti: PackedVector2Array, mezza: float) -> ArrayMesh:
+static func nastro(punti: PackedVector2Array, mezza: float, mezza_in_fondo := -1.0) -> ArrayMesh:
 	var strada := PackedVector2Array([punti[0]])
 	for p in punti:
 		if p.distance_to(strada[-1]) > 0.01:
@@ -140,6 +169,7 @@ static func nastro(punti: PackedVector2Array, mezza: float) -> ArrayMesh:
 	var vertici := PackedVector2Array()
 	var uv := PackedVector2Array()
 	var fatta := 0.0
+	var di_tutta := lunghezza(strada)
 	for i in strada.size():
 		var verso := Vector2.ZERO
 		if i > 0:
@@ -147,7 +177,9 @@ static func nastro(punti: PackedVector2Array, mezza: float) -> ArrayMesh:
 			fatta += strada[i].distance_to(strada[i - 1])
 		if i + 1 < strada.size():
 			verso += (strada[i + 1] - strada[i]).normalized()
-		var lato := verso.normalized().orthogonal() * mezza
+		# Se si stringe, la UV resta quella: la polvere si addensa invece di essere tagliata.
+		var larga := mezza if mezza_in_fondo < 0.0 else lerpf(mezza, mezza_in_fondo, fatta / di_tutta)
+		var lato := verso.normalized().orthogonal() * larga
 		vertici.append(strada[i] + lato)
 		uv.append(Vector2(fatta, mezza))
 		vertici.append(strada[i] - lato)

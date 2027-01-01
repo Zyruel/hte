@@ -59,7 +59,7 @@ static func elementi_in_ordine() -> Array:
 
 static var _elementi_in_ordine: Array = []
 
-# --- le classi (R-COS-222, R-COS-363): la produzione, la quota di metallicita e la fascia di massa di
+# --- le classi (R-COS-2456, R-COS-363): la produzione, la quota di metallicita e la fascia di massa di
 # ogni classe stanno in classi.gd, dal capitolo 2 (prompt 75) ---
 
 # --- fine vita e metallicita (R-COS-549, R-COS-359) ---
@@ -89,7 +89,7 @@ const OSSIGENO_ESPULSO := [0.45, 0.773, 1.38, 2.11, 2.79, 4.81, 8.38]
 ## La metallicita totale a cui la stella arriva alla massa piu grande della fascia (segnaposto).
 const TOTALE_ALLA_MASSA_PIU_GRANDE := 2000.0
 
-# --- guadagno offline (R-COS-551, R-GEN-319) ---
+# --- guadagno offline (R-COS-2286, R-GEN-319) ---
 ## Il fattore viene dagli strati aperti dell'album Isotopi: e in dati_degli_album.gd.
 ## Le ore che contano di un'assenza (R-COS-987, R-COS-1015): 2, piu 0,023 per ogni copia della Nana rossa nell'album,
 ## fino a 24. Fino alla 2.4.0 erano 0,021 per copia: il passo 7c del simulatore le ha ritarate insieme alle soglie

@@ -36,7 +36,7 @@ func _rimetti_le_pause(prima: Array) -> void:
 	OS.low_processor_usage_mode_sleep_usec = prima[1]
 
 
-## I dati che sono un numero (R-GEN-493) si dividono davvero dal resto della loro frase: un inizio scritto a mano che
+## I dati che sono un numero (R-GEN-569) si dividono davvero dal resto della loro frase: un inizio scritto a mano che
 ## non combacia con il valore, o un campo che la voce non ha, si vede qui e non a schermo.
 func prova_che_i_numeri_dei_dati_si_dividano() -> void:
 	var rotti := []
@@ -68,7 +68,7 @@ func prova_che_i_numeri_dei_dati_si_dividano() -> void:
 
 
 ## Il soggetto di nessuna figura ferma esce dal suo riquadro, in un album, in cima a una scheda e nei riquadri quadrati
-## della pagina di fine run (R-COS-1345, R-COS-2061): il pianeta con la Terra accanto si rimpicciolisce quanto basta. La
+## della pagina di fine run (R-COS-2364, R-COS-2354): il pianeta con la Terra accanto si rimpicciolisce quanto basta. La
 ## scheda si prova alla larghezza piu stretta, quella della scala a 130 per cento. Cio che arriva da fuori
 ## (PezziDelleImmagini.PUO_USCIRE) esce, e per lui il soggetto non si rimpicciolisce. Le palline ripetute (MultiMesh)
 ## non si contano: senza schermo Godot non dice dove stanno.
@@ -81,7 +81,7 @@ func prova_che_nessuna_figura_esca_dal_suo_riquadro() -> void:
 		if forma.is_empty():
 			continue
 		quante += 1
-		for misura: Vector2 in [Stile.FIGURA_OTTENUTA, Stile.FIGURA_CHE_MANCA]:
+		for misura: Vector2 in [Vector2.ONE * Stile.FIGURA_NELL_ALBUM, Vector2.ONE * Stile.FIGURA_DI_UN_ISOTOPO]:
 			var finestra := ImmagineDellaVoce.finestra_ferma(forma, Vector2i(misura))
 			_controlla_che_stia_dentro(finestra, misura, "%s nell'album" % v["nome"], fuori)
 			finestra.free()
@@ -100,7 +100,7 @@ func prova_che_nessuna_figura_esca_dal_suo_riquadro() -> void:
 		fuori.size(), fuori.slice(0, 8)])
 	var rimpiccioliti := []
 	for nome in ["Grumo di gas in caduta", "Raggio cosmico", "Sciame di meteore", "Pianeta errante", "Eliosfera"]:
-		for misura: Vector2 in [Stile.FIGURA_CHE_MANCA, scheda, Vector2(440, 440)]:
+		for misura: Vector2 in [Vector2.ONE * Stile.FIGURA_DI_UN_ISOTOPO, scheda, Vector2(440, 440)]:
 			var finestra := ImmagineDellaVoce.finestra_ferma(FormeDelleVoci.della_voce(nome), Vector2i(misura))
 			for camera in finestra.get_children():
 				if camera is Camera3D and not is_equal_approx(camera.fov, ImmagineDellaVoce.APERTURA):
@@ -112,9 +112,9 @@ func prova_che_nessuna_figura_esca_dal_suo_riquadro() -> void:
 	prove.root.add_child(girata)
 	girata.size = Vector2(200, 150)
 	girata.fai_un_giro()
-	girata._process(ImmagineDellaVoce.DURATA_DEL_GIRO / 4.0)
+	girata._process(girata.quanto_dura() / 4.0)
 	girata.size = Vector2(190, 150)
-	girata._process(ImmagineDellaVoce.DURATA_DEL_GIRO)
+	girata._process(girata.quanto_dura())
 	var ferma := ImmagineDellaVoce.finestra_ferma(FormeDelleVoci.della_voce("Pianeta attorno a una pulsar"),
 		Vector2i(190, 150))
 	var aperture := [(girata._finestra.get_node("camera") as Camera3D).fov, (ferma.get_node("camera") as Camera3D).fov]
@@ -124,7 +124,7 @@ func prova_che_nessuna_figura_esca_dal_suo_riquadro() -> void:
 	girata.free()
 
 
-## Un album con un bonus ne dice il valore (R-COS-2057): Pianeti il peso di quattro elementi nella Tavola, che vale subito
+## Un album con un bonus ne dice il valore (R-COS-2350): Pianeti il peso di quattro elementi nella Tavola, che vale subito
 ## (R-COS-332), la Ragnatela cosmica quanto pesa ogni stella nel censimento, dalla run dopo (R-COS-623). Il Sistema Solare
 ## non ha ancora un valore (R-COS-329) e non ne dice uno.
 func prova_che_il_bonus_di_un_album_si_dica() -> void:
@@ -139,8 +139,7 @@ func prova_che_il_bonus_di_un_album_si_dica() -> void:
 		"il bonus della Ragnatela cosmica: " + ragnatela)
 	controlla(TestiDelleSchede.bonus_in_breve(p, "Sistema Solare") == "", "il Sistema Solare non ha un valore da dire")
 	for album in ["Isotopi", "Destini stellari", "Pianeti", "Galassia", "Ragnatela cosmica"]:
-		controlla(TestiDelleSchede.bonus_in_breve(p, album) != "" and TestiDelleSchede.SPIEGA_IL_BONUS.has(album),
-			"%s ha il valore del bonus e la sua spiegazione" % album)
+		controlla(TestiDelleSchede.bonus_in_breve(p, album) != "", "%s ha il valore del bonus" % album)
 
 
 ## Gli elementi citati nella frase di come e arrivata una voce e nella riga di quando vale l'effetto di un elemento sono
@@ -159,7 +158,7 @@ func prova_che_le_frasi_della_scheda_passino_dai_nomi() -> void:
 	controlla(quando.begins_with("Accesa") and Nomi.nel_testo(quando) == quando, "la riga del litio nomina l'elio: " + quando)
 
 
-## I tentativi a vuoto di una voce che manca sono pietre, una per tentativo, piene quelle fatte (R-GEN-498).
+## I tentativi a vuoto di una voce che manca sono pietre, una per tentativo, piene quelle fatte (R-GEN-570).
 func prova_che_i_tentativi_siano_pietre() -> void:
 	var p := Partita.new()
 	var scheda := SchedaDellaVoce.new(p)
@@ -176,27 +175,27 @@ func prova_che_i_tentativi_siano_pietre() -> void:
 
 
 ## Un album chiuso dice la sua grandezza, il nome e quando si apre, ha la sua figura spenta e non si tocca
-## (R-COS-2073): la scala dal piccolo al grande si legge fin dal primo capitolo.
+## (R-COS-2352): la scala dal piccolo al grande si legge fin dal primo capitolo.
 func prova_che_un_album_chiuso_dica_la_sua_grandezza() -> void:
 	var p := Partita.new()
 	var s := SchermataAlbum.new(p)
 	prove.root.add_child(s)
 	s.aggiorna()
 	await _aspetta()
-	var chiusi := TestiDelleSchede.DAL_PIU_PICCOLO.filter(func(c): return not p.album.aperto(c[0]))
+	var chiusi := TestiDelleSchede.DAL_PIU_PICCOLO.filter(func(c): return not p.album.aperto(c))
 	controlla(chiusi.size() >= 5, "in una partita nuova quasi tutti gli album sono chiusi: %d" % chiusi.size())
-	for coppia in chiusi:
-		var banda := s.corpo.find_child(coppia[0], true, false)
+	for nome_dell_album: String in chiusi:
+		var banda := s.corpo.find_child(nome_dell_album, true, false)
 		var scritte := banda.find_children("*", "Control", true, false).filter(func(n): return "text" in n).map(
 			func(n): return String(n.text))
-		var quando: String = DatiDegliAlbum.ALBUM.filter(func(a): return a["nome"] == coppia[0])[0]["si_apre"]
-		controlla(scritte == [coppia[1], coppia[0], quando], "%s chiuso dice grandezza, nome e quando: %s" % [coppia[0], scritte])
+		var quando: String = DatiDegliAlbum.ALBUM.filter(func(a): return a["nome"] == nome_dell_album)[0]["si_apre"]
+		controlla(scritte == [nome_dell_album, quando], "%s chiuso dice il nome e quando: %s" % [nome_dell_album, scritte])
 		var disegno := banda.find_child("Disegno", true, false) as Control
 		controlla(disegno != null and disegno.get_meta("spento") and banda.find_children("*", "Button", true, false).is_empty(),
-			"%s chiuso ha la figura spenta e non si tocca" % coppia[0])
+			"%s chiuso ha la figura spenta e non si tocca" % nome_dell_album)
 		if disegno is TextureRect:
 			controlla(disegno.material == FigureDelleVoci.materiale_spento(Stile.C_FIGURA_SPENTA),
-				"la figura di %s e nel colore spento" % coppia[0])
+				"la figura di %s e nel colore spento" % nome_dell_album)
 	s.free()
 
 
@@ -231,10 +230,10 @@ func _fin_dove_arriva(nodo: Node, verso_la_camera: Transform3D, tangente: float)
 	return arriva
 
 
-## I blocchi sul buio di una scheda senza niente dentro: R-GEN-491 non ne vuole.
+## I blocchi sul buio di una scheda senza niente dentro: R-GEN-567 non ne vuole.
 func _blocchi_vuoti(s: SchedaDellaVoce) -> int:
 	return s._colonna.get_children().filter(func(b):
-		return not b is FasciaDiRoccia and b.get_child(0).get_child_count() == 0).size()
+		return not b is FasciaDellaLista and b.get_child(0).get_child_count() == 0).size()
 
 
 ## I bottoni e le scritte di una schermata che stanno fuori dalla lista che scorre.
@@ -284,19 +283,13 @@ func _elenco_album_e_ritorno(quanto: float) -> void:
 	await _aspetta()
 	var nell_elenco := s._scorri.scroll_vertical
 	controlla(_fermi_in_testa(s, "Control").any(func(n):
-		return n is TestoConTasselli and n.text == "Dal più piccolo al più grande"),
+		return n is TestoConTasselli and n.text == "Album"),
 		"la testa dell'elenco resta in alto mentre si scorre (%s)" % quanto)
 	(bande[0] as Button).pressed.emit()
 	await _aspetta()
 	controlla(s.album_aperto == "Isotopi" and s.voce_aperta == "" and s._scorri.scroll_vertical == 0,
 		"la prima banda apre gli Isotopi, in cima (%s)" % quanto)
 	_controlla_il_posto(s, "album", quanto)
-	# Le figure si disegnano poche per volta, e solo vicino a cio che si vede.
-	var caselle := s.corpo.find_children("*", "Button", true, false).size()
-	for i in 20:
-		await prove.process_frame
-	controlla(s._figure.conto()[0] > 0 and s._figure.conto()[0] < caselle,
-		"si disegnano solo le figure vicine (%s): %d di %d" % [quanto, s._figure.conto()[0], caselle])
 	s.scorri_a(600)
 	await _aspetta()
 	var punto := s._scorri.scroll_vertical
@@ -317,14 +310,22 @@ func _elenco_album_e_ritorno(quanto: float) -> void:
 		"l'elenco e dove lo si era lasciato (%s): %d, era %d" % [quanto, s._scorri.scroll_vertical, nell_elenco])
 	controlla(not s.indietro(), "sull'elenco il gesto indietro non e dell'album")
 	var rimaste := s._figure.conto()
-	controlla(rimaste[0] + rimaste[1] <= ElencoDegliAlbum.DISEGNI.size(),
+	controlla(rimaste[0] + rimaste[1] <= ElencoDegliAlbum.DISEGNI.size() + ElencoDegliAlbum.VOCI.size(),
 		"lasciato l'album le figure si buttano, e restano quelle delle bande (%s): %s" % [quanto, rimaste])
 	# Gli altri album: tutti larghi come lo schermo, con le caselle da toccare.
-	for coppia in TestiDelleSchede.DAL_PIU_PICCOLO:
-		s.album_aperto = coppia[0]
+	for nome_dell_album: String in TestiDelleSchede.DAL_PIU_PICCOLO:
+		s.album_aperto = nome_dell_album
 		s.aggiorna()
 		await _aspetta()
-		_controlla_il_posto(s, coppia[0], quanto)
+		_controlla_il_posto(s, nome_dell_album, quanto)
+		if nome_dell_album == "Sistema Solare":
+			# Le figure si disegnano poche per volta, e solo vicino a cio che si vede.
+			var prima := s._figure.conto()
+			for i in 20:
+				await prove.process_frame
+			var dopo := s._figure.conto()
+			controlla(dopo[0] > 0 and dopo[0] >= prima[0] and dopo[1] > 0,
+				"si disegnano solo le figure vicine (%s): %d, altre %d aspettano" % [quanto, dopo[0], dopo[1]])
 	s.free()
 
 
@@ -338,10 +339,9 @@ func _le_schede_sullo_schermo(quanto: float) -> void:
 		await _aspetta()
 		_controlla_il_posto(s, coppia[1], quanto)
 		if coppia[1] == "Pulsar":
-			# R-GEN-493: i numeri stanno due per riga; a 130 per cento uno puo prendere la riga intera.
-			var celle := s._scheda.find_children("*", "HFlowContainer", true, false)[0].get_children()
-			controlla(celle.size() >= 2 and (quanto > 1.0 or celle[0].position.y == celle[1].position.y),
-				"i numeri della Pulsar stanno due per riga (%s): %s e %s" % [quanto, celle[0].position, celle[1].position])
+			var numeri := s._scheda.find_children("*", "", true, false).filter(
+				func(n): return n is TestoConTasselli and n.theme_type_variation == "NumeroDelDato" and n.text != "")
+			controlla(numeri.size() >= 2, "i numeri della Pulsar sono in grande (R-GEN-569): %d" % numeri.size())
 	s.free()
 	var t := SchermataTavola.new(p)
 	prove.root.add_child(t)
@@ -349,12 +349,6 @@ func _le_schede_sullo_schermo(quanto: float) -> void:
 		t.apri_la_scheda(elemento)
 		await _aspetta()
 		_controlla_il_posto(t, elemento, quanto)
-		# Un numero rimasto da solo sulla sua riga sta al centro, come tutto il resto della scheda.
-		var fila: HFlowContainer = t._scorri_scheda.find_children("*", "HFlowContainer", true, false)[0]
-		var ultima: Control = fila.get_child(fila.get_child_count() - 1)
-		var sola := fila.get_children().all(func(c): return c == ultima or c.position.y < ultima.position.y)
-		controlla(sola and absf(ultima.position.x + ultima.size.x / 2.0 - fila.size.x / 2.0) <= 1.0,
-			"l'ultimo numero di %s, da solo, sta al centro (%s): %s in %d" % [elemento, quanto, ultima.position, fila.size.x])
 	t.free()
 
 
@@ -371,7 +365,7 @@ func _controlla_il_posto(s: Schermata, dove: String, quanto: float) -> void:
 			fermi.append(nodo.get_class())
 		if nodo is TestoConTasselli and nodo.size.y > 600.0:
 			larghi.append("alto %d: %s" % [nodo.size.y, nodo.text.left(30)])
-		if nodo is Container and nodo.get_global_rect().end.x > s.get_global_rect().end.x + 1.0:
+		if nodo is Container and not nodo is SubViewportContainer and nodo.get_global_rect().end.x > s.get_global_rect().end.x + 1.0:
 			larghi.append("%s fino a %d" % [nodo.get_class(), nodo.get_global_rect().end.x])
 		if nodo is Button and (nodo.size.x < Stile.MISURA_DEL_TOCCO or nodo.size.y < Stile.MISURA_DEL_TOCCO):
 			piccoli.append(nodo.size)
@@ -396,12 +390,14 @@ func _controlla_le_voci(stato: String) -> void:
 	for v in DatiDegliAlbum.VOCI:
 		var nome: String = v["nome"]
 		s.apri_la_voce(v["album"], nome)
-		var testi := _testi_a_schermo(s)
-		for frammento in _attesi_di_una_voce(s, p, v):
+		var testi := _testi_di_ogni_strato(s, s._scheda)
+		for frammento in _attesi_di_una_voce(p, v):
 			if not _c_e(testi, frammento):
 				mancanti.append("%s: %s" % [nome, frammento])
 		if p.album.visibile(nome) and not FormeDelleVoci.della_voce(nome).is_empty() and not _ha_l_immagine(s):
 			mancanti.append("%s: l'immagine" % nome)
+		if p.album.visibile(nome) and Nomi.solo_un_tassello(Nomi.voce(nome)) and s._scheda.find_child("PietraGrande", true, false) == null:
+			mancanti.append("%s: la pietra" % nome)
 		if _blocchi_vuoti(s._scheda) > 0:
 			mancanti.append("%s: un blocco vuoto" % nome)
 		quante += 1
@@ -425,13 +421,15 @@ func _controlla_gli_elementi(stato: String) -> void:
 		if not Tavola.in_alto(p, elemento)["ha_la_scheda"]:
 			continue
 		s.apri_la_scheda(elemento)
-		var testi := _testi_a_schermo(s)
+		var testi := _testi_di_ogni_strato(s, s._scorri_scheda)
 		for frammento in _attesi_di_un_elemento(p, elemento):
 			if not _c_e(testi, frammento):
 				mancanti.append("%s: %s" % [elemento, frammento])
 		if Tavola.scheda(p, elemento)["aperta"] and not FormeDelleVoci.dell_elemento(elemento).is_empty() \
 				and not _ha_l_immagine(s):
 			mancanti.append("%s: l'immagine" % elemento)
+		if Tavola.scheda(p, elemento)["aperta"] and s._scorri_scheda.find_child("PietraGrande", true, false) == null:
+			mancanti.append("%s: la pietra" % elemento)
 		if _blocchi_vuoti(s._scorri_scheda) > 0:
 			mancanti.append("%s: un blocco vuoto" % elemento)
 		quante += 1
@@ -481,7 +479,7 @@ func _partita_per(stato: String) -> Partita:
 	return p
 
 
-func _attesi_di_una_voce(s: SchermataAlbum, p: Partita, v: Dictionary) -> Array:
+func _attesi_di_una_voce(p: Partita, v: Dictionary) -> Array:
 	var nome: String = v["nome"]
 	var album: String = v["album"]
 	var testi := Album.testi_di(nome)
@@ -489,12 +487,12 @@ func _attesi_di_una_voce(s: SchermataAlbum, p: Partita, v: Dictionary) -> Array:
 		return _attesi_di_una_sagoma(p, v)
 	var c := p.album.copie_di(nome)
 	var strati := p.album.strati_di(nome)
-	var attesi: Array = [Nomi.voce(nome), album, "Strato %d di 3 aperto" % strati, {"copie": c},
+	# Un isotopo e un elemento hanno la pietra grande con il numero: e un disegno, non una scritta.
+	var attesi: Array = ["" if Nomi.solo_un_tassello(Nomi.voce(nome)) else Nomi.voce(nome), album, "Incontro", {"copie": c},
 		TestiDelleSchede.come_e_arrivata(v), "Si apre dai mondi della conoscenza: nome umano, classificazione, storia, esemplari."]
-	if Nomi.solo_un_tassello(Nomi.voce(nome)):
-		attesi.append("Isotopo")
 	if strati == 1:
-		attesi.append("Verso lo strato 2: %d su %d copie." % [c, DatiDegliAlbum.COPIE_PER_LO_STRATO_2])
+		attesi.append("Altra copia" if c == DatiDegliAlbum.COPIE_PER_LO_STRATO_2 - 1 else
+			"Altre %d copie" % (DatiDegliAlbum.COPIE_PER_LO_STRATO_2 - c))
 	for chiave in ["riga", "contorno"]:
 		attesi.append(Nomi.nel_testo(testi.get(chiave, "")))
 	if strati >= 2:
@@ -510,8 +508,7 @@ func _attesi_di_una_voce(s: SchermataAlbum, p: Partita, v: Dictionary) -> Array:
 		attesi.append("Si apre alla terza copia: %d su %d." % [c, DatiDegliAlbum.COPIE_PER_LO_STRATO_2])
 	var bonus := TestiDelleSchede.bonus_in_breve(p, album)
 	if bonus != "":
-		attesi.append_array(["Bonus dell'album %s" % album, "Questa voce: %s." % TestiDelleSchede.quanti_strati(strati),
-			"Album: %s, %s." % [TestiDelleSchede.quanti_strati(p.album.strati_dell_album(album)), bonus]])
+		attesi.append("Bonus dell'album: %s" % bonus)
 	if v.get("elemento_della_tavola", "") != "":
 		attesi.append("%s nella Tavola" % Nomi.numero(v["elemento_della_tavola"]))
 	attesi.append(Nomi.nel_testo(TestiDelFinale.nel_futuro(nome, p.finale)))
@@ -521,7 +518,7 @@ func _attesi_di_una_voce(s: SchermataAlbum, p: Partita, v: Dictionary) -> Array:
 func _attesi_di_una_sagoma(p: Partita, v: Dictionary) -> Array:
 	var nome: String = v["nome"]
 	var indizio := Album.indizio_di(v)
-	var attesi: Array = [Nomi.nel_testo(indizio) if indizio != "" else "Sagoma", v["album"], "Tre strati da scoprire"]
+	var attesi: Array = [Nomi.nel_testo(indizio) if indizio != "" else "Sagoma", v["album"]]
 	if v["via"] == "non_esiste" and p.album.copie_di(nome) == 0:
 		attesi.append("Non esiste ancora: nessuna nana bianca ha avuto il tempo di spegnersi.")
 		return attesi
@@ -532,15 +529,13 @@ func _attesi_di_una_sagoma(p: Partita, v: Dictionary) -> Array:
 	var reset_fatti := p.numero_run - 1
 	var tentativi := p.album.tentativi_a_vuoto(nome, reset_fatti)
 	if not p.album.istruzione_visibile(nome, reset_fatti):
-		attesi.append("Dopo %d tentativi a vuoto arriva l'istruzione." % DatiDegliAlbum.TENTATIVI_PER_L_ISTRUZIONE)
+		attesi.append("Dopo %d tentativi a vuoto saprai come trovarla." % DatiDegliAlbum.TENTATIVI_PER_L_ISTRUZIONE)
 		return attesi
-	attesi.append_array(["Istruzione", p.album.istruzione(nome)])
-	if v["via"] == "evento" and not v.has("partenza"):
-		attesi.append("Occasioni mancate: %d." % tentativi)
-		if Eventi.DATI[v["evento"]].has("allungo"):
-			attesi.append("Adesso resta a schermo %s secondi." % NumeroGrande.da(Eventi.durata_a_schermo(v["evento"],
-				tentativi, p.album.passi_della_garanzia(nome))).testo())
-	if v.has("partenza"):
+	attesi.append_array(["Come trovarla", Nomi.istruzione(p.album.istruzione(nome))])
+	if v.has("partenza") and v["via"] == "evento":
+		attesi.append("Ogni Raggio cosmico preso ne prova una: la probabilità è il %d%%. La alzano i suoi nodi nell'albero."
+			% roundi(p.albero.probabilita_del_raggio() * 100.0))
+	elif v.has("partenza"):
 		attesi.append("Tentativi a vuoto: %d. Al prossimo la probabilità è il %d%%." % [tentativi,
 			roundi(p.album.probabilita(nome) * 100.0)])
 	return attesi
@@ -550,23 +545,20 @@ func _attesi_di_un_elemento(p: Partita, elemento: String) -> Array:
 	var d := Tavola.scheda(p, elemento)
 	var testi: Dictionary = d["testi"]
 	if not d["aperta"]:
-		# Il titolo e l'indizio, e dove non c'e resta "Sagoma" (R-GEN-498).
+		# Il titolo e l'indizio, e dove non c'e resta "Sagoma" (R-GEN-570).
 		var indizio: String = testi.get("indizio", "")
-		return ["Tavola", Nomi.nel_testo(indizio) if indizio != "" else "Sagoma", "Tre strati da scoprire"]
-	var attesi: Array = ["Tavola", Nomi.numero(elemento), Nomi.soprannome(elemento),
-		"Strato %d di 3 aperto" % (1 + int(d["strato_2"])), d["come"], Nomi.nel_testo(testi.get("riga", "")),
+		return ["Tavola", Nomi.nel_testo(indizio) if indizio != "" else "Sagoma"]
+	var attesi: Array = ["Tavola", Nomi.soprannome(elemento),
+		"Incontro", d["come"], Nomi.nel_testo(testi.get("riga", "")),
 		Nomi.nel_testo(testi.get("contorno", "")),
-		"Si apre da un altro mondo: il nome umano, la classificazione, la storia.", "Nel Cosmo"]
+		"Si apre da un altro mondo: il nome umano, la classificazione, la storia."]
 	var in_copie := d.has("copie")
 	if d["soglia"] > 0.0 or in_copie:
 		attesi.append({"copie": d["copie"]} if in_copie else {"livello": d["livello"]})
-		var obiettivo: String = d["obiettivo"]
-		if not in_copie:
-			obiettivo += " Totale prodotto: %s." % d["totale"].testo()
-		attesi.append(obiettivo)
+		attesi.append(d["meta_in_breve"])
 		var nella_run: NumeroGrande = d["nella_run"]
 		if not nella_run.e_zero():
-			attesi.append("Questa run: +%s, entra nel totale al reset." % nella_run.testo())
+			attesi.append("Questa run +%s, contano alla fine" % nella_run.testo())
 	if d["strato_2"]:
 		attesi.append(Nomi.nel_testo(testi.get("testo", "")))
 		for dato in d["dati_2"]:
@@ -588,7 +580,7 @@ func _attesi_di_un_elemento(p: Partita, elemento: String) -> Array:
 	return attesi
 
 
-## Cio che a schermo deve esserci di un dato dello strato 2: il campo e il valore di una frase; di un numero (R-GEN-493)
+## Cio che a schermo deve esserci di un dato dello strato 2: il campo e il valore di una frase; di un numero (R-GEN-569)
 ## il numero in grande, il resto della frase e il nome del campo.
 func _dato(campo: String, valore: String, numero: String) -> Dictionary:
 	var diviso := Album.spezza_il_numero(valore, numero)
@@ -607,7 +599,7 @@ func _c_e(testi: Array, frammento) -> bool:
 		if frammento.has("copie"):
 			var n: int = frammento["copie"]
 			return str(n) in testi or _c_e(testi, "1 copia" if n == 1 else "%d copie" % n)
-		return str(frammento["livello"]) in testi or _c_e(testi, "Livello %d" % frammento["livello"])
+		return str(frammento["livello"]) in testi or _c_e(testi, "livello %d" % frammento["livello"])
 	var cercato := str(frammento)
 	if cercato == "":
 		return true
@@ -615,6 +607,16 @@ func _c_e(testi: Array, frammento) -> bool:
 		if cercato in t:
 			return true
 	return false
+
+
+## I testi della scheda aperta, guardando uno per uno i suoi tre strati (R-GEN-567): se ne vede una pagina per volta.
+func _testi_di_ogni_strato(s: Schermata, scheda: SchedaDellaVoce) -> Array:
+	var testi := _testi_a_schermo(s)
+	if scheda._sotto.visible:
+		for numero in [1, 2, 3]:
+			scheda._guarda_lo_strato(numero)
+			testi.append_array(_testi_a_schermo(s))
+	return testi
 
 
 ## I testi che si vedono: etichette, testi con tasselli e bottoni, nell'ordine in cui stanno.

@@ -24,6 +24,18 @@ const CAPITOLO_DEGLI_ELEMENTI_CON_I_TESTI := 6
 const DATI_TAVOLA := preload("res://logica/dati_della_tavola.gd")
 
 
+## Il Banco sta sotto la stella, in basso a sinistra (R-COS-2394), e il disco lo apre il suo bottone (R-COS-2428): chi manda
+## il giocatore li lo manda nel posto giusto.
+func prova_che_i_testi_mandino_ai_bottoni_della_run() -> void:
+	var testi: Array = DATI_ALBUM.VOCI.map(func(v): return String(v.get("istruzione", "")))
+	for capitolo in range(2, 8):
+		testi.append_array(PaginaDellaFine.righe_del_capitolo(capitolo, Partita.new()))
+	controlla(testi.filter(func(t): return "alto a sinistra" in t or "pannello" in t).is_empty(), "nessun posto di prima")
+	controlla(testi.filter(func(t): return "bottone Banco" in t and "in basso a sinistra" in t.to_lower()).size() == 3,
+		"tre testi dicono dove sta il bottone Banco")
+	controlla(testi.any(func(t): return "bottone Disco" in t), "e uno il bottone Disco")
+
+
 ## Ogni voce degli album Isotopi, Destini stellari, Galassia e Pianeti fino al capitolo 5 ha la riga, il testo e
 ## l'indizio (R-COS-1034 - R-COS-1061, R-COS-1063 - R-COS-1082, e i testi dei capitoli 4 e 5).
 func prova_che_le_voci_degli_album_abbiano_i_testi() -> void:
@@ -79,6 +91,32 @@ func prova_che_nessun_elemento_resti_con_il_nome_umano() -> void:
 			if Nomi.protoni(m.get_string()) > 0:
 				rimasti.append("%s: %s" % [dove, m.get_string()])
 	controlla(rimasti.is_empty(), "nei testi nessun elemento resta con il nome umano: %s" % str(rimasti))
+	# Le istruzioni delle voci che mancano, con il pianeta Mercurio che non e l'elemento.
+	var album := Album.new()
+	rimasti = []
+	for v in DatiDegliAlbum.VOCI:
+		var detta := Nomi.istruzione(album.istruzione(v["nome"]))
+		for m in parola.search_all(detta):
+			if Nomi.protoni(m.get_string()) > 0:
+				rimasti.append("%s: %s" % [v["nome"], m.get_string()])
+	controlla(rimasti.is_empty(), "nelle istruzioni nessun elemento resta con il nome umano: %s" % str(rimasti))
+	# Nessuna nomina un'altra voce con il nome umano (R-GEN-150): "Sole" resta, e il nome della run.
+	rimasti = []
+	for v in DatiDegliAlbum.VOCI:
+		var detta := Nomi.istruzione(album.istruzione(v["nome"]))
+		for altra in DatiDegliAlbum.VOCI:
+			if altra["album"] in ["Sistema Solare", "Galassia"] and altra["nome"] != "Sole" and Nomi.voce(altra["nome"]) != altra["nome"] \
+					and RegEx.create_from_string("\\b%s\\b" % altra["nome"]).search(detta) != null:
+				rimasti.append("%s: %s" % [v["nome"], altra["nome"]])
+		# Un nome sbagliato tra < e > finirebbe a schermo com'e scritto.
+		for citata in RegEx.create_from_string("<([^>]+)>").search_all(album.istruzione(v["nome"])):
+			if not Nomi.VOCI.has(citata.get_string(1)):
+				rimasti.append("%s: %s non e una voce" % [v["nome"], citata.get_string(1)])
+		if "<" in detta or "Pulsar" in detta:
+			rimasti.append("%s: %s" % [v["nome"], detta])
+	controlla(rimasti.is_empty(), "nelle istruzioni nessuna voce citata con il nome umano: %s" % str(rimasti))
+	var di_venere := Nomi.istruzione(album.istruzione("Venere"))
+	controlla("dopo \"%s\":" % Nomi.voce("Mercurio") in di_venere and not "{80}" in di_venere, "il pianeta resta un pianeta: %s" % di_venere)
 	controlla(Nomi.nel_testo("come torio e uranio") == "come {90} e {92}", "torio e uranio diventano il tassello")
 	controlla(Nomi.nel_testo("Cosa? Elio si sta evolvendo!") == "Cosa? {2} si sta evolvendo!",
 		"l'elio con la maiuscola diventa il tassello")
@@ -212,14 +250,14 @@ func prova_dei_livelli_negli_effetti_dei_nodi() -> void:
 		var id: String = n["id"]
 		var massimo := Albero.livello_massimo(id)
 		for l in massimo + 1:
-			var testo := Albero.effetto_del_nodo(id, l)
+			var testo := TestiDellAlbero.effetto_del_nodo(id, l)
 			controlla(segno.search(testo) == null, "%s al livello %d non ha segni senza numero: \"%s\"" % [id, l, testo])
 			var dopo := _dopo_nel_testo(testo)
 			if massimo == 1 or l == massimo:
 				controlla(dopo == "", "%s al livello %d non dice un livello dopo: \"%s\"" % [id, l, testo])
 				continue
-			var ora_dopo: String = Albero.numeri_dell_effetto(id, l + 1)["ora"]
-			controlla(dopo == "(%s)" % ora_dopo and ("%s %s" % [Albero.numeri_dell_effetto(id, l)["ora"],
+			var ora_dopo: String = TestiDellAlbero.numeri_dell_effetto(id, l + 1)["ora"]
+			controlla(dopo == "(%s)" % ora_dopo and ("%s %s" % [TestiDellAlbero.numeri_dell_effetto(id, l)["ora"],
 				Nomi.livello_dopo(ora_dopo)]) in testo, "%s al livello %d dice adesso e dopo: \"%s\"" % [id, l, testo])
 
 
@@ -239,8 +277,9 @@ func prova_dei_numeri_negli_effetti_dei_nodi() -> void:
 		["arricchimento", 1, "La run parte con livelli già comprati: 12 " + Nomi.livello_dopo("26") + "."],
 		["tocco_gas", 1, "di 3 " + Nomi.livello_dopo("6") + " secondi"],
 		["tocco_calore", 0, "fino a +0% " + Nomi.livello_dopo("+10%") + ";"],
-		["tocco_pulsazione", 3, "dà 1,5 secondi"],
-		["grumo_raccolta", 3, "3 " + Nomi.livello_dopo("4") + " su dieci"],
+		["tocco_trattenuto", 3, "ogni 15 secondi"],
+		["grumo_raccolta", 1, "arriva anche senza tocco"],
+		["raggio_fortuna", 2, "con probabilità 25% " + Nomi.livello_dopo("35%")],
 		["grumo_ricompensa", 2, "gas ×1,3 " + Nomi.livello_dopo("×1,45") + "."],
 		["berillio_frequenza", 10, "attesa ×0,512."],
 		["accensione_precoce", 2, "con 128 " + Nomi.livello_dopo("102,4") + " d'idrogeno"],
@@ -252,17 +291,17 @@ func prova_dei_numeri_negli_effetti_dei_nodi() -> void:
 		["linea_della_neve", 3, "cresce ×1,95, con la stessa polvere"],
 	]
 	for c in casi:
-		var testo := Albero.effetto_del_nodo(c[0], c[1])
+		var testo := TestiDellAlbero.effetto_del_nodo(c[0], c[1])
 		controlla(String(c[2]) in testo, "%s al livello %d dice \"%s\": \"%s\"" % [c[0], c[1], c[2], testo])
 	# La Pioggia di gas dice che i tocchi non finiscono e quanti ne fa il dito che tiene premuto, e non parla di riserva.
-	var gas := Albero.effetto_del_nodo("tocco_gas", 1)
+	var gas := TestiDellAlbero.effetto_del_nodo("tocco_gas", 1)
 	controlla(("ne fa %d al secondo" % int(RegoleCapitolo1.TAP_AL_SECONDO)) in gas and "senza limite" in gas and not "riserva" in gas.to_lower(),
 		"la Pioggia di gas dice i tocchi al secondo e che non finiscono: \"%s\"" % gas)
-	controlla("di 30" in Albero.effetto_del_nodo("tocco_gas", 10) and "Pioggia di gas" == String(Albero.dati_del_nodo("tocco_gas")["nome"]),
+	controlla("di 30" in TestiDellAlbero.effetto_del_nodo("tocco_gas", 10) and "Pioggia di gas" == String(Albero.dati_del_nodo("tocco_gas")["nome"]),
 		"al livello 10 la Pioggia di gas dice 30 secondi")
 	# A schermo il segno del livello dopo diventa un pezzo a parte, che la vista scrive in celeste; senza segni resta il
 	# testo tra parentesi.
-	controlla(Nomi.senza_segni(Albero.effetto_del_nodo("cno", 3)) == "Fusione dell'idrogeno produce ×3,38 (×5,06).",
+	controlla(Nomi.senza_segni(TestiDellAlbero.effetto_del_nodo("cno", 3)) == "Fusione dell'idrogeno produce ×3,38 (×5,06).",
 		"senza i segni il livello dopo resta tra parentesi")
 
 
@@ -271,21 +310,21 @@ func prova_dei_numeri_negli_effetti_dei_nodi() -> void:
 ## venti. Senza l'albero il testo resta quello del solo nodo.
 func prova_dei_numeri_dei_nodi_con_gli_elementi_comprati() -> void:
 	var a := Albero.new()
-	var innesco := Nomi.senza_segni(Albero.effetto_del_nodo("innesco", 1, a))
-	var gas := Nomi.senza_segni(Albero.effetto_del_nodo("tocco_gas", 1, a))
-	var venti := Nomi.senza_segni(Albero.effetto_del_nodo("venti", 1, a))
+	var innesco := Nomi.senza_segni(TestiDellAlbero.effetto_del_nodo("innesco", 1, a))
+	var gas := Nomi.senza_segni(TestiDellAlbero.effetto_del_nodo("tocco_gas", 1, a))
+	var venti := Nomi.senza_segni(TestiDellAlbero.effetto_del_nodo("venti", 1, a))
 	a.livelli["zolfo"] = 1
 	a.livelli["fluoro"] = 1
 	a.livelli["fosforo"] = 1
-	var innesco_con := Nomi.senza_segni(Albero.effetto_del_nodo("innesco", 1, a))
-	var gas_con := Nomi.senza_segni(Albero.effetto_del_nodo("tocco_gas", 1, a))
-	var venti_con := Nomi.senza_segni(Albero.effetto_del_nodo("venti", 1, a))
+	var innesco_con := Nomi.senza_segni(TestiDellAlbero.effetto_del_nodo("innesco", 1, a))
+	var gas_con := Nomi.senza_segni(TestiDellAlbero.effetto_del_nodo("tocco_gas", 1, a))
+	var venti_con := Nomi.senza_segni(TestiDellAlbero.effetto_del_nodo("venti", 1, a))
 	controlla("dura 25 " in innesco and "dura 12,5 " in innesco_con,
 		"lo zolfo accorcia l'innesco da 25 a 12,5 secondi: \"%s\" e \"%s\"" % [innesco, innesco_con])
 	controlla(gas != gas_con, "il fluoro cambia i secondi di gas: \"%s\" e \"%s\"" % [gas, gas_con])
 	controlla(venti != venti_con, "il fosforo cambia i venti: \"%s\" e \"%s\"" % [venti, venti_con])
 	# Senza l'albero della partita, e con l'albero senza elementi, il testo e lo stesso.
-	controlla(Nomi.senza_segni(Albero.effetto_del_nodo("innesco", 1)) == innesco,
+	controlla(Nomi.senza_segni(TestiDellAlbero.effetto_del_nodo("innesco", 1)) == innesco,
 		"senza l'albero della partita il testo e quello del solo nodo")
 	# L'albero della partita non cambia: il conto lavora su una copia.
 	controlla(a.livello("innesco") == 0, "il conto dei numeri non scrive nell'albero della partita")
@@ -403,6 +442,40 @@ func prova_degli_articoli_davanti_ai_numeri_scritti_dal_codice() -> void:
 			"second": 0})
 		var riga := Interfaccia.riga_del_codice(istante, "1.0")
 		controlla(riga.begins_with(c[1]) and riga.ends_with(", con la versione 1.0."), "la data del codice: %s" % riga)
+
+
+## I testi degli album che dicono una soglia tarata la dicono uguale a quella che il gioco usa: una taratura che cambia le
+## costanti e non i testi manderebbe il giocatore a un numero a cui la voce non arriva.
+func prova_delle_soglie_nei_testi_degli_album() -> void:
+	var gruppo := Ragnatela.SOGLIA_DI_GRUPPO
+	var attese := {
+		"Nube molecolare": Classi.SOGLIA_DEL_CAPITOLO_4,
+		"Stelle di Popolazione III": Classi.SOGLIA_DEL_CAPITOLO_4,
+		"Stelle di Popolazione II": Capitolo4.soglia_della_popolazione_2(),
+		"Stelle di Popolazione I": Capitolo4.SOGLIA_POLVERE,
+		"Disco protoplanetario": Capitolo4.SOGLIA_POLVERE,
+		"Vuoto": gruppo * Ragnatela.VUOTO_PER_GRUPPO,
+		"Gruppo Locale": gruppo,
+		"Galassia a disco": gruppo * Ragnatela.DISCO_PER_GRUPPO,
+		"Ammasso di galassie": Ragnatela.SOGLIA_DI_AMMASSO,
+		"Gas diffuso tra le galassie": gruppo * Ragnatela.GAS_DIFFUSO_PER_GRUPPO,
+	}
+	# Un numero di tre cifre o piu, con i punti delle migliaia: quelli piccoli sono i capitoli.
+	var numeri := RegEx.create_from_string("[0-9][0-9.]*[0-9]{2}")
+	var guardate := 0
+	var tutti := ""
+	for v in DatiDegliAlbum.VOCI:
+		var testo := String(v.get("istruzione", "")) + " " + String(v.get("arrivo", ""))
+		tutti += testo
+		if not attese.has(v["nome"]):
+			continue
+		guardate += 1
+		var atteso := NumeroGrande.da(floorf(float(attese[v["nome"]]))).testo()
+		var scritti := numeri.search_all(testo).map(func(m): return m.get_string())
+		controlla(not scritti.is_empty() and scritti.all(func(n): return n == atteso), "%s dice %s, ma la soglia e %s" % [v["nome"], scritti, atteso])
+	controlla(guardate == attese.size(), "tutte le voci con una soglia tarata sono nell'album: %d su %d" % [guardate, attese.size()])
+	controlla(("censimento galattico a %s masse solari" % NumeroGrande.da(Capitolo7.SOGLIA_DEL_CENSIMENTO).testo()) in tutti,
+		"la soglia del censimento nei testi")
 
 
 ## Lo stesso davanti a una percentuale, che si legge come il suo numero: "l'80%", "il 30%", "l'1,5%" e, davanti a zero,

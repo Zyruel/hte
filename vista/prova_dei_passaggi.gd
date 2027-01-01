@@ -43,7 +43,9 @@ static func partita_pronta(n: int) -> Partita:
 	var posizioni := FormaDellAlbero.posizioni()
 	for nodo in Albero.NODI_DELL_ALBERO:
 		var id: String = nodo["id"]
-		if id != apre and posizioni[id].y < posizioni[apre].y:
+		# Restano da comprare anche gli altri nodi che aprono lo stesso passaggio, e i loro figli.
+		var da_comprare := AlberoDegliElementi.nodi_del_passaggio(apre)
+		if not id in da_comprare and not nodo.get("genitore", "") in da_comprare and posizioni[id].y < posizioni[apre].y:
 			p.albero.livelli[id] = 1
 	# Cio che il nodo chiede puo stare anche alla sua stessa altezza.
 	var chiesti: Array = [String(Albero.nodo_dell_albero(apre).get("genitore", ""))]

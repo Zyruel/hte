@@ -1,12 +1,13 @@
 class_name SimboliDeiPotenziamenti
 extends Control
 ## Una fila di simboli dei potenziamenti, uno per tipo (R-COS-1380, R-COS-1381, scelte di design del 2026-11-28): sta
-## accanto al nome del generatore, dopo il livello, e nella scheda del generatore accanto a ogni potenziamento. I tipi
-## li dice la logica (Potenziamenti.simboli); qui si disegnano soltanto, con i glifi a facce (Icone.disegna).
+## nella scheda del generatore, accanto a ogni potenziamento; nella riga degli acquisti, dove lo spazio e poco, li disegna
+## potenziamenti_dello_strato.gd. I tipi
+## li dice la logica (Potenziamenti); qui si disegnano soltanto, con i glifi a facce (Icone.disegna).
 ##
-## Non ferma il tocco: sta dentro la parte sinistra della riga, che e un bottone e apre la scheda (R-COS-1377).
+## Non ferma il tocco.
 
-## I tipi da disegnare, nell'ordine di Potenziamenti.ORDINE. Cambiarli rifa la misura e il disegno.
+## I tipi da disegnare, nell'ordine in cui li da la logica. Cambiarli rifa la misura e il disegno.
 var tipi: Array = []:
 	set(nuovi):
 		if nuovi == tipi:
@@ -15,7 +16,7 @@ var tipi: Array = []:
 		_misura()
 		queue_redraw()
 
-## Meta del lato di ogni simbolo: nella Run a due viste, accanto alla scorta, e piu grande.
+## Meta del lato di ogni simbolo.
 var lato := Stile.LATO_DEL_SIMBOLO
 
 

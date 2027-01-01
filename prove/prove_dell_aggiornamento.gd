@@ -32,6 +32,13 @@ func prova_le_schermate_aggiornate_sono_come_nuove() -> void:
 			# Il foglio del nodo scrive qualcosa solo quando si apre: comprato il nodo si riapre, come fa chi gioca.
 			if nome == "Albero nodo":
 				vecchia.apri_la_scheda(NODO_DELLA_SCHEDA)
+			# Le schede della Run si chiudono quando la run cambia: si riaprono anche loro.
+			if nome == "Run elenco":
+				vecchia.apri_pannelli()
+			elif nome == "Run disco":
+				vecchia.mostra_la_scheda_del_disco()
+			elif nome == "Scheda generatore":
+				vecchia.apri_la_scheda(1)
 			await _aspetta(3)
 			# Cio che i nodi devono mostrare, ricalcolato dalla partita senza dare la metallicita gia contata.
 			if vecchia is SchermataAlbero:
@@ -134,18 +141,18 @@ func prova_un_bottone_si_ridisegna_quando_cambia_cio_che_disegna() -> void:
 	_rimetti_la_finestra(prima)
 
 
-func prova_la_freccia_si_ridisegna_quando_cambiano_gli_acquisti_pronti() -> void:
+func prova_il_bottone_degli_acquisti_si_ridisegna_quando_cambiano_gli_acquisti_pronti() -> void:
 	var prima := _prepara_la_finestra()
 	var p := _partita_ricca()
 	var ui: Interfaccia = await _monta(_costruttori()["Run stella"], p, "Run stella")
 	var stella: VistaStella = ui._la_run.stella
 	ui.aggiorna()
 	await _aspetta(3)
-	stella.freccia.draw.connect(func(): _disegni += 1)
+	stella.acquisti.draw.connect(func(): _disegni += 1)
 	_disegni = 0
 	ui.aggiorna()
 	await _aspetta(3)
-	controlla(_disegni == 0, "con gli stessi acquisti la freccia non si ridisegna: %d" % _disegni)
+	controlla(_disegni == 0, "con gli stessi acquisti il bottone non si ridisegna: %d" % _disegni)
 	# Prima si spende tutto, cosi di acquisti pronti non ne resta nessuno.
 	for k in p.generatori():
 		while p.puo_comprare(k, 1):
@@ -159,8 +166,8 @@ func prova_la_freccia_si_ridisegna_quando_cambiano_gli_acquisti_pronti() -> void
 	ui.aggiorna()
 	await _aspetta(3)
 	controlla(stella._pronti != pronti and _disegni >= 1,
-		"con altri acquisti pronti (%d, erano %d) la freccia si ridisegna: %d" % [stella._pronti, pronti, _disegni])
-	# Il caso che conta e quando la scritta nuova e larga come quella di prima (da 2 a 3 acquisti): la freccia non
+		"con altri acquisti pronti (%d, erano %d) il bottone si ridisegna: %d" % [stella._pronti, pronti, _disegni])
+	# Il caso che conta e quando la scritta nuova e larga come quella di prima (da 2 a 3 acquisti): il bottone non
 	# cambia misura, e a farla ridisegnare resta solo cio che le si e detto di guardare. Servono almeno tre generatori
 	# in vista: la stella va avanti comprando, finche l'elio e il carbonio non bruciano. Poi si spende tutto e gli
 	# elementi si danno poco per volta, perche gli acquisti pronti salgano uno alla volta.
@@ -178,19 +185,19 @@ func prova_la_freccia_si_ridisegna_quando_cambiano_gli_acquisti_pronti() -> void
 	for esponente in 12:
 		for elemento in p.elementi_della_run():
 			var erano: int = stella._pronti
-			var misura := [stella.freccia.get_rect(), stella._posto_dell_invito()]
+			var misura := [stella.acquisti.get_rect(), stella.acquisti.text.length()]
 			_disegni = 0
 			p._aggiungi(elemento, NumeroGrande.da(pow(10.0, esponente)))
 			ui.aggiorna()
 			await _aspetta(3)
 			if stella._pronti == erano:
 				continue
-			if misura == [stella.freccia.get_rect(), stella._posto_dell_invito()]:
+			if misura == [stella.acquisti.get_rect(), stella.acquisti.text.length()]:
 				con_la_stessa_misura += 1
 			if _disegni == 0:
 				rimaste_vecchie.append("da %d a %d" % [erano, stella._pronti])
-	controlla(con_la_stessa_misura > 0, "almeno un passaggio senza che la freccia cambi misura")
-	controlla(rimaste_vecchie.is_empty(), "a ogni cambio degli acquisti pronti la freccia si ridisegna: %s" % [rimaste_vecchie])
+	controlla(con_la_stessa_misura > 0, "almeno un passaggio senza che il bottone cambi misura")
+	controlla(rimaste_vecchie.is_empty(), "a ogni cambio degli acquisti pronti il bottone si ridisegna: %s" % [rimaste_vecchie])
 	await _chiudi(ui)
 	_rimetti_la_finestra(prima)
 
@@ -199,7 +206,7 @@ func prova_la_barra_del_gas_si_ridisegna_quando_il_gas_scende() -> void:
 	var prima := _prepara_la_finestra()
 	var p := _partita_per("Run disco")
 	var ui: Interfaccia = await _monta(_costruttori()["Run disco"], p, "Run disco")
-	var barra: Control = ui._la_run.foglio._disco._barra_del_gas
+	var barra: Control = ui._scheda._barra_del_gas
 	controlla(p.disco.attivo and barra.is_visible_in_tree(), "la run ha il disco, e la barra del gas si vede")
 	barra.draw.connect(func(): _disegni += 1)
 	_disegni = 0
@@ -367,7 +374,7 @@ func _costruttori() -> Dictionary:
 		"Album aperto": func(p: Partita): return SchermataAlbum.new(p),
 		"Album voce": func(p: Partita): return SchermataAlbum.new(p),
 		"Albero": func(p: Partita): return SchermataAlbero.new(p),
-		"Albero nodo": func(p: Partita): return SchermataAlbero.new(p),
+		"Albero nodo": func(p: Partita): return SchermataAlbero.new(p, _finestre_nuove()),
 		"Ragnatela": func(p: Partita): return SchermataRagnatela.new(p),
 		"Futuro": func(p: Partita): return SchermataFuturo.new(p),
 	}
@@ -399,7 +406,9 @@ func _apri(s: Control, nome: String) -> void:
 		"Impostazioni":
 			s.apri_impostazioni()
 		"Mentre eri via":
-			s.mostra_offline(s.partita.applica_assenza(3600.0))
+			var esito: Dictionary = s.partita.applica_assenza(3600.0)
+			esito["avviso_arrivato"] = true
+			s.mostra_offline(esito)
 		"Importa":
 			s.chiedi_il_codice()
 		"Banco":
@@ -422,7 +431,7 @@ func _apri(s: Control, nome: String) -> void:
 func _e_aperta(s: Control, nome: String) -> bool:
 	match nome:
 		"Run elenco":
-			return s._la_run.foglio.modo == FoglioDellaRun.ELENCO
+			return s._scheda is ElencoDegliElementi and s._scheda.is_visible_in_tree()
 		"Scegli la stella":
 			return s.finestre.a_tutto_schermo()
 		"Novità", "Impostazioni", "Mentre eri via", "Importa":
@@ -431,9 +440,9 @@ func _e_aperta(s: Control, nome: String) -> bool:
 		"Banco":
 			return s.finestre._pagina is PaginaDelBanco
 		"Run disco":
-			return s._la_run.foglio.modo == FoglioDellaRun.DISCO
+			return s._scheda is SchedaDelDisco and s._scheda.is_visible_in_tree()
 		"Run del Sole":
-			return s._la_run.foglio.modo == FoglioDellaRun.SOLE and s.partita.run_del_sole.attiva
+			return s._la_run.foglio.visible and s.partita.run_del_sole.attiva
 		"Scheda generatore":
 			return s._scheda != null and s._scheda.is_visible_in_tree()
 		"Tavola scheda":
@@ -443,7 +452,7 @@ func _e_aperta(s: Control, nome: String) -> bool:
 		"Album voce":
 			return s.voce_aperta == "Deuterio"
 		"Albero nodo":
-			return s.scheda.aperta()
+			return s._nodo_aperto == NODO_DELLA_SCHEDA and s.finestre.aperta()
 	return true
 
 
@@ -451,7 +460,7 @@ func _e_aperta(s: Control, nome: String) -> bool:
 func _chiudi(s: Control) -> void:
 	s.visible = false
 	await _aspetta(2)
-	var finestre: Finestre = s.finestre if s is Interfaccia else null
+	var finestre: Finestre = s.finestre if s is Interfaccia or s is SchermataAlbero else null
 	s.free()
 	if finestre != null:
 		finestre.free()
@@ -528,5 +537,5 @@ func _differenze(adesso: Array, come_nuova: Array) -> String:
 		var a: String = adesso[i] if i < adesso.size() else "(niente)"
 		var b: String = come_nuova[i] if i < come_nuova.size() else "(niente)"
 		if a != b and dette.size() < DIFFERENZE_IN_VISTA:
-			dette.append("\n    aggiornata: %s\n    nuova:      %s" % [a, b])
-	return "".join(dette)
+			dette.append("aggiornata: %s, nuova: %s" % [a, b])
+	return " | ".join(dette)

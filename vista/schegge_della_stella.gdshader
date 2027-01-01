@@ -1,4 +1,4 @@
-// La stella della Run rotta nelle sue facce, alla fine della run (R-COS-2017, R-COS-2019): ogni faccia porta con se il
+// La stella della Run rotta nelle sue facce, alla fine della run (R-COS-2371, R-COS-2373): ogni faccia porta con se il
 // suo centro (CUSTOM0.xyz), il suo tipo e il suo strato (CUSTOM0.w = tipo * 10 + strato), la sua direzione di volo
 // (CUSTOM1.xyz) e un numero a caso (CUSTOM1.w). Tutto il moto lo calcola qui la scheda grafica da un solo tempo "t":
 // il processore non tocca niente a ogni fotogramma.
@@ -24,16 +24,9 @@ uniform float apertura = 9.0;           // il raggio dell'apertura, nelle misure
 uniform vec3 pivot = vec3(0.0);         // il centro della sfera
 uniform int strati = 6;
 uniform bool resto_disegnato = true;    // il cuore lascia il posto al disegno del resto
-uniform float ritorno = 0.0;            // da 0 a 1: le schegge diventano la nube
-uniform vec2 nube = vec2(360.0, 690.0); // il centro della nube, in pixel dall'alto a sinistra
-uniform float raggio_della_nube = 200.0;
-// I colori del gas in cui le schegge ritornano: li da lo script (colori_degli_oggetti.gd).
-uniform vec3 colori_della_nube[6];
 uniform float su = 1.0;                 // pixel per punto del disegno
 
 varying float tipo;
-varying vec3 colore_della_nube_qui;
-varying float tiene;
 
 float caso(float x) {
 	return fract(sin(x * 127.1 + 311.7) * 43758.5453);
@@ -123,12 +116,8 @@ void vertex() {
 		// Le pareti tra uno strato e l'altro non volano.
 		misura *= 1.0 - smoothstep(0.35, 0.6, t);
 	}
-	// Con Nuova stella le schegge tornano e diventano la nube (R-COS-2042): qualcuna resta del suo colore.
-	tiene = caso(r * 9.7) < 0.17 ? 1.0 : 0.0;
-	misura *= mix(1.0, 0.6, ritorno);
-	if (tiene < 0.5) {
-		misura *= 1.0 - smoothstep(0.7, 1.0, ritorno);
-	}
+	// La roccia si consuma in volo: dopo poco piu di un secondo resta solo il gas (gas_della_fine.gdshader).
+	misura *= mix(1.0, 0.6, u) * (1.0 - smoothstep(0.5, 1.2, t - (nebulosa ? 0.4 : 0.0)));
 	mat3 ruota = giro(asse, angolo);
 	vec3 L = ruota * (VERTEX - centro) * misura;
 	VERTEX = pivot + C + L;
@@ -151,28 +140,6 @@ void vertex() {
 		px += spostamento;
 		px_centro += spostamento;
 	}
-	// Le schegge ferme lasciano libero il centro (R-COS-2018).
-	if (u > 0.0 && !ricade && (genere != CUORE || !resto_disegnato) && lato_del_getto == 0.0) {
-		vec2 da = px_centro - del_pivot.xy / del_pivot.w * meta;
-		float lontano = length(da);
-		float minimo = (264.0 + 80.0 * caso(r * 13.9)) * u * su;
-		if (lontano < minimo) {
-			px += (lontano > 1.0 ? da / lontano : vec2(0.0, 1.0)) * (minimo - lontano);
-		}
-	}
-	colore_della_nube_qui = colori_della_nube[int(floor(caso(r * 29.3) * 5.99))];
-	if (ritorno > 0.0) {
-		float a = caso(r * 17.3) * TAU;
-		float q = sqrt(caso(r * 19.1)) * raggio_della_nube;
-		// Sulla nube le schegge sono piccole, anche quelle che in volo erano vicine alla camera.
-		vec2 forma = del_vertice.xy / del_vertice.w * meta - px_centro;
-		float massimo = mix(400.0, 22.0, sqrt(ritorno)) * su;
-		if (length(forma) > massimo) {
-			forma *= massimo / length(forma);
-		}
-		vec2 bersaglio = vec2(nube.x - meta.x, (meta.y - nube.y) * segno) + vec2(cos(a), sin(a)) * q + forma;
-		px = mix(px, bersaglio, ritorno);
-	}
 	POSITION = vec4(px / meta * del_vertice.w, del_vertice.z, del_vertice.w);
 }
 
@@ -182,17 +149,12 @@ void fragment() {
 	float quanto = genere == SUPERFICIE ? (luce - 0.42) * 1.15 + UV.x
 		: (genere == GRADINO ? (luce - 0.3) * 0.8 : (luce - 0.66) * 1.15 + UV.x);
 	if (genere == CUORE) {
-		// Sul cuore l'ombra e limitata, come nella Run (R-COS-1994).
+		// Sul cuore l'ombra e limitata, come nella Run (R-COS-2244).
 		quanto = quanto > 0.0 ? quanto : max(-0.24, quanto * 0.4);
 	}
-	// Il lampo le schiarisce, poi si scuriscono: cosi dietro le scritte sono piu spente (R-COS-2018).
+	// Il lampo le schiarisce.
 	if (t > 0.35 && fine != COLLASSO && fine != NEBULOSA) {
 		quanto += clamp(1.0 - t / 1.2, 0.0, 1.0) * 0.9;
 	}
-	vec3 colore = tono(COLOR.rgb, quanto);
-	colore = mix(colore, SCURO, 0.22 * smoothstep(1.2, 2.0, t) * (genere == CUORE && resto_disegnato ? 0.0 : 1.0));
-	if (tiene < 0.5) {
-		colore = mix(colore, colore_della_nube_qui, ritorno);
-	}
-	ALBEDO = colore;
+	ALBEDO = tono(COLOR.rgb, quanto);
 }

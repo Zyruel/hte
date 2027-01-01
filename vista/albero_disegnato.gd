@@ -3,17 +3,17 @@ extends Control
 ## L'albero degli elementi come una discesa dentro la stella, disegnato in codice senza file d'immagine
 ## (R-COS-1925): i nodi dove li mette FormaDellAlbero, uno strato dopo l'altro fino al ferro, poi la stella che si apre e le
 ## zone dei capitoli (ZoneDellAlbero). Si scorre solo in verticale, con un dito o con la rotella (R-COS-1931); toccando un
-## nodo si apre la sua scheda, dentro la mappa (SchedaNellAlbero, R-COS-1905).
+## nodo si apre la sua scheda (R-COS-2430).
 ##
 ## Quali nodi si vedono lo dice R-COS-1676, un figlio alla volta; finche i suoi requisiti non ci sono tutti un nodo e da
-## scoprire (R-COS-1443). La forma del solido dice il tipo, il colore lo stato (R-COS-1928). Se si vede e quale stato ha lo
-## dice la logica (Partita): qui si disegna (R-GEN-327).
+## scoprire (R-COS-1443). La forma del cristallo dice il tipo, il colore lo stato (R-COS-2342). Se si vede e quale stato ha
+## lo dice la logica (Partita): qui si disegna (R-GEN-327).
 ##
-## Il disegno e a strati, uno sopra l'altro, ognuno nel suo file: il fondale (FondaleDellaDiscesa), i filoni con i grani
-## che scorrono (CorrentiDellaDiscesa), cio che vola durante un passaggio (PassaggiDellaDiscesa), i legami
-## (LegamiDellaDiscesa), le cavita dei nodi (NodiDellaDiscesa), i solidi in 3D (SolidiDellAlbero) e le scritte
-## (ScritteDellaDiscesa). Gli strati sono in punti della discesa e scorrere li sposta soltanto, senza ridisegnarli: per
-## questo scorre liscio anche sul telefono.
+## Il disegno e a strati, uno sopra l'altro, ognuno nel suo file: il fondale con la roccia scavata (FondaleDellaDiscesa), i
+## filoni di polvere che scorrono (CorrentiDellaDiscesa), cio che vola durante un passaggio (PassaggiDellaDiscesa), i
+## legami (LegamiDellaDiscesa), i cristalli (NodiDellaDiscesa) e le scritte (ScritteDellaDiscesa). Gli strati sono in punti
+## della discesa e scorrere li sposta soltanto, senza ridisegnarli. Quasi tutti sono divisi in fasce (R-GEN-558): alla
+## scheda grafica arrivano solo quelle vicine allo schermo, e un nodo che cambia rifa solo la sua.
 ##
 ## I passaggi (R-COS-1935, R-COS-1936): quando si accende una zona che il giocatore non aveva visto accesa, dalla stella
 ## che si apre in giu, parte la sua animazione. La vista scorre fin li, poi il passaggio; un tocco lo salta. Ognuno parte
@@ -28,10 +28,7 @@ extends Control
 
 ## Mandato quando si tocca un nodo: la schermata apre la sua scheda.
 signal nodo_toccato(id: String)
-## Mandato quando si tocca la mappa dove non c'e nessun nodo: la schermata chiude la scheda aperta (R-COS-1852). Un
-## trascinamento non e un tocco, e non lo manda.
-signal toccato_a_vuoto
-## Mandato quando la discesa scorre: la schermata aggiorna il nome della zona e la striscia in testa.
+## Mandato quando la discesa scorre: la schermata aggiorna il nome della zona.
 signal scorsa
 ## Mandato quando un passaggio parte: la schermata chiude la scheda, che coprirebbe il passaggio.
 signal passaggio_partito
@@ -47,13 +44,10 @@ const DURATA_DEL_BALZO := 0.5
 const DURATA_DELL_ANELLO := 0.8
 const DURATA_DELLA_CRESCITA := 0.55
 const ATTESA_DEL_FIGLIO := 0.35
-## Con il foglio aperto il nodo toccato sta almeno cosi sopra il foglio e sotto la cima del riquadro, oltre il suo
-## raggio: ci stanno le due righe del nome.
+## Con il foglio aperto il nodo toccato sta almeno cosi sopra il foglio e sotto la testa, oltre il suo raggio.
 const MARGINE_SOPRA_IL_FOGLIO := 56.0
-## Di quanti punti in quanti si cerca lo spostamento che libera la pietra del foglio.
-const PASSO_DELLA_RICERCA := 4.0
-## Quanta roccia vuole la pietra grande del foglio attorno a se, oltre il suo raggio.
-const FILO_ATTORNO_ALLA_PIETRA := 6.0
+## Quanti nodi si rileggono in un passo del giro quattro volte al secondo (R-GEN-556).
+const NODI_PER_PASSO := 24
 
 var partita: Partita
 ## I nodi che si vedono, lo stato di ognuno, e le zone accese (una per zona di ZoneDellAlbero).
@@ -62,20 +56,19 @@ var stati: Dictionary = {}
 var accese: Array = []
 ## Il punto della discesa in cima al riquadro: di quanto si e scorso.
 var scorrimento := 0.0
-## Quanto del riquadro, in basso, copre il foglio della scheda (R-COS-1905), in punti dello schermo: si puo scorrere di
+## Quanto del riquadro, in basso, copre il foglio della scheda (R-COS-2430), in punti dello schermo: si puo scorrere di
 ## tanto oltre il fondo, perche un nodo vicino al fondo si possa portare sopra il foglio.
 var riserva_in_basso := 0.0
-## I nodi che la pietra grande del foglio copre: spenti (R-COS-2066).
-var spenti: Array = []
+## Quanto coprono, in alto e in basso, la testa e i bottoni della schermata, che stanno sopra la mappa.
+var coperto_in_alto := 0.0
+var coperto_in_basso := 0.0
 ## Il nodo della scheda aperta: le sue seconde vie si accendono (R-COS-1444, R-COS-1628).
 var nodo_della_scheda := "":
 	set(nuovo):
 		nodo_della_scheda = nuovo
-		_legami.queue_redraw()
-		_spegni_i_coperti()
+		_legami.ridisegna_le_seconde_vie()
 ## Vero quando il giocatore ha scorso: da allora la mappa non si sposta da sola quando cambia misura.
 var mossa := false
-var solidi := SolidiDellAlbero.new()
 
 var _fondale := FondaleDellaDiscesa.new()
 var _correnti := CorrentiDellaDiscesa.new(self)
@@ -94,8 +87,13 @@ var _mosso_al := 0
 ## La velocita dell'inerzia, in punti della discesa al secondo, e il punto a cui la discesa sta scivolando (-1 nessuno).
 var _velocita := 0.0
 var _verso := -1.0
-## Cio che si vede, per ridisegnare solo quando cambia.
-var _visti := ""
+## Cio che si vede, {id: [stato, livello]}, per rifare solo i nodi che cambiano.
+var _visti := {}
+## Cio che si ricava dagli stati e si chiede a ogni scorrimento, rifatto quando cambiano: i nodi da comprare e il fondo.
+var _comprabili: Array = []
+var _fine := 0.0
+## Se l'ultima volta che si e guardato l'esplosione era prima del lampo.
+var _prima_del_lampo := false
 
 ## Cio che il giocatore ha visto l'ultima volta sulla mappa: i nodi, {id: [stato, livello]} ("visto"), e dove l'ha
 ## lasciata ("lasciata"). E di tutte le schermate dell'albero, perche la schermata si puo rifare e la differenza resta da
@@ -120,8 +118,8 @@ var coperta: Callable = func(): return false
 ## Se la mappa e in una scena, dove qualcuno la guarda: fuori (nelle prove) cambia subito e non si anima. Le prove delle
 ## animazioni lo cambiano, perche girano fuori da una scena.
 var in_scena: Callable = func(): return is_inside_tree()
-## Le animazioni in corso, {id: {"tipo": "apre" o "compare", "colore_prima": Color, "attesa": secondi}}, il tempo da
-## quando sono partite, e l'aspetto di adesso dei nodi animati, per i solidi e le cavita.
+## Le animazioni in corso, {id: {"tipo": "apre" o "compare", "attesa": secondi}}, il tempo da
+## quando sono partite, e l'aspetto di adesso dei nodi animati.
 var animazioni: Dictionary = {}
 var tempo := 0.0
 var aspetto: Dictionary = {}
@@ -133,7 +131,7 @@ func _init(la_partita: Partita) -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	size_flags_vertical = Control.SIZE_EXPAND_FILL
-	for strato in [_fondale, _correnti, _passaggi, _legami, _nodi, solidi, _scritte]:
+	for strato in [_fondale, _correnti, _passaggi, _legami, _nodi, _scritte]:
 		add_child(strato)
 	set_process(false)
 	resized.connect(_al_cambio_di_misura)
@@ -162,7 +160,7 @@ static func stato_del_nodo(p: Partita, id: String, ci_sono: float = -1.0) -> Sta
 	return Stato.APERTO if AlberoDegliElementi.aperto(p.albero, id) else Stato.NOTO
 
 
-## Il colore di uno stato (R-COS-1928): avorio aperto, arancio si compra (l'arancio e di cio che compra, R-GEN-350), blu
+## Il colore di uno stato (R-COS-2342): avorio aperto, arancio si compra (l'arancio e di cio che compra, R-GEN-350), blu
 ## spento noto, grigio da scoprire.
 static func colore_dello_stato(stato: Stato) -> Color:
 	match stato:
@@ -176,48 +174,122 @@ static func colore_dello_stato(stato: Stato) -> Color:
 
 
 func aggiorna() -> void:
+	Passi.falli(passi_dell_aggiornamento())
+
+
+## Lo stesso lavoro diviso (R-GEN-556): prima si rileggono i nodi, un gruppo per passo, poi si mostra cio che e cambiato.
+func passi_dell_aggiornamento() -> Array[Callable]:
+	var lettura := {}
+	var passi: Array[Callable] = [_comincia_a_leggere.bind(lettura)]
+	for da in range(0, Albero.NODI_DELL_ALBERO.size(), NODI_PER_PASSO):
+		passi.append(_leggi_i_nodi.bind(lettura, da))
+	passi.append(_mostra_la_lettura.bind(lettura))
+	return passi
+
+
+func _comincia_a_leggere(lettura: Dictionary) -> void:
 	# Con gli sfondi semplici il fondo dell'albero e un colore pieno, senza gli strati e gli scenari (R-GEN-462).
 	_fondale.visible = not RisparmioEnergetico.accesa(RisparmioEnergetico.SFONDI_SEMPLICI)
 	# Con le animazioni ridotte i grani si fermano, anche se i nodi non cambiano.
 	_correnti.aggiorna()
-	var visti := ""
-	var nuovi_visibili := []
-	var nuovi_stati := {}
 	# Una volta per tutti i nodi: chiesta a ognuno era il grosso del costo di questa schermata.
-	var ci_sono := partita.metallicita_dopo_il_reset().a_float()
-	for n in Albero.NODI_DELL_ALBERO:
-		var id: String = n["id"]
-		if not partita.nodo_visibile(id):
-			continue
-		nuovi_visibili.append(id)
-		nuovi_stati[id] = stato_del_nodo(partita, id, ci_sono)
-		visti += "%s:%d," % [id, nuovi_stati[id]] + str(partita.albero.livello(id))
-	if visti == _visti:
+	lettura["ci_sono"] = partita.metallicita_dopo_il_reset().a_float()
+	lettura["momento"] = _momento()
+	lettura["visti"] = {}
+
+
+func _leggi_i_nodi(lettura: Dictionary, da: int) -> void:
+	for i in range(da, mini(da + NODI_PER_PASSO, Albero.NODI_DELL_ALBERO.size())):
+		var id: String = Albero.NODI_DELL_ALBERO[i]["id"]
+		if partita.nodo_visibile(id):
+			lettura["visti"][id] = [stato_del_nodo(partita, id, lettura["ci_sono"]), partita.albero.livello(id)]
+
+
+## Cio che cambia di colpo con un acquisto o un reset: se cambia a meta di una lettura, i nodi letti prima e dopo non
+## stanno insieme.
+func _momento() -> Array:
+	return [partita.albero.livelli.hash(), partita.albero.pronti.size(), partita.numero_run, partita.al_reset]
+
+
+func _mostra_la_lettura(lettura: Dictionary) -> void:
+	# Una lettura a cavallo di un acquisto o di un reset si butta: la rifa il giro dopo.
+	if lettura["visti"] == _visti or lettura["momento"] != _momento():
 		return
 	# Una mappa nascosta o coperta da una finestra non cambia: il giocatore vedra la differenza, animata, quando torna a
 	# guardarla. Fuori dalla scena (nelle prove) cambia subito.
 	var guardata: bool = not in_scena.call() or ((is_visible_in_tree() or not is_inside_tree()) and not coperta.call())
 	if not guardata:
 		return
-	var prima := stati.duplicate()
-	_visti = visti
-	visibili = nuovi_visibili
-	stati = nuovi_stati
+	var cambiati := _da_rifare(lettura["visti"])
+	_visti = lettura["visti"]
+	visibili = _visti.keys()
+	stati = {}
+	for id in visibili:
+		stati[id] = _visti[id][0]
 	accese = ZoneDellAlbero.accese(partita.albero)
+	_comprabili = _calcola_i_comprabili()
+	_fine = _calcola_il_fondo()
 	var passaggi := []
 	if in_scena.call():
 		passaggi = _zone_da_passare()
-		_anima_le_differenze(prima)
+		_anima_le_differenze()
 		for id in visibili:
-			ricordo["visto"][id] = [stati[id], partita.albero.livello(id)]
+			ricordo["visto"][id] = _visti[id]
 	if passaggi.is_empty():
 		_fondale.accendi(accese, _passaggi.numero)
 		_passaggi.prepara()
-	_scritte.rifai()
-	_ridisegna()
+	_correnti.aggiorna()
+	_fondale.scava(_scavati(), _da_comprare(), accese)
+	_legami.rifai(cambiati)
+	_nodi.metti(visibili, cambiati)
+	_scritte.rifai(cambiati)
 	if not passaggi.is_empty():
 		_avvia_i_passaggi(passaggi)
 	_sposta()
+
+
+## Chi ha scavato la roccia (RocciaDellaDiscesa): i nodi che il giocatore conosce, con la loro galleria, e i filoni.
+func _scavati() -> Dictionary:
+	var chi := {}
+	for id in visibili:
+		if stati[id] != Stato.DA_SCOPRIRE:
+			chi[id] = true
+			chi["via:" + id] = true
+	var filoni := FormaDellAlbero.filoni()
+	for i in filoni.size():
+		if CorrentiDellaDiscesa.c_e(filoni[i], self):
+			chi["filone:%d" % i] = true
+	return chi
+
+
+## I nodi attorno a cui la roccia si accende di arancio.
+func _da_comprare() -> Dictionary:
+	var chi := {}
+	for id in _comprabili:
+		chi[id] = true
+	return chi
+
+
+## I nodi cambiati, e quelli che si stanno animando: se un'animazione nuova prende il posto di quella in corso, i nodi che
+## lascia a meta si ridisegnano fermi.
+func _da_rifare(adesso: Dictionary) -> Array:
+	var da_rifare := _cambiati(_visti, adesso)
+	for id in animazioni:
+		if not id in da_rifare:
+			da_rifare.append(id)
+	return da_rifare
+
+
+## I nodi da rifare tra una lettura e l'altra: quelli comparsi, spariti, o con un altro stato o livello.
+static func _cambiati(prima: Dictionary, adesso: Dictionary) -> Array:
+	var cambiati := []
+	for id in adesso:
+		if prima.get(id, []) != adesso[id]:
+			cambiati.append(id)
+	for id in prima:
+		if not adesso.has(id):
+			cambiati.append(id)
+	return cambiati
 
 
 ## I passaggi delle zone accese adesso che il giocatore non aveva visto, dall'alto, da 1 a 7. Da qui li ha visti, e si
@@ -248,11 +320,29 @@ func _prepara_il_passaggio() -> void:
 	_fondale.accendi(accese, _passaggi.numero)
 	_passaggi.prepara()
 	_correnti.aggiorna()
+	_aggiorna_la_stella_di_neutroni()
+
+
+## Vero solo nel passaggio dell'esplosione, finche il nucleo crolla (R-COS-2135): la stella di neutroni non c'e ancora.
+func prima_del_lampo() -> bool:
+	return _passaggi.prima_del_lampo()
+
+
+## Ridisegna il nodo che apre la stella solo quando il passaggio dell'esplosione comincia e quando arriva il lampo.
+func _aggiorna_la_stella_di_neutroni() -> void:
+	if _prima_del_lampo != prima_del_lampo():
+		_prima_del_lampo = not _prima_del_lampo
+		_nodi.ridisegna([FormaDellAlbero.NODO_CHE_APRE_LA_STELLA])
 
 
 ## Vero mentre un passaggio e in corso, anche mentre la vista ci sta andando.
 func in_passaggio() -> bool:
 	return _passaggi.in_corso()
+
+
+## Vero per un nodo aperto o che si compra: il suo legame e acceso.
+func acceso(id: String) -> bool:
+	return stati.get(id) in [Stato.APERTO, Stato.COMPRABILE]
 
 
 ## Quanta parte di un filone si vede (CorrentiDellaDiscesa): meno di 1 mentre un passaggio lo disegna.
@@ -273,6 +363,7 @@ func _finisci_il_passaggio() -> void:
 	_passaggi.azzera()
 	_fondale.accendi(accese)
 	_correnti.aggiorna()
+	_aggiorna_la_stella_di_neutroni()
 	passaggio_finito.emit()
 
 
@@ -295,6 +386,7 @@ func _segui_il_passaggio(delta: float) -> void:
 	scorri_a(meta)
 	var finito := _passaggi.avanza(delta)
 	_correnti.aggiorna()
+	_aggiorna_la_stella_di_neutroni()
 	if not finito:
 		return
 	if _passaggi.prossimo():
@@ -303,27 +395,17 @@ func _segui_il_passaggio(delta: float) -> void:
 		_finisci_il_passaggio()
 
 
-## Ridisegna i filoni, i legami, le cavita e le scritte e rimette i solidi: quando cambiano i nodi o durante
-## un'animazione.
-func _ridisegna() -> void:
-	_correnti.aggiorna()
-	_metti_i_solidi()
-	_legami.queue_redraw()
-	_nodi.queue_redraw()
-	_scritte.queue_redraw()
-
-
-## I solidi dei nodi che si vedono; quelli coperti dalla pietra del foglio scuri come la loro cavita.
-func _metti_i_solidi() -> void:
-	var come := aspetto.duplicate()
-	for id in spenti:
-		come[id] = {"misura": 1.0, "bagliore": 0.0, "colore": Stile.C_NODO_SOTTO_LA_PIETRA}
-	solidi.metti(visibili, stati, come)
+## Ridisegna questi nodi, con il loro legame e le loro scritte: durante un'animazione.
+func _ridisegna(ids: Array) -> void:
+	_correnti.ridisegna(ids)
+	_legami.ridisegna(ids)
+	_nodi.ridisegna(ids)
+	_scritte.ridisegna(ids)
 
 
 ## Le animazioni della differenza tra cio che si vede adesso e cio che il giocatore ha visto l'ultima volta: un nodo
 ## aperto o salito di livello si apre, un nodo nuovo compare. Vero se ce n'e almeno una.
-func _anima_le_differenze(prima: Dictionary) -> bool:
+func _anima_le_differenze() -> bool:
 	if ricordo["visto"].is_empty():
 		return false
 	var nuove := {}
@@ -332,7 +414,7 @@ func _anima_le_differenze(prima: Dictionary) -> bool:
 		if visto.is_empty():
 			nuove[id] = {"tipo": "compare"}
 		elif (stati[id] == Stato.APERTO and visto[0] != Stato.APERTO) or partita.albero.livello(id) > int(visto[1]):
-			nuove[id] = {"tipo": "apre", "colore_prima": colore_dello_stato(prima.get(id, visto[0]))}
+			nuove[id] = {"tipo": "apre"}
 	if nuove.is_empty():
 		return false
 	var c_e_un_apertura := nuove.values().any(func(a): return a["tipo"] == "apre")
@@ -356,7 +438,7 @@ func prova_l_animazione() -> void:
 	for id in visibili:
 		var g: String = Albero.nodo_dell_albero(id).get("genitore", "")
 		if g != "" and g in visibili and stati[g] == Stato.APERTO:
-			nodi = {g: {"tipo": "apre", "colore_prima": colore_dello_stato(Stato.COMPRABILE), "attesa": 0.0}}
+			nodi = {g: {"tipo": "apre", "attesa": 0.0}}
 			nodi[id] = {"tipo": "compare", "attesa": ATTESA_DEL_FIGLIO}
 	if not nodi.is_empty():
 		_fai_partire(nodi)
@@ -380,34 +462,31 @@ func _process(delta: float) -> void:
 	# Durante l'arrivo di un passaggio i nodi aspettano: la scoperta si vede quando la vista e li.
 	if not animazioni.is_empty() and not _passaggi.in_arrivo:
 		tempo += delta
+		var animati := animazioni.keys()
 		_calcola_l_aspetto()
 		if tempo > ATTESA_DEL_FIGLIO + maxf(DURATA_DELLA_CRESCITA, DURATA_DELL_ANELLO) + 0.2:
 			animazioni.clear()
 			aspetto.clear()
-		_ridisegna()
+		_ridisegna(animati)
 	set_process((_velocita != 0.0 and not _premuto) or _verso >= 0.0 or not animazioni.is_empty() or _passaggi.in_corso())
 
 
-## L'aspetto di ogni nodo animato al tempo di adesso: la misura, il bagliore, il colore.
+## L'aspetto di ogni nodo animato al tempo di adesso: la misura e il bagliore.
 func _calcola_l_aspetto() -> void:
 	aspetto.clear()
 	for id in animazioni:
 		var a: Dictionary = animazioni[id]
 		var t: float = tempo - float(a["attesa"])
-		var nuovo := colore_dello_stato(stati[id])
 		if a["tipo"] == "apre":
-			# Un balzo: cresce e torna, con un lampo bianco all'inizio, e il colore passa a quello nuovo.
+			# Un balzo: cresce e torna, con un lampo all'inizio.
 			var k := clampf(t / DURATA_DEL_BALZO, 0.0, 1.0)
-			aspetto[id] = {"misura": 1.0 + 0.55 * sin(PI * k), "bagliore": 0.75 * maxf(0.0, 1.0 - t / 0.45),
-				"colore": (a["colore_prima"] as Color).lerp(nuovo, clampf(t / 0.3, 0.0, 1.0))}
+			aspetto[id] = {"misura": 1.0 + 0.55 * sin(PI * k), "bagliore": maxf(0.0, 1.0 - t / 0.45)}
 		else:
 			# Cresce dal nulla e supera appena la sua misura prima di fermarsi.
-			aspetto[id] = {"misura": _supera(clampf(t / DURATA_DELLA_CRESCITA, 0.0, 1.0)), "bagliore": 0.0,
-				"colore": nuovo}
-
+			aspetto[id] = {"misura": supera(clampf(t / DURATA_DELLA_CRESCITA, 0.0, 1.0)), "bagliore": 0.0}
 
 ## Da 0 a 1, con un piccolo salto oltre 1 prima di fermarsi (in inglese "ease out back").
-static func _supera(k: float) -> float:
+static func supera(k: float) -> float:
 	var c := 1.7
 	var u := k - 1.0
 	return 1.0 + (c + 1.0) * u * u * u + c * u * u
@@ -416,6 +495,11 @@ static func _supera(k: float) -> float:
 ## La misura di un nodo adesso: 1, o quella della sua animazione.
 func misura_del_nodo(id: String) -> float:
 	return maxf(0.0, float(aspetto.get(id, {}).get("misura", 1.0)))
+
+
+## Quanto un nodo e acceso dalla sua animazione, da 0 a 1.
+func bagliore_del_nodo(id: String) -> float:
+	return float(aspetto.get(id, {}).get("bagliore", 0.0))
 
 
 ## Quanta parte del legame dal genitore si vede, per un nodo che compare: parte un poco prima del nodo.
@@ -437,9 +521,14 @@ func alto_visibile() -> float:
 	return size.y / scala()
 
 
-## Il fondo di cio che si guarda (R-COS-1938): poco dopo la prima zona chiusa dopo l'ultima che il giocatore conosce, cioe
-## accesa o con un nodo noto; mai sopra l'ultimo nodo che si vede.
+## Il fondo di cio che si guarda (R-COS-2133): poco dopo la prima zona chiusa dopo l'ultima che il giocatore conosce, cioe
+## accesa o con un nodo noto; mai sopra l'ultimo nodo che si vede fin li. Un punto di domanda piu in basso, un elemento che
+## aspetta una cosa di una zona che il giocatore non conosce, non allunga la discesa: si trova quando ci si arriva (R-COS-2437).
 func fine_della_discesa() -> float:
+	return _fine
+
+
+func _calcola_il_fondo() -> float:
 	var ultima := 0
 	for i in accese.size():
 		if accese[i]:
@@ -447,17 +536,26 @@ func fine_della_discesa() -> float:
 	var posizioni := FormaDellAlbero.posizioni()
 	var fine := 0.0
 	for id in visibili:
-		if stati[id] != Stato.DA_SCOPRIRE:
+		if stati[id] != Stato.DA_SCOPRIRE and not _elemento_in_una_zona_spenta(id):
 			ultima = maxi(ultima, ZoneDellAlbero.zona_del_nodo(id))
-		fine = maxf(fine, posizioni[id].y + Stile.SPAZIO_DOPO_LA_PRIMA_ZONA_CHIUSA / 2.0)
+	for id in visibili:
+		if ZoneDellAlbero.zona_del_nodo(id) <= ultima or stati[id] in [Stato.NOTO, Stato.COMPRABILE]:
+			fine = maxf(fine, posizioni[id].y + Stile.SPAZIO_DOPO_LA_PRIMA_ZONA_CHIUSA / 2.0)
 	if ultima + 1 >= ZoneDellAlbero.ZONE.size():
 		return FormaDellAlbero.ALTEZZA
 	return minf(FormaDellAlbero.ALTEZZA,
 		maxf(fine, ZoneDellAlbero.cima(ultima + 1) + Stile.SPAZIO_DOPO_LA_PRIMA_ZONA_CHIUSA))
 
 
+## Vero per un elemento dei rami che sta in una zona ancora spenta, quella della stella che ne fa polvere (R-COS-2435): da
+## solo non fa conoscere la zona. Uno che si puo comprare allunga la discesa solo fino a lui.
+func _elemento_in_una_zona_spenta(id: String) -> bool:
+	return not accese[ZoneDellAlbero.zona_del_nodo(id)] and Albero.nodo_dell_albero(id)["tipo"] == "Elemento" \
+		and not AlberoDegliElementi.del_tronco(id)
+
+
 func scorrimento_massimo() -> float:
-	return maxf(0.0, fine_della_discesa() - alto_visibile() + riserva_in_basso / scala())
+	return maxf(0.0, fine_della_discesa() - alto_visibile() + maxf(riserva_in_basso, coperto_in_basso) / scala())
 
 
 ## Scorre fino a un punto della discesa, senza uscire dai suoi capi.
@@ -466,7 +564,7 @@ func scorri_a(y: float) -> void:
 	_sposta()
 
 
-## Mette gli strati e la camera dei solidi al posto dello scorrimento di adesso.
+## Mette gli strati al posto dello scorrimento di adesso.
 func _sposta() -> void:
 	var s := scala()
 	var origine := nel_riquadro(Vector2.ZERO)
@@ -474,10 +572,10 @@ func _sposta() -> void:
 		strato.position = origine
 		strato.scale = Vector2(s, s)
 	_correnti.in_vista(Rect2(0.0, scorrimento, FormaDellAlbero.LARGHEZZA, alto_visibile()))
-	solidi.inquadra(Vector2(FormaDellAlbero.LARGHEZZA / 2.0, scorrimento + alto_visibile() / 2.0), alto_visibile())
+	for strato in [_fondale, _legami, _nodi, _scritte]:
+		strato.in_vista(scorrimento, scorrimento + alto_visibile())
 	if mossa:
 		ricordo["lasciata"] = scorrimento
-	_spegni_i_coperti()
 	scorsa.emit()
 
 
@@ -492,13 +590,16 @@ func punto_del_nodo(id: String) -> Vector2:
 	return nel_riquadro(FormaDellAlbero.posizioni()[id])
 
 
-## Il raggio della cavita di un nodo a schermo.
+## Il raggio di un nodo a schermo, con il buio attorno.
 func raggio_del_nodo_a_schermo(id: String) -> float:
 	return FormaDellAlbero.raggio_della_cavita(id) * scala()
 
 
-## Il nodo visibile piu vicino al punto del riquadro, entro il raggio del tocco (R-COS-1931); vuoto se non ce n'e.
+## Il nodo visibile piu vicino al punto del riquadro, entro il raggio del tocco (R-COS-1931); vuoto se non ce n'e, o se il
+## punto sta sotto la testa o la riga dei bottoni, dove la mappa e al buio.
 func nodo_in(punto: Vector2) -> String:
+	if punto.y < coperto_in_alto or punto.y > size.y - coperto_in_basso:
+		return ""
 	var scelto := ""
 	var migliore := Stile.RAGGIO_DEL_TOCCO_DELL_ALBERO
 	for id in visibili:
@@ -511,6 +612,10 @@ func nodo_in(punto: Vector2) -> String:
 
 ## I nodi che si possono comprare, dall'alto: per il bottone Prossimo e per l'apertura.
 func comprabili() -> Array:
+	return _comprabili
+
+
+func _calcola_i_comprabili() -> Array:
 	var posizioni := FormaDellAlbero.posizioni()
 	var ids := visibili.filter(func(id): return stati[id] == Stato.COMPRABILE)
 	ids.sort_custom(func(a, b): return posizioni[a].y < posizioni[b].y)
@@ -546,7 +651,7 @@ func _metti_all_arrivo() -> void:
 		scorri_a(ricordo["lasciata"])
 
 
-## Scorre piano fino a un punto della discesa (la striscia e il bottone Prossimo); fuori da una scena subito.
+## Scorre piano fino a un punto della discesa (il bottone Prossimo); fuori da una scena subito.
 func scivola_a(y: float) -> void:
 	salta_il_passaggio()
 	_ferma()
@@ -575,13 +680,12 @@ func _al_cambio_di_misura() -> void:
 	queue_redraw()
 
 
-## Porta un nodo sopra un foglio che copre "alto_del_foglio" punti in fondo al riquadro (R-COS-1905): se il foglio lo
-## coprirebbe, la discesa scorre, anche oltre il suo fondo (riserva_in_basso). Poi libera il posto della pietra grande.
+## Porta un nodo sopra un foglio che copre "alto_del_foglio" punti in fondo al riquadro (R-COS-2430): se il foglio lo
+## coprirebbe, la discesa scorre, anche oltre il suo fondo (riserva_in_basso).
 func porta_sopra_il_foglio(id: String, alto_del_foglio: float) -> void:
 	riserva_in_basso = alto_del_foglio
-	_sposta_di(spostamento_sopra_il_foglio(punto_del_nodo(id).y, raggio_del_nodo_a_schermo(id), size.y, alto_del_foglio))
-	_libera_la_pietra(id)
-	_spegni_i_coperti()
+	_sposta_di(spostamento_sopra_il_foglio(punto_del_nodo(id).y, raggio_del_nodo_a_schermo(id), size.y,
+		alto_del_foglio, coperto_in_alto))
 
 
 ## Scorre in modo che i nodi vadano in giu di "dy" punti dello schermo (in su se negativo).
@@ -592,80 +696,6 @@ func _sposta_di(dy: float) -> void:
 		scorri_a(scorrimento - dy / scala())
 
 
-## Se un nodo sta sotto la pietra grande del foglio, la vista si sposta ancora, del meno che basta perche non ce ne sia
-## nessuno, senza togliere il nodo "id" dalla parte libera e senza uscire dai capi della discesa (R-COS-2066). Se non si
-## puo, resta dov'e, e i coperti si spengono.
-func _libera_la_pietra(id: String) -> void:
-	var y := punto_del_nodo(id).y
-	var piu_in_alto := MARGINE_SOPRA_IL_FOGLIO + raggio_del_nodo_a_schermo(id)
-	var piu_in_basso := maxf(piu_in_alto, size.y - riserva_in_basso - piu_in_alto)
-	var da := maxf(piu_in_alto - y, (scorrimento - scorrimento_massimo()) * scala())
-	var fino_a := minf(piu_in_basso - y, scorrimento * scala())
-	_sposta_di(spostamento_che_libera(impronte(id), pietra_del_foglio(), da, fino_a))
-
-
-## Il centro della pietra grande del foglio, in punti del riquadro (SchedaNellAlbero._draw).
-func pietra_del_foglio() -> Vector2:
-	return Vector2(size.x / 2.0, size.y - riserva_in_basso + SchedaNellAlbero.ORLO)
-
-
-## Il posto che ogni nodo che si vede prende nel riquadro, tranne "escluso": la cavita e il nome.
-func impronte(escluso: String) -> Array:
-	var tutte := []
-	for id in visibili:
-		if id == escluso:
-			continue
-		var nome := _scritte.riquadro_del_nome(id)
-		tutte.append({"id": id, "centro": punto_del_nodo(id), "raggio": raggio_del_nodo_a_schermo(id),
-			"nome": Rect2(nel_riquadro(nome.position), nome.size * scala())})
-	return tutte
-
-
-## Vero se un nodo, spostato in giu di "dy", sta sotto la pietra: cio che conta e la parte sopra il bordo di roccia, che
-## passa per il centro della pietra; piu in basso il nodo sta sotto il foglio, e non si vede comunque.
-static func sta_sotto(impronta: Dictionary, pietra: Vector2, dy: float) -> bool:
-	var raggio_della_pietra := PietraDelNodo.RAGGIO + FILO_ATTORNO_ALLA_PIETRA
-	var c: Vector2 = impronta["centro"] + Vector2(0.0, dy)
-	# La cavita contro il mezzo disco: il suo punto piu vicino al centro della cavita.
-	var vicino := pietra + (c - pietra).limit_length(raggio_della_pietra)
-	if c.y > pietra.y:
-		vicino = Vector2(clampf(c.x, pietra.x - raggio_della_pietra, pietra.x + raggio_della_pietra), pietra.y)
-	if c.distance_to(vicino) < impronta["raggio"]:
-		return true
-	var nome: Rect2 = impronta["nome"]
-	nome.position.y += dy
-	nome.size.y = minf(nome.size.y, pietra.y - nome.position.y)
-	if nome.size.x <= 0.0 or nome.size.y <= 0.0:
-		return false
-	return pietra.distance_to(pietra.clamp(nome.position, nome.end)) < raggio_della_pietra
-
-
-## Lo spostamento piu piccolo, tra "da" e "fino_a", con cui nessun nodo sta sotto la pietra; zero se non ce n'e, o se
-## non serve.
-static func spostamento_che_libera(tutte: Array, pietra: Vector2, da: float, fino_a: float) -> float:
-	for passo in ceili(maxf(absf(da), absf(fino_a)) / PASSO_DELLA_RICERCA) + 1:
-		for dy in [-passo * PASSO_DELLA_RICERCA, passo * PASSO_DELLA_RICERCA]:
-			if dy >= da and dy <= fino_a and not tutte.any(func(i): return sta_sotto(i, pietra, dy)):
-				return dy
-	return 0.0
-
-
-## Spegne i nodi sotto la pietra del foglio aperto, e riaccende gli altri: a ogni spostamento, anche con il dito.
-func _spegni_i_coperti() -> void:
-	var nuovi := []
-	if riserva_in_basso > 0.0:
-		var pietra := pietra_del_foglio()
-		for i in impronte(nodo_della_scheda):
-			if sta_sotto(i, pietra, 0.0):
-				nuovi.append(i["id"])
-	if nuovi == spenti:
-		return
-	spenti = nuovi
-	_metti_i_solidi()
-	_nodi.queue_redraw()
-	_scritte.queue_redraw()
-
-
 ## Il foglio si e chiuso: si torna a non scorrere oltre il fondo.
 func togli_il_foglio() -> void:
 	riserva_in_basso = 0.0
@@ -673,13 +703,12 @@ func togli_il_foglio() -> void:
 
 
 ## Di quanto si sposta un nodo, in punti dello schermo e verso il basso se positivo, per stare sopra un foglio alto
-## "alto_del_foglio" in fondo a un riquadro alto "alto_della_mappa": il nodo sta a "y", e con il suo raggio e il margine (le
-## due righe del nome sotto il nodo) deve stare tutto nella parte libera. Zero se ci sta gia.
+## "alto_del_foglio" in fondo a un riquadro alto "alto_della_mappa", e sotto una testa alta "coperto_sopra": il nodo sta a
+## "y", e con il suo raggio e il margine deve stare tutto nella parte libera. Zero se ci sta gia.
 static func spostamento_sopra_il_foglio(y: float, raggio: float, alto_della_mappa: float, alto_del_foglio: float,
-		margine: float = MARGINE_SOPRA_IL_FOGLIO) -> float:
-	var libero := alto_della_mappa - alto_del_foglio
-	var piu_in_alto := margine + raggio
-	var piu_in_basso := maxf(piu_in_alto, libero - margine - raggio)
+		coperto_sopra := 0.0) -> float:
+	var piu_in_alto := coperto_sopra + MARGINE_SOPRA_IL_FOGLIO + raggio
+	var piu_in_basso := maxf(piu_in_alto, alto_della_mappa - alto_del_foglio - MARGINE_SOPRA_IL_FOGLIO - raggio)
 	return clampf(y, piu_in_alto, piu_in_basso) - y
 
 
@@ -716,8 +745,6 @@ func _gui_input(evento: InputEvent) -> void:
 					var id := nodo_in(evento.position)
 					if id != "":
 						nodo_toccato.emit(id)
-					else:
-						toccato_a_vuoto.emit()
 				elif _premuto and Time.get_ticks_msec() - _mosso_al < 80 and _velocita != 0.0:
 					set_process(true)
 				else:

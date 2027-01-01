@@ -35,7 +35,7 @@ func prova_delle_masse_scritte() -> void:
 		"le piccole: 0,4 / 0,08 / 0,013")
 
 
-## La massa nell'intestazione della Run (R-COS-1964): la massa della stella di questa run e la sua fascia.
+## La massa in cima all'elenco degli elementi (R-COS-2425): quella della stella di questa run, e il segno sulla fascia.
 func prova_della_massa_nell_intestazione() -> void:
 	var p := _partita_con_le_classi(244.0)
 	p.classe = Classi.MOLTO_MASSICCIA
@@ -58,18 +58,6 @@ func prova_della_massa_nell_intestazione() -> void:
 	controlla(i0 == i1 and i0 > 0.0 and i0 < 1.0, "il segno dell'intermedia sta fermo dentro la fascia: %.2f" % i0)
 	# La molto massiccia a 244: 12% della fascia, come nel disegno scelto.
 	controlla(absf(Classi.posizione_nella_fascia(Classi.MOLTO_MASSICCIA, molto) - 0.12) < 0.01, "il segno della molto massiccia a 244")
-
-
-## La barretta della fascia c'e per le classi della scelta, non per le prime stelle, non per il Sole, non per la nube.
-func prova_di_quando_la_fascia_serve() -> void:
-	var p := _partita_con_le_classi(244.0)
-	controlla(IntestazioneDellaRun.con_la_fascia(p), "la massiccia ha la barretta")
-	p.classe = Classi.PRIME_STELLE
-	controlla(not IntestazioneDellaRun.con_la_fascia(p), "le prime stelle no: la loro massa e molte decine")
-	p.classe = Classi.INTERMEDIA
-	controlla(IntestazioneDellaRun.con_la_fascia(p), "l'intermedia si")
-	p.e_la_run_del_sole = true
-	controlla(not IntestazioneDellaRun.con_la_fascia(p), "la run del Sole no")
 
 
 ## L'inquadratura della camera (R-COS-1912): sull'altezza se la scena e piu larga che alta, sulla larghezza se e piu alta.
@@ -120,16 +108,19 @@ func prova_del_bottone_e_delle_righe() -> void:
 ## Le frasi che Scegli la stella deve dire con questa fascia accesa (R-COS-2119).
 func _attese_della_fascia(p: Partita, id: String) -> Array:
 	if id == Classi.NANA_ROSSA:
-		return ["Nana rossa", "da 0,08 a 0,4 masse solari", "Non si gioca", "vive più dell'universo",
+		return ["Nana rossa", "da 0,08 a 0,4 masse solari", "da un decimo a quasi metà del Sole", "Non si gioca", "vive più dell'universo",
 			"La nana rossa non si gioca"]
 	if id == Classi.NUBE_TROPPO_PICCOLA:
-		return [Classi.NUBE["nome"], "sotto 0,08 masse solari, fino a 13 masse di Giove", Classi.NUBE["testo"],
+		return [Classi.NUBE["nome"], "sotto 0,08 masse solari, fino a 13 masse di Giove", "Una nana bruna giovane è larga da 2 a 6 volte Giove", Classi.NUBE["testo"],
 			"Lascia", Nomi.voce("Nana bruna"), "manca", "Prova questa nube"]
 	var pr := Classi.profilo(id)
 	var attese := [pr["nome"], "nasce da %s masse solari" % Stile.massa_solare(Censimento.massa(id, p.metallicita_totale.a_float())),
 		pr["tipo"], Nomi.nel_testo(pr["testo_del_finale"]).trim_prefix("Dopo l'avviso"), "Dopo l'avviso", "Lascia",
 		Nomi.voce(pr["voce_del_resto"]), "Elementi", SceltaDellaStella.elementi_in_tasselli(Classi.elementi_della_classe(id)),
 		"Nell'albero", SceltaDellaStella.testo_del_bottone(p, id)["testo"]]
+	# A 244 di metallicita totale la massiccia nasce da 14,5 masse solari e la molto massiccia da 26,8.
+	var larghezze := {Classi.INTERMEDIA: "1,6", Classi.MASSICCIA: "4,9", Classi.MOLTO_MASSICCIA: "6,8"}
+	attese.append("Appena accesa è larga %s volte il Sole" % larghezze[id])
 	var copie := p.album.copie_di(pr["voce_del_resto"])
 	attese.append("manca" if copie == 0 else "nell'album ×%d" % copie)
 	if p.ultime_durate.has(id):
@@ -331,11 +322,34 @@ func prova_che_sotto_la_schermata_la_stella_della_run_non_si_disegni() -> void:
 		await prove.process_frame
 	controlla(scena.finestre.a_tutto_schermo() and not scena._contenitore_della_stella.visible,
 		"sotto Scegli la stella la stella della Run non si disegna")
+	controlla(not scena.interfaccia.compagno_a_schermo.visible, "e il compagno nemmeno")
+	var grande: SferaAFacce = scena.finestre._pagina._grande
+	var giri := 0
+	for i in 10:
+		var prima := grande._corpo.rotation.y
+		grande._process(1.0 / 60.0)
+		giri += int(grande._corpo.rotation.y != prima)
+	controlla(giri == 10, "la stella scelta gira a ogni fotogramma (R-COS-2431): %d su 10" % giri)
 	scena.finestre.chiudi()
 	for i in 2:
 		await prove.process_frame
 	controlla(scena._contenitore_della_stella.visible, "chiusa la schermata, torna")
 	aiuti._chiudi_la_scena(scena)
+
+
+## La larghezza di una stella appena accesa (F-COS-2194): i valori del fatto alle sue masse (il 13 la tabella del
+## gioco non l'ha, e torna lo stesso), in mezzo cresce sempre, e fuori resta ferma.
+func prova_della_larghezza_alla_nascita() -> void:
+	for attesa in [[2.0, 1.61], [13.0, 4.58], [16.0, 5.14], [20.0, 5.80], [25.0, 6.56], [32.0, 7.51], [40.0, 8.50]]:
+		var larga := Classi.larghezza_alla_nascita(attesa[0])
+		controlla(absf(larga - attesa[1]) < 0.01, "a %s masse solari: %f" % [attesa[0], larga])
+	var prima := 0.0
+	for massa in range(2, 41):
+		var larga := Classi.larghezza_alla_nascita(massa)
+		controlla(larga > prima, "a %d masse solari e piu larga che a %d" % [massa, massa - 1])
+		prima = larga
+	controlla(Classi.larghezza_alla_nascita(1.0) == Classi.larghezza_alla_nascita(2.0), "sotto la tabella resta ferma")
+	controlla(Classi.larghezza_alla_nascita(60.0) == Classi.larghezza_alla_nascita(40.0), "sopra la tabella resta ferma")
 
 
 ## Il dettaglio (R-COS-2119): le stesse parole per ogni classe, la cattura lenta a parte per l'intermedia.

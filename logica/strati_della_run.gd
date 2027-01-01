@@ -1,8 +1,7 @@
 class_name StratiDellaRun
 extends RefCounted
-## Che cosa mostra la stella della Run in 3D adesso (R-COS-1959): quali strati ci sono, quali sono accesi e si possono
-## comprare, quanto manca al raddoppio di ognuno (R-COS-1996) e quanto e pieno il cuore (R-COS-1972). Solo conti: la
-## vista (stella_solida.gd) li disegna.
+## Che cosa mostra la stella della Run in 3D adesso (R-COS-1959): quali strati ci sono, quali sono accesi e quanto e pieno
+## il cuore (R-COS-2222). Solo conti: la vista (stella_solida.gd) li disegna.
 
 
 ## Vero se il generatore k ha la sua riga, e quindi il suo strato: acceso, oppure il prossimo della catena, quello
@@ -13,19 +12,15 @@ static func visibile(partita: Partita, k: int) -> bool:
 
 
 ## Lo stato di adesso:
-##   "accrescimento": la riga dell'Accrescimento, fuori dalla superficie;
-##   "strati": le fusioni visibili, dal fuori verso il cuore;
-##   ogni riga e {"k", "acceso", "comprabile", "fronte"}: il fronte e la parte gia fatta verso il prossimo
-##   raddoppio, da 0 a 1;
+##   "strati": le fusioni visibili, dal fuori verso il cuore, ognuna {"k", "acceso"};
 ##   "cuore": quanto e pieno, da 0 a 1; "pieno": l'avviso di fine vita e arrivato; "ferma": la stella molto massiccia
 ##   ferma all'avviso (R-COS-862);
 ##   "gas": vero se il disco dell'Accrescimento si vede.
 static func stato(partita: Partita) -> Dictionary:
 	var strati := []
 	for k in strati_visibili(partita):
-		strati.append(_riga(partita, k))
-	return {"accrescimento": _riga(partita, 0), "strati": strati,
-		"cuore": quota_del_cuore(partita), "pieno": partita.avviso, "ferma": partita.stella_ferma(),
+		strati.append({"k": k, "acceso": partita.generatore_acceso(k)})
+	return {"strati": strati, "cuore": quota_del_cuore(partita), "pieno": partita.avviso, "ferma": partita.stella_ferma(),
 		# Il disco del capitolo 5 prende il posto del disco del gas (R-COS-1985).
 		"gas": partita.livelli[0] > 0 and not partita.stella_ferma() and not partita.disco.attivo}
 
@@ -47,7 +42,7 @@ static func stato_del_disegno(partita: Partita) -> Dictionary:
 	return s
 
 
-## Quanti generatori visibili possono comprare un livello adesso: la freccia in fondo alla vista stella (R-COS-1968).
+## Quanti generatori visibili possono comprare un livello adesso: la freccia in fondo alla vista stella (R-COS-2394).
 static func acquisti_pronti(partita: Partita) -> int:
 	var quanti := 0
 	for k in partita.generatori():
@@ -69,8 +64,8 @@ static func perche_spento(partita: Partita, k: int) -> String:
 	return "Si accende con la fase prima"
 
 
-## Gli elementi che pagano i generatori della classe (R-COS-774, R-COS-1967), quando la run ne ha prodotto o ne ha una
-## scorta (del litio, R-COS-819, o degli achievement): le scorte sotto la stella. Il carbonio dell'intermedia entra con la
+## Gli elementi che pagano i generatori della classe (R-COS-774, R-COS-2427), quando la run ne ha prodotto o ne ha una
+## scorta (del litio, R-COS-819): le scorte negli strati e, nella run del Sole, sotto la scena. Il carbonio dell'intermedia entra con la
 ## cattura lenta, all'avviso: prima non si spende (R-COS-216).
 static func scorte(partita: Partita) -> Array:
 	var elementi := []
@@ -86,9 +81,3 @@ static func scorte(partita: Partita) -> Array:
 ## I generatori che hanno uno strato a schermo (le fusioni e la cattura lenta), dal fuori verso il cuore.
 static func strati_visibili(partita: Partita) -> Array:
 	return partita.generatori().filter(func(k): return k > 0 and visibile(partita, k))
-
-
-static func _riga(partita: Partita, k: int) -> Dictionary:
-	var fatti := partita.livelli[k] % RegoleCapitolo1.LIVELLI_PER_RADDOPPIO
-	return {"k": k, "acceso": partita.generatore_acceso(k), "comprabile": partita.puo_comprare(k, 1),
-		"fronte": 0.0 if partita.stella_ferma() else float(fatti) / RegoleCapitolo1.LIVELLI_PER_RADDOPPIO}

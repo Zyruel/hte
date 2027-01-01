@@ -142,6 +142,32 @@ func prova_del_salvataggio_dell_orologio() -> void:
 	controlla(not Finale.da_dizionario({}).aperto, "un salvataggio di prima non ha il finale")
 
 
+## Un salvataggio senza il fattore degli orologi finisce il tratto con il fattore di allora, e l'orologio non resta fermo;
+## il tratto dopo conta con quello di oggi.
+func prova_del_fattore_di_un_salvataggio_di_prima() -> void:
+	var p := Partita.new()
+	for e in ["torio", "samario"]:
+		p.elementi_totali[e] = NumeroGrande.da(1.0)
+	p.finale.apri(p, false)
+	var d := p.finale.a_dizionario()
+	d.erase("fattore_del_tratto")
+	p.finale = Finale.da_dizionario(d)
+	# Appena oltre la soglia con il fattore di allora (4,2), e sotto quella con il fattore di oggi.
+	var una_decade := NumeroGrande.da(1.0 + Tavola.soglia("torio") * 4.3)
+	p.elementi_totali["torio"] = una_decade
+	p.finale.avanza(p)
+	controlla(p.finale.decade == 11, "il tratto cominciato prima avanza con il suo fattore: decade %d" % p.finale.decade)
+	controlla(vicini(p.finale.fattore_del_tratto, Finale.FATTORE_DEGLI_OROLOGI), "il tratto dopo ha il fattore di oggi")
+	var ancora := Finale.da_dizionario(p.finale.a_dizionario())
+	controlla(vicini(ancora.fattore_del_tratto, Finale.FATTORE_DEGLI_OROLOGI), "e lo tiene nel salvataggio")
+	var nuova := Partita.new()
+	nuova.elementi_totali["torio"] = NumeroGrande.da(1.0)
+	nuova.finale.apri(nuova, false)
+	nuova.elementi_totali["torio"] = una_decade
+	nuova.finale.avanza(nuova)
+	controlla(nuova.finale.decade == 10, "un finale aperto oggi conta con il fattore di oggi")
+
+
 # ---------- le voci e i testi ----------
 
 func prova_delle_voci_del_finale() -> void:
@@ -321,14 +347,11 @@ func prova_di_ogni_filo() -> void:
 	for i in voci.size() - 1:
 		album.aggiungi_copia(String(voci[i]["nome"]))
 	var nessun_livello := func(_e): return 0
-	var vuoti := []
-	for k in RegoleCapitolo1.GENERATORI.size():
-		vuoti.append(NumeroGrande.zero())
-	controlla(a.al_reset(3, NumeroGrande.zero(), album, nessun_livello, vuoti).is_empty(), "con una voce mancante niente Ogni filo")
+	controlla(a.al_reset(3, NumeroGrande.zero(), album, nessun_livello).is_empty(), "con una voce mancante niente Ogni filo")
 	album.aggiungi_copia(String(voci.back()["nome"]))
-	var arrivati := a.al_reset(4, NumeroGrande.zero(), album, nessun_livello, vuoti)
+	var arrivati := a.al_reset(4, NumeroGrande.zero(), album, nessun_livello)
 	controlla(arrivati.size() == 1 and arrivati[0]["album"] == "Ragnatela cosmica", "con tutte le voci arriva Ogni filo")
 	controlla(Nomi.achievement(arrivati[0]["nome"]) == "Ogni filo", "il nome a schermo")
 	controlla(TestiDegliAlbum.CONTORNI_DEGLI_ACHIEVEMENT[arrivati[0]["nome"]] == "Da grandi poteri derivano grandi ragnatele.", "la riga di contorno")
-	controlla(not arrivati[0].has("metallicita") and not arrivati[0].has("copie") and not arrivati[0].has("scorta"), "senza premio, per ora")
-	controlla(a.al_reset(5, NumeroGrande.zero(), album, nessun_livello, vuoti).is_empty(), "una volta sola")
+	controlla(not arrivati[0].has("metallicita") and not arrivati[0].has("copie") and not arrivati[0].has("generatore"), "senza premio, per ora")
+	controlla(a.al_reset(5, NumeroGrande.zero(), album, nessun_livello).is_empty(), "una volta sola")

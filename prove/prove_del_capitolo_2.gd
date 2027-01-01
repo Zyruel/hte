@@ -16,7 +16,7 @@ func _partita_al_reset(totale: float) -> Partita:
 	return p
 
 
-# ---------- il capitolo e le classi aperte (R-COS-222, R-COS-248) ----------
+# ---------- il capitolo e le classi aperte (R-COS-2456, R-COS-248) ----------
 
 func prova_del_capitolo() -> void:
 	controlla(Classi.capitolo(39.0) == 1 and Classi.capitolo(40.0) == 2, "il capitolo 2 si apre a metallicita totale 40")
@@ -28,7 +28,7 @@ func prova_del_capitolo() -> void:
 	controlla(not Classi.giocabile(Classi.NUBE_TROPPO_PICCOLA, 39.0) and Classi.giocabile(Classi.NUBE_TROPPO_PICCOLA, 40.0),
 		"la nube troppo piccola si prova dal capitolo 2 (dalla 2.2.2)")
 	controlla(not Classi.c_e_una_scelta(39.0) and Classi.c_e_una_scelta(40.0), "la scelta compare dal capitolo 2")
-	# Con l'albero degli elementi il capitolo 2 si apre con il nodo Stella molto massiccia (R-COS-1450), che si compra dalla
+	# Con l'albero degli elementi il capitolo 2 si apre con il nodo di una stella (R-COS-2456), che si compra dalla
 	# soglia: il reset che passa la soglia non apre il capitolo da solo, e lo apre l'acquisto del nodo.
 	var p := Partita.new()
 	_apri_l_albero(p, 35.0)
@@ -38,11 +38,13 @@ func prova_del_capitolo() -> void:
 	controlla(r["capitolo_nuovo"] == 0 and p.capitolo() == 1,
 		"il reset che porta il totale da 35 a %s non apre il capitolo 2 senza il nodo" % r["totale_dopo"].testo())
 	p.metallicita_spendibile = NumeroGrande.da(50)
-	controlla(p.compra_nodo(AlberoDegliElementi.NODO_DEL_CAPITOLO_2) and p.capitolo() == 2,
+	controlla(p.compra_nodo("stella_molto_massiccia") and p.capitolo() == 2,
 		"comprato il nodo Stella molto massiccia, il capitolo 2 e aperto")
 	controlla(p.classe_aperta(Classi.MOLTO_MASSICCIA) and p.c_e_una_scelta(), "e la stella molto massiccia si sceglie")
 	_gioca_fino_all_avviso(p)
-	controlla(p.fai_reset()["capitolo_nuovo"] == 0, "il reset dopo non annuncia niente")
+	controlla(p.fai_reset()["capitolo_nuovo"] == 2, "il reset dopo l'acquisto annuncia il capitolo 2")
+	_gioca_fino_all_avviso(p)
+	controlla(p.fai_reset()["capitolo_nuovo"] == 0, "e quello dopo non annuncia niente")
 
 
 # ---------- la scelta (R-COS-219) ----------
@@ -211,7 +213,7 @@ func prova_del_collasso_diretto() -> void:
 func prova_dell_offline_della_molto_massiccia() -> void:
 	var p := _partita_di_oggi()
 	p.classe = Classi.MOLTO_MASSICCIA
-	p.albero.livelli["rotazione"] = 1   # l'acquisto automatico, anche offline (R-COS-561)
+	p.albero.livelli["rotazione"] = 7   # tutti i generatori si comprano da soli, anche offline (R-COS-2277)
 	var t0 := p.soglia_di_innesco() / (R.TAP_AL_SECONDO * R.IDROGENO_PER_TAP)
 	p.avanza(t0)
 	p.tieni_premuto(t0)
@@ -224,8 +226,9 @@ func prova_dell_offline_della_molto_massiccia() -> void:
 	# Con il Reset automatico resetta all'avviso e la run dopo resta molto massiccia.
 	var q := _partita_di_oggi()
 	q.classe = Classi.MOLTO_MASSICCIA
-	q.albero.livelli["rotazione"] = 1
+	q.albero.livelli["rotazione"] = 7
 	q.albero.livelli["reset_auto"] = 1
+	q.albero.livelli["stella_dopo"] = 1
 	var e2 := q.gioca_offline(1200.0)
 	controlla(e2["supernove"].size() >= 1 and q.classe == Classi.MOLTO_MASSICCIA,
 		"con il Reset automatico: %d supernove, la classe resta" % e2["supernove"].size())
@@ -254,16 +257,15 @@ func prova_del_salvataggio() -> void:
 
 # ---------- gli strati della molto massiccia ferma ----------
 
-## La molto massiccia all'avviso e ferma (R-COS-862): niente fronti e niente disco del gas. La massiccia brucia ancora.
+## La molto massiccia all'avviso e ferma (R-COS-862): niente disco del gas. La massiccia brucia ancora.
 ## La superficie segue la classe (R-GEN-539, R-COS-2093): la molto massiccia resta azzurra anche all'avviso.
 func prova_della_stella_ferma_negli_strati() -> void:
 	var p := _partita_di_oggi()
 	p.classe = Classi.MOLTO_MASSICCIA
 	_gioca_fino_all_avviso(p)
 	var ferma := StratiDellaRun.stato_del_disegno(p)
-	var fronti: Array = ferma["strati"].map(func(riga): return riga["fronte"])
-	controlla(ferma["ferma"] and not ferma["gas"] and fronti.max() == 0.0 and ferma["accrescimento"]["fronte"] == 0.0,
-		"la stella ferma non ha fronti accesi ne disco: %s" % [fronti])
+	controlla(ferma["ferma"] and not ferma["gas"],
+		"la stella ferma non ha il disco del gas")
 	var m := _partita_di_oggi()
 	_gioca_fino_all_avviso(m)
 	controlla(not StratiDellaRun.stato(m)["ferma"] and StratiDellaRun.stato(m)["gas"], "la massiccia all'avviso brucia ancora")
@@ -347,7 +349,7 @@ func prova_della_nana_rossa_e_del_brillamento() -> void:
 	controlla(preso, "il Brillamento compare entro 400 secondi")
 	controlla(p.album.copie_di("Nana rossa") == 2 and p.album.copie_di("Brillamento di nana rossa") == 1,
 		"una copia di ognuna")
-	controlla(Eventi.durata_a_schermo("Brillamento di nana rossa", 4) == 1.5, "ogni occasione mancata lo allunga, come Berillio-8")
+	controlla(Eventi.durata_a_schermo("Brillamento di nana rossa") == 3.0, "a schermo 3 secondi, come Berillio-8")
 
 
 # ---------- i nodi del Brillamento di nana rossa (A-COS-164, scelta di design del 2026-11-24) ----------
@@ -374,7 +376,7 @@ func prova_dei_nodi_del_brillamento() -> void:
 	var r := _partita_di_oggi()
 	r.metallicita_totale = NumeroGrande.da(40.0)
 	r.album.aggiungi_copia("Nana rossa")
-	r.albero.livelli["brillamento_raccolta"] = 10
+	r.albero.livelli["brillamento_raccolta"] = 1
 	var t0 := p.soglia_di_innesco() / (R.TAP_AL_SECONDO * R.IDROGENO_PER_TAP)
 	r.avanza(t0)
 	r.tieni_premuto(t0)
@@ -413,7 +415,8 @@ func prova_delle_altre_voci() -> void:
 	# L'azoto-14: nella prima run di intermedia l'azoto e 20 all'avviso e 21,5 alla chiusura, la soglia (R-COS-015).
 	var i := _partita_al_reset(40.0)
 	i.scegli_classe(Classi.INTERMEDIA)
-	i.albero.livelli["rotazione"] = 1
+	i.albero.livelli["rotazione"] = 7
+	i.albero.livelli["cattura_auto"] = 1
 	# L'azoto si apre con il nodo Azoto (R-COS-1440, R-COS-1453): il Ciclo CNO accelera la fusione dell'idrogeno, ma
 	# l'azoto all'avviso e alla chiusura e lo stesso, perche segue il carbonio.
 	i.albero.livelli["cno"] = 1

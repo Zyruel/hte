@@ -11,8 +11,6 @@ extends Control
 ## leggere tutto insieme. Si possono spostare in una scena (.tscn) quando la grafica si fa sul serio.
 ## I colori e i pezzi comuni stanno in stile.gd, le finestre in finestre.gd, la barra in barra.gd.
 
-## Mandato quando cambia se l'elenco degli elementi copre la stella: la stella si ferma (R-GEN-320).
-signal copertura_cambiata(coperta: bool)
 ## Mandato quando cambia lo spazio libero per la scena della stella: principale.gd ci mette la stella (R-COS-772). Il
 ## rettangolo e in coordinate dello schermo.
 signal area_della_stella_cambiata(rettangolo: Rect2)
@@ -33,14 +31,14 @@ signal partita_importata(nuova: Partita, istante: float)
 const R := preload("res://logica/regole_capitolo_1.gd")
 ## Quanta metallicita da il bottone di prova delle versioni di debug: nei giochi di prova vale come infinita.
 const METALLICITA_DI_PROVA := 1.0e9
-## L'avviso della run del Sole completata (R-COS-612).
-const TESTO_DEL_SOLE_COMPLETO := "Il Sistema Solare è completo: il Sole, gli otto pianeti, le due fasce, i pianeti nani. Chiudi la run del Sole quando vuoi: le lune e gli anelli che mancano arrivano solo finché va avanti."
-## Il cuore tenuto premuto (R-COS-2091): dopo un secondo parte la fine; alzato prima di "TOCCO_SUL_CUORE" e un tocco
+## Il cuore tenuto premuto (R-COS-2224): dopo un secondo parte la fine; alzato prima di "TOCCO_SUL_CUORE" e un tocco
 ## sulla stella (scelta di Claude: tra i due non succede niente, cosi chi ci ripensa non tocca per sbaglio).
 const SECONDI_SUL_CUORE := 1.0
 ## Nella primissima run, quanto la camera aspetta con un acquisto pronto prima di entrare da sola (R-COS-1978).
 const ATTESA_PRIMA_DI_ENTRARE := 1.5
 const TOCCO_SUL_CUORE := 0.4
+## Sotto questa parte del raggio il dito passa dal centro della stella, e il giro si perde.
+const VICINO_AL_CENTRO := 0.5
 
 var partita: Partita
 ## Vero mentre il dito tiene premuta la stella (R-COS-211): lo legge principale.gd.
@@ -48,10 +46,16 @@ var stella_premuta := false
 ## Dove tiene premuto il dito con la stella accesa: il gas attorno o la stella (Tocco.GAS, Tocco.STELLA).
 var zona_premuta := Tocco.STELLA
 ## Il tocco sulla stella in 3D ancora da dare: parte quando il dito si alza, o dopo un quarto di secondo se resta
-## giu (conta_il_tenuto). Si ricordano la fase della Pulsazione di quando il dito e sceso e da quanto e giu.
+## giu (conta_il_tenuto). Si ricorda da quanto e giu.
 var _tocco_dovuto := false
-var _fase_al_tocco := -1.0
 var _tenuto := 0.0
+## Il dito sceso sul bordo della stella, che scalda scorrendo (R-COS-2325), e dov'era, in punti del disegno.
+var _sul_bordo := false
+var _dito_di_prima := Vector2.ZERO
+## Dove il dito e sceso, in punti del disegno, e se da li si e allontanato oltre la soglia, in qualunque verso: allora
+## non e fermo, e non porta il gas.
+var _partenza_del_tocco := Vector2.ZERO
+var _spostato := false
 ## Il dito sceso sul cuore e ancora fermo, e da quanto.
 var _cuore_premuto := false
 var _tenuto_sul_cuore := 0.0
@@ -64,23 +68,28 @@ var _testo_innesco := TestoConTasselli.nuovo("")
 ## quella dell'accensione.
 var arco_della_temperatura := ArcoDellaTemperatura.new()
 var _area_della_stella := Button.new()
+## Quanto si vedono le scritte e i bottoni della stella appena nata dalla nube, da 0 a 1 (R-COS-2412).
+var nascita := 1.0
 ## La camera della Run (R-COS-1991): principale.gd ci mette la sua, che riparte dall'ultima vista della run, prima di
 ## aggiungere l'interfaccia.
 var camera_della_run := CameraDellaStella.new()
+## Il bottone da cui e partito il dito che muove la camera, nullo se e partito da altrove.
+var _bottone_del_dito: BaseButton = null
 ## La Run attorno alla stella.
 var _la_run: RunADueViste
 ## Gli eventi a schermo, sopra la stella e sotto i pannelli (R-COS-733): principale.gd gli dice dove sta
 ## la stella.
 var eventi_a_schermo: EventiASchermo
-## Il calore del nucleo e l'anello della Pulsazione, con i nodi del Tocco (tocco_a_schermo.gd).
+## Il gas che si raccoglie sotto il dito e il calore del nucleo, con i nodi del Tocco (tocco_a_schermo.gd).
 var tocco_a_schermo: ToccoASchermo
 ## Il resto al posto "compagno", accanto alla stella, con le sue novae (compagno_a_schermo.gd).
 var compagno_a_schermo: CompagnoASchermo
 ## La meta vicina del disco del capitolo 5, davanti alla stella (disco_nella_scena.gd); quella lontana la mette
 ## principale.gd sotto la stella.
 var disco_davanti: DiscoNellaScena
-## La scheda del generatore aperta (R-COS-1377), o null: aggiorna() le riscrive i numeri mentre la run va avanti.
-var _scheda: SchedaDelGeneratore = null
+## La scheda della Run aperta, di un generatore, degli elementi o del disco, o null: aggiorna() le riscrive i numeri
+## mentre la run va avanti.
+var _scheda: Control = null
 ## Le finestre comuni (conferma, riepilogo, offline, novita), in un livello sopra tutto.
 var finestre: Finestre
 
@@ -146,7 +155,7 @@ func _costruisci_area_della_stella() -> void:
 	add_child(eventi_a_schermo)
 
 
-## Da dove il cielo si spegne nella vista strati, e quanto (R-COS-2047).
+## Da dove il cielo si spegne nella vista strati, e quanto (R-COS-2403).
 func cielo_spento() -> Array:
 	return _la_run.cielo_spento()
 
@@ -161,29 +170,43 @@ func punto_del_disegno() -> float:
 	return get_viewport().get_visible_rect().size.x / CameraDellaStella.LARGHEZZA
 
 
-## Il dito sulla stella in 3D (R-COS-1957, R-COS-1958): se trascina muove la camera; se no, quando si alza, e un tocco
-## sulla stella o sul gas, che per la Pulsazione conta dall'istante in cui e sceso. Sul cuore, tenuto, porta alla fine
-## (R-COS-2091). Con il mouse, la rotella.
+## Il dito sulla stella in 3D (R-COS-2383, R-COS-2384, R-COS-2140). Sul bordo della stella, nella vista stella e con la
+## Compressione del nucleo, scorrendo scalda e la camera non si muove (R-COS-2156, R-COS-2325). Altrove, se trascina
+## subito muove la camera; se no, quando si alza, e un tocco, e nello spazio raccoglie il gas. Tenuto fermo un quarto
+## di secondo nello spazio porta il gas (R-COS-2155). Sul cuore, tenuto, porta alla fine (R-COS-2224). Con il mouse, la
+## rotella.
 func _gesto_sulla_stella(evento: InputEvent) -> void:
 	if not stella_solida_in_vista():
 		return
 	var su := punto_del_disegno()
 	if evento is InputEventMouseButton and evento.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
-		if evento.pressed:
+		if evento.pressed and not _sul_bordo:
 			camera_della_run.rotella(evento.button_index == MOUSE_BUTTON_WHEEL_DOWN)
 	elif evento is InputEventMouseButton and evento.button_index == MOUSE_BUTTON_LEFT:
 		if evento.pressed:
-			_cuore_premuto = sul_cuore(evento.position / su)
+			_lascia_il_bordo()
+			# Prima il bordo: il cuore di una stella calda cresce fino a toccarlo.
+			_sul_bordo = _parte_uno_swipe(evento.position / su)
+			_cuore_premuto = not _sul_bordo and sul_cuore(evento.position / su)
 			_tenuto_sul_cuore = 0.0
-			stella_premuta = not _cuore_premuto
+			_dito_di_prima = evento.position / su
+			if _sul_bordo:
+				tocco_a_schermo.comincia_il_giro((_dito_di_prima - _cerchio_della_stella()[0]).angle())
+			_partenza_del_tocco = _dito_di_prima
+			_spostato = false
+			tocco_a_schermo.dito = evento.position - tocco_a_schermo.position
+			tocco_a_schermo.porta_il_gas = false
+			stella_premuta = not _cuore_premuto and not _sul_bordo
 			zona_premuta = _zona_in_3d(evento.position / su)
-			_fase_al_tocco = partita.tocco.fase_della_pulsazione
-			_tocco_dovuto = true
+			_tocco_dovuto = not _sul_bordo
 			_tenuto = 0.0
 			partita.tocco.nuova_pressione()
-			camera_della_run.premi(evento.position.y / su)
+			if not _sul_bordo:
+				camera_della_run.premi(evento.position.y / su)
 		else:
 			stella_premuta = false
+			_lascia_il_bordo()
+			tocco_a_schermo.porta_il_gas = false
 			# Un cuore tenuto a lungo e poi lasciato non e un tocco.
 			if _cuore_premuto and _tenuto_sul_cuore >= TOCCO_SUL_CUORE:
 				_tocco_dovuto = false
@@ -191,15 +214,71 @@ func _gesto_sulla_stella(evento: InputEvent) -> void:
 			if not camera_della_run.lascia():
 				_da_il_tocco()
 			_tocco_dovuto = false
-	elif evento is InputEventMouseMotion and camera_della_run.muovi(evento.position.y / su):
+	elif evento is InputEventMouseMotion:
+		_muovi_il_dito(evento.position)
+
+
+## Il dito sceso sulla stella o nello spazio si muove: scalda, porta il gas o trascina la camera.
+func _muovi_il_dito(posizione: Vector2) -> void:
+	var su := punto_del_disegno()
+	var da := (posizione / su - _partenza_del_tocco).abs()
+	_spostato = _spostato or maxf(da.x, da.y) >= CameraDellaStella.SOGLIA
+	if _sul_bordo:
+		_scorri_il_bordo(posizione / su)
+	elif tocco_a_schermo.porta_il_gas:
+		tocco_a_schermo.dito = posizione - tocco_a_schermo.position
+	elif camera_della_run.muovi(posizione.y / su):
 		# E un trascinamento: il dito non tocca piu la stella.
 		stella_premuta = false
 		_tocco_dovuto = false
 		_cuore_premuto = false
 
 
+## Vero se il dito sceso in quel punto del disegno scalda scorrendo: sul bordo della stella, con la Compressione del
+## nucleo, e solo dalla vista stella, ferma (R-COS-2156).
+func _parte_uno_swipe(punto: Vector2) -> bool:
+	return (partita.si_scalda() and camera_della_run.posizione == 0.0
+		and camera_della_run.destinazione == 0.0
+		and CameraDellaStella.sul_bordo(punto, 0.0, StratiDellaRun.stato(partita)["strati"].size()))
+
+
+## Il centro e il raggio della stella nella vista stella, in punti del disegno.
+func _cerchio_della_stella() -> Array:
+	return CameraDellaStella.centro_e_raggio(0.0, StratiDellaRun.stato(partita)["strati"].size())
+
+
+## Il dito che scalda si e mosso: alla stella va l'angolo percorso attorno al suo centro. Vicino al centro l'angolo
+## salta, e una riga dritta attraverso la stella varrebbe mezzo giro: li il giro si perde, e ricomincia quando il dito ne
+## esce (R-COS-2325). Vale il centro e non il cuore, che cresce con il calore fino al bordo e mangerebbe un pezzo di giro.
+func _scorri_il_bordo(punto: Vector2) -> void:
+	var cerchio := _cerchio_della_stella()
+	var centro: Vector2 = cerchio[0]
+	var lontano := punto.distance_to(centro) > float(cerchio[1]) * VICINO_AL_CENTRO
+	if not lontano or not partita.si_scalda():
+		if tocco_a_schermo.sul_bordo:
+			_perde_il_giro()
+	elif not tocco_a_schermo.sul_bordo:
+		tocco_a_schermo.comincia_il_giro((punto - centro).angle())
+	else:
+		var radianti := (_dito_di_prima - centro).angle_to(punto - centro)
+		tocco_a_schermo.lascia_la_scia((_dito_di_prima - centro).angle(), radianti)
+		partita.scorri_la_stella(radianti)
+	_dito_di_prima = punto
+
+
+func _perde_il_giro() -> void:
+	tocco_a_schermo.lascia_il_giro()
+	partita.tocco.lascia_il_bordo()
+
+
+func _lascia_il_bordo() -> void:
+	if _sul_bordo:
+		_perde_il_giro()
+	_sul_bordo = false
+
+
 ## Il dito che parte da un bottone sopra la stella: se trascina muove la camera, e il bottone non si preme
-## (R-COS-1958, R-GEN-368); un tocco resta del bottone.
+## (R-COS-2384, R-GEN-368); un tocco resta del bottone.
 func trascina_da_un_bottone(bottone: BaseButton, evento: InputEvent) -> void:
 	if not stella_solida_in_vista() or not evento is InputEventMouse:
 		return
@@ -209,12 +288,22 @@ func trascina_da_un_bottone(bottone: BaseButton, evento: InputEvent) -> void:
 			camera_della_run.rotella(evento.button_index == MOUSE_BUTTON_WHEEL_DOWN)
 	elif evento is InputEventMouseButton and evento.button_index == MOUSE_BUTTON_LEFT:
 		if evento.pressed:
+			_bottone_del_dito = bottone
 			camera_della_run.premi(y)
 		else:
+			_bottone_del_dito = null
 			camera_della_run.lascia()
 	elif evento is InputEventMouseMotion and camera_della_run.muovi(y):
 		# Un bottone avvisato che qualcosa sta scorrendo smette di essere premuto.
 		bottone.notification(Control.NOTIFICATION_SCROLL_BEGIN)
+
+
+## Un pezzo sta per sparire: se il dito e partito da un suo bottone, nessuno dira piu che si e alzato, e la camera
+## resterebbe ferma ad aspettarlo. Un dito partito da altrove continua a trascinare.
+func lascia_il_dito_di(pezzo: Control) -> void:
+	if _bottone_del_dito != null and (_bottone_del_dito == pezzo or pezzo.is_ancestor_of(_bottone_del_dito)):
+		_bottone_del_dito = null
+		camera_della_run.lascia()
 
 
 ## Solo nella primissima run, al primo acquisto pronto, la camera entra da sola negli strati, una volta, per insegnare il
@@ -223,14 +312,15 @@ func trascina_da_un_bottone(bottone: BaseButton, evento: InputEvent) -> void:
 func entra_da_sola() -> bool:
 	return (not partita.gesto_insegnato and partita.numero_run == 1 and camera_della_run.posizione == 0.0
 		and camera_della_run.destinazione == 0.0 and not camera_della_run.dito_giu() and not stella_premuta
-		and not _cuore_premuto and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and not finestre.aperta()
-		and not _la_run.foglio.aperto() and StratiDellaRun.acquisti_pronti(partita) > 0)
+		and not _sul_bordo and not _cuore_premuto and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and not finestre.aperta()
+		and not _la_run.foglio.visible and StratiDellaRun.acquisti_pronti(partita) > 0)
 
 
-## Vero se il punto del disegno "punto" sta sul cuore della stella.
+## Vero se il punto del disegno "punto" sta sul cuore della stella. Negli acquisti il cuore esce dallo schermo, e quello
+## che si tocca arriva a un dito dal bordo (R-GEN-351).
 func sul_cuore(punto: Vector2) -> bool:
 	var c := CameraDellaStella.cuore_a_schermo(camera_della_run.posizione, StratiDellaRun.stato(partita)["strati"].size())
-	return punto.distance_to(c[0]) <= c[1]
+	return punto.distance_to(c[0]) <= maxf(c[1], Stile.MISURA_DEL_TOCCO - c[0].x)
 
 
 ## Quanto del secondo del cuore e passato, da 0 a 1, per l'anello che si chiude.
@@ -238,7 +328,7 @@ func quanto_tenuto_sul_cuore() -> float:
 	return clampf(_tenuto_sul_cuore / SECONDI_SUL_CUORE, 0.0, 1.0) if _cuore_premuto else 0.0
 
 
-## Il dito fermo sul cuore (R-COS-2091, R-COS-1974): dopo un secondo, con il cuore pieno parte la fine; prima, si apre
+## Il dito fermo sul cuore (R-COS-2224, R-COS-1974): dopo un secondo, con il cuore pieno parte la fine; prima, si apre
 ## la conferma del reset.
 func conta_il_cuore(delta: float) -> void:
 	if not _cuore_premuto:
@@ -265,12 +355,13 @@ func _notification(che_cosa: int) -> void:
 
 func _process(delta: float) -> void:
 	if not is_visible_in_tree() or not stella_solida_in_vista():
-		# Lasciata la Run con il dito giu, il cuore non resta premuto.
+		# Lasciata la Run con il dito giu, il cuore non resta premuto e il giro si perde.
 		_cuore_premuto = false
+		_lascia_il_bordo()
 		return
 	conta_il_cuore(delta)
 	# Un attimo dopo l'acquisto pronto, perche la stella appena nata si veda (R-COS-1977).
-	_pronta_da = _pronta_da + delta if entra_da_sola() else 0.0
+	_pronta_da = _pronta_da + delta if entra_da_sola() and nascita >= 1.0 else 0.0
 	if _pronta_da >= ATTESA_PRIMA_DI_ENTRARE:
 		camera_della_run.vai(1.0)
 	# La partita segue la camera, per riaprire sulla stessa vista (R-COS-1979).
@@ -278,19 +369,28 @@ func _process(delta: float) -> void:
 
 
 ## Il dito fermo sulla stella in 3D (principale.gd lo chiama prima delle ripetizioni di chi tiene premuto): al momento
-## della prima ripetizione da prima il tocco del dito, che cosi la Pulsazione conta per il suo istante.
+## della prima ripetizione da prima il tocco del dito.
 func conta_il_tenuto(delta: float) -> void:
 	_tenuto += delta
-	if _tenuto >= 1.0 / RegoleCapitolo1.TAP_AL_SECONDO:
-		_da_il_tocco()
+	if _tenuto < 1.0 / RegoleCapitolo1.TAP_AL_SECONDO:
+		return
+	_da_il_tocco()
+	# Fermo nello spazio per un quarto di secondo: da qui il dito porta il gas, e la camera non si muove piu
+	# (R-COS-2155).
+	if zona_premuta == Tocco.GAS and not _spostato and partita.albero.livello("tocco_gas") > 0 \
+			and stella_solida_in_vista():
+		tocco_a_schermo.porta_il_gas = true
+		camera_della_run.lascia()
 
 
 func _da_il_tocco() -> void:
 	if _tocco_dovuto:
 		_tocco_dovuto = false
-		partita.tocca_stella_accesa(zona_premuta, _fase_al_tocco)
+		partita.tocca_stella_accesa(zona_premuta)
 
 
+## Il gas e lo spazio fuori dal cerchio della stella. Il bordo che scalda si guarda prima (_parte_uno_swipe) e vince
+## anche sulla sua meta di fuori.
 func _zona_in_3d(punto: Vector2) -> String:
 	var c := CameraDellaStella.centro_e_raggio(camera_della_run.posizione, StratiDellaRun.stato(partita)["strati"].size())
 	return Tocco.STELLA if punto.distance_to(c[0]) <= c[1] else Tocco.GAS
@@ -311,12 +411,12 @@ func _disponi_pannelli() -> void:
 
 ## Apre l'elenco degli elementi (per le prove a mano).
 func apri_pannelli() -> void:
-	_la_run.apri_l_elenco()
+	apri_l_elenco()
 
 
 ## Scorre l'elenco degli elementi aperto (per le prove a mano).
 func scorri_gli_elementi(punti: int) -> void:
-	_la_run.scorri_l_elenco(punti)
+	finestre.scorri_a(punti)
 
 
 ## Chiude cio che la Run ha aperto sopra la stella; falso se non c'e niente (il gesto indietro, R-GEN-354).
@@ -346,8 +446,9 @@ func _misura_dopo() -> void:
 	compagno_a_schermo.size = area_della_stella.size
 	disco_davanti.position = area_della_stella.position
 	disco_davanti.size = area_della_stella.size
-	arco_della_temperatura.position = area_della_stella.position
-	arco_della_temperatura.size = area_della_stella.size
+	if not arco_della_temperatura.si_spegne():
+		arco_della_temperatura.position = area_della_stella.position
+		arco_della_temperatura.size = area_della_stella.size
 	# In fondo alla scena la frase della nube troppo piccola.
 	var sotto_al_testo := area_della_stella.end.y - Stile.MARGINE_DELLA_SCENA
 	_testo_innesco.position = Vector2(0.0, sotto_al_testo - Stile.ALTEZZA_DEL_TESTO_DELL_INNESCO)
@@ -356,32 +457,41 @@ func _misura_dopo() -> void:
 	area_della_stella_cambiata.emit(area_della_stella)
 
 
-## L'etichetta della spinta della Fusione quando aspetta (R-COS-1382): "Spinta ×1,5 · dalla prossima run", "da questa
-## run" quando la run che la prende non e ancora partita. Mentre la spinta agisce l'etichetta e vuota: la spinta sta
-## nel simbolo dei generatori, e quanto dura nella scheda del generatore.
-static func testo_della_spinta(p: Partita) -> String:
-	if p.banco.spinta_della_run or p.banco.spinta_in_attesa == 0:
-		return ""
-	var x := "Spinta ×" + Stile.decimale(Banco.SPINTA) + " · "
-	return x + ("da questa run" if not p.run_partita() else "dalla prossima run")
-
-
 # ---------- aggiornare i testi ----------
 
-## Rilegge la partita e rinfresca i testi. principale.gd la chiama quattro volte al secondo: piu
-## spesso non serve all'occhio, e ogni cambio di testo fa ridisegnare lo schermo (R-GEN-320).
+## Qualcosa e cambiato con un tocco: il giro dei testi ricomincia da adesso, senza aspettare il quarto di secondo.
+signal giro_chiesto
+
+
+## Rilegge la partita e rinfresca tutti i testi, subito: dopo un tocco che cambia qualcosa. Il giro quattro volte al
+## secondo lo fa principale.gd con passi_dell_aggiornamento.
 func aggiorna() -> void:
 	if not is_inside_tree():
 		return
-	finestre.aggiorna_la_pagina()
+	Passi.falli(_passi(true))
+
+
+## Il giro dei testi diviso in passi, per farne uno a fotogramma (R-GEN-556): quattro giri al secondo, perche piu spesso
+## non serve all'occhio e ogni cambio di testo fa ridisegnare lo schermo (R-GEN-320). Solo cio che si vede.
+func passi_dell_aggiornamento() -> Array[Callable]:
+	return _passi(false)
+
+
+func _passi(tutto: bool) -> Array[Callable]:
+	var passi: Array[Callable] = [finestre.aggiorna_la_pagina, _aggiorna_la_scena]
+	passi.append_array(_la_run.passi_dell_aggiornamento(tutto))
+	passi.append_array(_passi_della_scheda_aperta())
+	return passi
+
+
+func _aggiorna_la_scena() -> void:
 	var accesa := partita.fase == Partita.Fase.ACCESA
 	# La temperatura del nucleo (R-COS-2053): solo nell'innesco di una stella, non nella nube troppo piccola.
 	# La frase "Tocca o tieni premuta" sta sotto l'arco; qui resta solo la nube troppo piccola.
-	arco_della_temperatura.visible = not accesa and partita.nube_piccola == null
-	if arco_della_temperatura.visible:
-		var gradi := partita.temperatura_del_nucleo()
-		arco_della_temperatura.mostra(gradi / Partita.TEMPERATURA_DELL_ACCENSIONE, "%s / %d milioni di kelvin" % [
-			Stile.decimale(gradi), int(Partita.TEMPERATURA_DELL_ACCENSIONE)])
+	var in_innesco := not accesa and partita.nube_piccola == null
+	arco_della_temperatura.visible = in_innesco or arco_della_temperatura.si_spegne()
+	if in_innesco:
+		arco_della_temperatura.mostra(partita.temperatura_del_nucleo() / Partita.TEMPERATURA_DELL_ACCENSIONE, _temperatura())
 	# La nube troppo piccola (R-COS-224): si comprime fino al bagliore del deuterio, poi si spegne. La scritta si
 	# compone prima e si mette una volta: svuotata e riscritta si ricomporrebbe due volte a ogni giro.
 	var della_nube := ""
@@ -391,30 +501,73 @@ func aggiorna() -> void:
 			della_nube = "%s\nTocca o tieni premuta la nube: è troppo piccola per diventare una stella\n%s %d / %d" % [
 				Classi.NUBE["nome"], Nomi.numero("idrogeno"), int(nube.idrogeno), int(NubeTroppoPiccola.IDROGENO_DEL_BAGLIORE)]
 		else:
-			della_nube = "%s\nUn bagliore: brucia il %s, l'idrogeno pesante.\nLa fusione dell'idrogeno non parte." % [
-				Classi.NUBE["nome"], Nomi.voce("Deuterio")]
+			della_nube = Classi.NUBE["nome"] + Nomi.nel_testo(
+				"\nUn bagliore: brucia il Deuterio, l'idrogeno pesante.\nLa fusione dell'idrogeno non parte.")
 	_testo_innesco.text = della_nube
 	# Sulla stella in 3D il tocco serve sempre, per il gesto; nella run del Sole solo con un nodo del Tocco (R-COS-791).
 	_area_della_stella.disabled = accesa and not partita.albero.ha_nodi_del_tocco() and not stella_solida_in_vista()
-	_la_run.aggiorna()
-	# La scheda del generatore aperta segue la run (R-COS-1378); chiusa, non si aggiorna piu.
-	if _scheda != null:
-		if _scheda.is_inside_tree() and _scheda.is_visible_in_tree():
-			_scheda.aggiorna()
-		else:
-			_scheda = null
 
 
-## Apre la scheda del generatore k (R-COS-1377, R-COS-1378): una finestra con la X, che si chiude anche toccando fuori
-## e con il gesto indietro (R-GEN-338, R-GEN-354). Il titolo e il sottotitolo restano fermi, il conto scorre.
+func _temperatura() -> String:
+	return "%s / %d milioni di kelvin" % [Stile.decimale(partita.temperatura_del_nucleo()),
+		int(Partita.TEMPERATURA_DELL_ACCENSIONE)]
+
+
+## La stella si e accesa e la si guarda nascere (R-COS-2412). Nella run del Sole al posto dei testi ci sono gia le scorte.
+func spegni_l_arco() -> void:
+	arco_della_temperatura.spegniti(_temperatura(), not partita.e_la_run_del_sole)
+
+
+## La scheda aperta segue la run (R-COS-1378); chiusa, non si aggiorna piu. L'elenco degli elementi si riscrive un gruppo
+## di righe per passo (R-GEN-556).
+func _passi_della_scheda_aperta() -> Array[Callable]:
+	if _scheda != null and not (_scheda.is_inside_tree() and _scheda.is_visible_in_tree()):
+		_scheda = null
+	if _scheda == null:
+		return []
+	if _scheda is ElencoDegliElementi:
+		return _scheda.passi_dell_aggiornamento()
+	return [_scheda.aggiorna]
+
+
+## Se una delle due viste della Run si vede o sta per vedersi (RunADueViste.serve_la_vista).
+func serve_la_vista(vista: int) -> bool:
+	return _la_run.serve_la_vista(vista)
+
+
+## Apre una scheda della Run nelle finestre comuni: il titolo e cio che sta sotto restano fermi, il resto scorre.
+## "nuova" la costruisce, solo se si puo aprire.
+func _apri_nella_finestra(nuova: Callable) -> void:
+	if finestre.aperta():
+		return
+	_scheda = nuova.call()
+	var righe: Array = _scheda.righe_della_finestra()
+	finestre.apri(righe, true, righe.size() - 1)
+
+
+## La scheda del generatore k (R-COS-1377, R-COS-1378).
 func apri_la_scheda(k: int) -> void:
-	_scheda = SchedaDelGeneratore.new(partita, k)
-	finestre.apri(_scheda.righe_della_finestra(), true, 2)
+	_apri_nella_finestra(func() -> Control: return SchedaDelGeneratore.new(partita, k))
 
 
-## Apre la scheda Disco (per le prove a mano).
+## L'elenco degli elementi della run (R-COS-818).
+func apri_l_elenco() -> void:
+	_apri_nella_finestra(func() -> Control: return ElencoDegliElementi.new(partita))
+
+
+## La scheda del disco (R-COS-2428).
 func mostra_la_scheda_del_disco() -> void:
-	_la_run.mostra_la_scheda_del_disco()
+	_apri_nella_finestra(func() -> Control:
+		var disco := SchedaDelDisco.nuova(partita, aggiorna)
+		disco.aggiorna()
+		return disco)
+
+
+## Chiude la scheda della Run, se e aperta.
+func chiudi_la_scheda() -> void:
+	if _scheda != null and _scheda.is_visible_in_tree():
+		finestre.chiudi()
+	_scheda = null
 
 
 ## Il nome del reset della classe della run, per i bottoni (R-COS-738): Supernova o Nebulosa planetaria.
@@ -508,7 +661,7 @@ func apri_impostazioni() -> void:
 	# Il codice della partita (A-GEN-095): copiarlo e importarlo.
 	var copia := _riga_da_toccare("Copia il codice", mostra_il_codice)
 	var importa := _riga_da_toccare("Importa un codice", chiedi_il_codice)
-	# Si chiude con la X in alto, senza un bottone in fondo (R-GEN-339).
+	# Si chiude come ogni scheda, senza un bottone in fondo (R-GEN-580).
 	finestre.apri([Stile.testo("Impostazioni", "Titolo")] + _sezione_della_scala()
 		+ [Stile.sezione("Risparmio energetico")] + _opzioni_di_risparmio()
 		+ [Stile.sezione("La tua partita"), copia, importa, Stile.sezione("Il gioco"), novita] + _strumenti_di_prova(),
@@ -679,16 +832,10 @@ func _opzioni_di_risparmio() -> Array:
 	return righe
 
 
-## La levetta a facce, a destra della riga: la pietrina avorio a destra e il fondo chiaro quando e accesa.
+## La levetta a facce, a destra della riga (interruttore.gd).
 func _disegna_la_levetta(b: Button) -> void:
 	var misura := Stile.LEVETTA
-	var da := Vector2(b.size.x - misura.x, (b.size.y - misura.y) / 2.0)
-	var accesa := b.button_pressed
-	b.draw_colored_polygon(PackedVector2Array(StradaDellaTavola.esagono(da, misura)),
-		Stile.C_LEVETTA_ACCESA if accesa else Stile.C_STRADA)
-	var pietra := Vector2(misura.y * 1.1, misura.y)
-	var dove := da + Vector2(misura.x - pietra.x if accesa else 0.0, 0.0)
-	b.draw_colored_polygon(PackedVector2Array(StradaDellaTavola.esagono(dove, pietra)), Stile.C_INCHIOSTRO)
+	Interruttore.disegna_la_levetta(b, Vector2(b.size.x - misura.x, (b.size.y - misura.y) / 2.0), b.button_pressed)
 
 
 ## Novita dall'ingranaggio: la versione di adesso, poi le novita di tutte le versioni (R-GEN-335).
@@ -697,7 +844,7 @@ func _mostra_tutte_le_novita() -> void:
 	var versione: String = ProjectSettings.get_setting("application/config/version", "")
 	var adesso := Stile.testo("Versione di adesso: %s" % versione)
 	_conta_i_tocchi(adesso)
-	# Ferme in alto: il titolo con la X e la versione di adesso (R-GEN-339).
+	# Ferme in alto: il titolo e la versione di adesso (R-GEN-580).
 	finestre.apri([Stile.testo("Novità", "Titolo"), adesso, _elenco_delle_novita(Novita.VERSIONI)], true, 2)
 
 
@@ -721,7 +868,7 @@ func chiedi_conferma_del_reset() -> void:
 	var bottoni := [supernova, _bottone_che_chiude("Continua la run")]
 	if partita.e_la_run_del_sole:
 		finestre.apri([Stile.testo("Chiudere la run del Sole?", "Titolo"),
-			Stile.testo("Si gioca una volta sola: le lune e gli anelli che mancano non arriveranno più. La chiusura non dà metallicità.")],
+			Stile.testo("Ci sono tutti i corpi del Sistema Solare. Si gioca una volta sola, e la chiusura non dà metallicità.")],
 			false, 1, bottoni)
 		return
 	finestre.apri([Stile.testo("Fare il reset adesso?", "Titolo"),
@@ -753,6 +900,8 @@ func lascia_la_stella() -> void:
 	_cuore_premuto = false
 	stella_premuta = false
 	_tocco_dovuto = false
+	_lascia_il_bordo()
+	tocco_a_schermo.porta_il_gas = false
 	camera_della_run.lascia()
 
 
@@ -766,9 +915,17 @@ func _nube_spenta() -> void:
 	RiepilogoDelReset.nube_spenta(self)
 
 
-## Che cosa e successo mentre il giocatore era via (R-COS-551, R-COS-2122): in alto una frase con il tempo, poi le note
+## Vero mentre la stella dice che cosa e arrivato durante un'assenza, e aspetta un tocco.
+func dice_l_assenza() -> bool:
+	return _la_run != null and _la_run.assenza.is_visible_in_tree()
+
+
+## Che cosa e successo mentre il giocatore era via (R-COS-2286, R-COS-2408): in alto una frase con il tempo, poi le note
 ## che servono e gli elementi guadagnati, uno per riga. Si chiude solo con "Continua".
 func mostra_offline(esito: Dictionary) -> void:
+	var sulla_stella := _la_run != null and _la_run.assenza.visible
+	if sulla_stella and not esito.is_empty():
+		esito = MentreEriVia.insieme(_la_run.assenza.esito_a_schermo, esito)
 	# Un'assenza di meno di un minuto conta, ma non merita una finestra.
 	if esito.is_empty() or esito["secondi_via"] < 60.0:
 		return
@@ -776,8 +933,17 @@ func mostra_offline(esito: Dictionary) -> void:
 		Stile.testo("Assente per %s: contano %s ore, che valgono %d secondi di run." % [
 			_durata(esito["secondi_via"]), Stile.decimale(esito["secondi_contati"] / 3600.0),
 			int(esito["secondi_di_run"])])]
-	righe.append_array(_note_dell_assenza(esito))
+	var note := _note_dell_assenza(esito)
 	var guadagni: Dictionary = esito["guadagni"]
+	# Senza altro da leggere lo si dice sulla stella, con ogni numero accanto al suo elemento.
+	if note.is_empty() and not guadagni.is_empty() and not esito["avviso_arrivato"] and _la_run != null and _la_run.mostra_l_assenza(esito):
+		return
+	if sulla_stella:
+		# Adesso lo dice la finestra, con dentro anche cio che diceva la stella.
+		_la_run.assenza.chiudi()
+	if esito["secondi_via"] > esito["secondi_contati"] + 1.0:
+		note.push_front(_le_ore_che_contano(esito))
+	righe.append_array(note)
 	for e in R.elementi_in_ordine():
 		if guadagni.has(e) and not guadagni[e].e_zero():
 			righe.append(_riga_del_guadagno(e, guadagni[e]))
@@ -788,28 +954,34 @@ func mostra_offline(esito: Dictionary) -> void:
 	aggiorna()
 
 
-## Cio che l'assenza ha fatto oltre agli elementi: le ore massime, i reset, il banco, i Lampi e le novae.
+## Le ore che contano salgono con le copie della Nana rossa (R-COS-987): quando l'assenza le supera, la finestra dice
+## quante sono e da dove vengono. Con due assenze dette insieme il massimo vale per ognuna.
+static func _le_ore_che_contano(esito: Dictionary) -> Control:
+	return Stile.testo(Nomi.nel_testo(("Per ogni assenza contano al massimo %s ore: 2, più un po' per ogni copia di %s."
+		if esito.get("piu_assenze", false) else "Contano al massimo %s ore: 2, più un po' per ogni copia di %s.") % [
+		Stile.decimale(esito.get("ore_che_contano", esito["secondi_contati"] / 3600.0)), Nomi.voce("Nana rossa")]),
+		"TestoPiccolo")
+
+
+## Cio che l'assenza ha fatto oltre agli elementi: i reset, il banco, i Lampi e le novae.
 func _note_dell_assenza(esito: Dictionary) -> Array:
 	var righe := []
-	# Le ore che contano salgono con le copie della Nana rossa (R-COS-987): quando l'assenza le supera, la finestra dice
-	# quante sono e da dove vengono.
-	if esito["secondi_via"] > esito["secondi_contati"] + 1.0:
-		righe.append(Stile.testo(Nomi.nel_testo("Contano al massimo %s ore: 2, più un po' per ogni copia di %s." % [
-			Stile.decimale(esito.get("ore_che_contano", esito["secondi_contati"] / 3600.0)), Nomi.voce("Nana rossa")]),
-			"TestoPiccolo"))
-	# Con il Reset automatico offline si giocano run intere (R-COS-556): un riepilogo per tutte, non uno a supernova (R-COS-769).
+	# I reset fatti offline (R-COS-2270): un riepilogo per tutti, non uno a supernova (R-COS-769).
 	var supernove: Array = esito.get("supernove", [])
 	if not supernove.is_empty():
-		righe.append(Stile.testo("Il Reset automatico ha fatto %d reset: +%s di metallicità. La spendi nell'albero al prossimo reset." % [
-			supernove.size(), esito["metallicita_offline"].testo()]))
+		righe.append(Stile.testo("Il Reset automatico ha fatto %d reset: +%s di metallicità. La spendi %s." % [
+			supernove.size(), esito["metallicita_offline"].testo(),
+			"adesso nell'albero" if partita.al_reset else "nell'albero al prossimo reset"]))
 		var achievement := []
 		for r in supernove:
 			for a in r.get("achievement", []):
 				achievement.append(Nomi.achievement(a["nome"]))
 		if not achievement.is_empty():
 			righe.append(Stile.testo("★ Achievement: " + "; ".join(achievement) + "."))
-		righe.append(Stile.testo("Nella run di adesso:", "TestoPiccolo"))
-	# Le ricette che il banco ha fatto da solo, una per run, due con Inviluppo comune (R-COS-578, R-COS-664, R-COS-973).
+		# Senza la Stella dopo la run nuova aspetta il giocatore e non ha guadagni: il titolo non si scrive.
+		if esito["guadagni"].values().any(func(x): return not x.e_zero()):
+			righe.append(Stile.testo("Nella run di adesso:", "TestoPiccolo"))
+	# Le ricette che il banco ha fatto da solo, una per run, due con Inviluppo comune (R-COS-2268, R-COS-664, R-COS-973).
 	var ricette := []
 	var kilonove_offline := false
 	for r in supernove:
@@ -818,7 +990,7 @@ func _note_dell_assenza(esito: Dictionary) -> Array:
 			kilonove_offline = kilonove_offline or fatta["ricetta"] == Banco.KILONOVA
 	if not ricette.is_empty():
 		righe.append(Stile.testo("Il banco ha fatto da solo: %s." % "; ".join(ricette)))
-	# I Lampi delle kilonove fatte offline aspettano il giocatore (R-COS-911).
+	# I Lampi delle kilonove fatte offline aspettano il giocatore (R-COS-2284).
 	if kilonove_offline and partita.banco.lampi_in_attesa > 0:
 		righe.append(Stile.testo(Nomi.nel_testo("Ti aspetta nella run: %s ×%d, da toccare." % [
 			Nomi.voce(EsplosioniDelCapitolo3.LAMPO), partita.banco.lampi_in_attesa])))
@@ -826,10 +998,23 @@ func _note_dell_assenza(esito: Dictionary) -> Array:
 	if esito.get("novae", 0) > 0:
 		righe.append(Stile.testo("Il compagno, %s, ha fatto %s." % [Nomi.voce(partita.compagno.resto),
 			"una nova" if esito["novae"] == 1 else "%d novae" % esito["novae"]]))
+	for frase in frasi_del_sole(esito.get("sole", {})):
+		righe.append(Stile.testo(frase))
 	return righe
 
 
-## Un elemento guadagnato: il nome con il suo tassello, e a destra quanto, in grande (R-COS-2122).
+## La run del Sole non fa elementi: l'assenza dice la polvere arrivata al disco e i corpi nati (R-COS-2408).
+static func frasi_del_sole(sole: Dictionary) -> Array:
+	var frasi := []
+	# Scritta come nella scheda del disco, a due decimali: sotto il centesimo sarebbe uno zero.
+	if sole.get("polvere", 0.0) >= 0.01:
+		frasi.append("Al disco del Sole è arrivata polvere: +%s." % SchedaDelleZone.numero(sole["polvere"]))
+	if not sole.get("corpi", []).is_empty():
+		frasi.append("Nati nel Sistema Solare: %s." % "; ".join(sole["corpi"].map(func(corpo): return Nomi.voce(corpo))))
+	return frasi
+
+
+## Un elemento guadagnato: il nome con il suo tassello, e a destra quanto, in grande (R-COS-2408).
 static func _riga_del_guadagno(elemento: String, quanto: NumeroGrande) -> HBoxContainer:
 	var riga := HBoxContainer.new()
 	var nome := Stile.cella(Nomi.elemento(elemento), "SullaRoccia")
@@ -846,4 +1031,4 @@ static func _durata(secondi: float) -> String:
 		return "%d secondi" % int(secondi)
 	if secondi < 7200.0:
 		return "%d minuti" % int(secondi / 60.0)
-	return "%s ore" % Stile.decimale(secondi / 3600.0)
+	return PaginaDellaFine.durata(secondi / 60.0)

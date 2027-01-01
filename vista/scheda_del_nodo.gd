@@ -1,52 +1,82 @@
 class_name SchedaDelNodo
 extends RefCounted
-## I pezzi del foglio di un nodo dell'albero degli elementi (da R-COS-2011): che cosa dice e in che ordine lo decide la
-## logica (PaginaDelNodo), qui si disegna. Il foglio (SchedaNellAlbero) ha in cima la pietra del nodo, poi le righe che
-## scorrono e in fondo, fermo e largo quanto il foglio, il bottone. In fondo alle righe i rimandi alla scheda
-## dell'elemento nella Tavola o alla voce nell'album.
+## I pezzi del foglio di un nodo dell'albero degli elementi (da R-COS-2336): che cosa dice e in che ordine lo decide la
+## logica (PaginaDelNodo), qui si disegna. In testa il cristallo del nodo con il nome e il livello, poi le righe che
+## scorrono, tutte a sinistra: le tacche dei livelli, che cosa fa, con il numero di adesso e di dopo, e il resto. In fondo,
+## fermo e largo quanto il foglio, il bottone con il prezzo. In fondo alle righe i rimandi alla scheda dell'elemento nella
+## Tavola o alla voce nell'album.
 
-## Il verde di "ok al reset" e l'arancio chiaro di "mancano 5".
+## Il verde di "ok al reset".
 const C_BASTA := Color("#5fd0c4")
-const C_MANCA := Color("#ffb36b")
 
-## Quante tacche al massimo stanno con lo spazio pieno tra una e l'altra, e la misura di una tacca.
-const TACCA := Vector2(40.0, 12.0)
-const SPAZIO_TRA_LE_TACCHE := 8.0
+const SPAZIO_TRA_LE_TACCHE := 6.0
 
 
-## {"pietra", "righe" e "fondo"} del foglio del nodo "id". "compra" si chiama con l'id quando si preme il bottone; "vai"
+## {"testa", "righe" e "fondo"} del foglio del nodo "id". "compra" si chiama con l'id quando si preme il bottone; "vai"
 ## con l'album e la voce di un rimando ("Tavola" e l'elemento per la Tavola).
 static func pezzi(p: Partita, id: String, compra: Callable, vai: Callable = Callable()) -> Dictionary:
 	var d := PaginaDelNodo.di(p, id)
-	return {"pietra": PietraDelNodo.new(p, id), "righe": righe(p, d, vai), "fondo": fondo(d, compra)}
+	return {"testa": testa(p, d), "righe": righe(p, d, vai), "fondo": fondo(d, compra)}
 
 
-## Le righe che scorrono, dal nome ai rimandi.
+## Il cristallo com'e nella mappa, il nome (o che cosa fa, per chi un nome non ce l'ha) e il livello.
+static func testa(p: Partita, d: Dictionary) -> HBoxContainer:
+	var riga := HBoxContainer.new()
+	riga.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	riga.add_theme_constant_override("separation", Stile.SPAZIO_NELLA_TESTA_DELLA_SCHEDA_DEL_NODO)
+	riga.add_child(_cristallo(d["id"], AlberoDisegnato.stato_del_nodo(p, d["id"])))
+	var scritte := VBoxContainer.new()
+	scritte.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	scritte.alignment = BoxContainer.ALIGNMENT_CENTER
+	scritte.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scritte.add_theme_constant_override("separation", 0)
+	scritte.add_child(Stile.testo(d["nome"] if d["nome"] != "" else d["titolo"], "TitoloDelNodo"))
+	if d["livelli"] > 0 and d["noto"]:
+		scritte.add_child(Stile.testo("livello %d di %d" % [d["livello"], d["livelli"]], "TestoPiccolo"))
+	riga.add_child(scritte)
+	return riga
+
+
+static func _cristallo(id: String, stato: int) -> Control:
+	var c := Control.new()
+	var lato := Stile.LATO_DEL_CRISTALLO_NELLA_SCHEDA
+	c.custom_minimum_size = Vector2(lato, lato)
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	c.draw.connect(func():
+		var mezzo := c.size / 2.0
+		NodiDellaDiscesa.disegna(c, id, stato, mezzo, lato * 0.42)
+		if stato != AlberoDisegnato.Stato.DA_SCOPRIRE and SolidiDellAlbero.numero(id) > 0:
+			ScritteDellaDiscesa.disegna_il_numero(c, id, stato, mezzo, lato * 0.42))
+	return c
+
+
+## Le righe che scorrono, dalle tacche ai rimandi.
 static func righe(p: Partita, d: Dictionary, vai: Callable = Callable()) -> Array:
 	var lista := []
-	if d["nome"] != "":
-		lista.append(_al_centro(d["nome"], "TestoPiccolo"))
-	lista.append(_al_centro(d["titolo"], "TitoloDelNodo"))
-	if d["misura"] != "":
-		lista.append(_al_centro(d["misura"], "TestoPiccolo"))
-	if not d["valori"].is_empty():
-		lista.append(_numeri(d["valori"]))
 	if d["livelli"] > 0 and d["noto"]:
 		lista.append(_tacche(d["livello"], d["livelli"]))
-		lista.append(_al_centro("livello %d di %d" % [d["livello"], d["livelli"]], "TestoPiccolo"))
+	if d["nome"] != "":
+		lista.append(Stile.testo(d["titolo"], "RigaDellaFine"))
+	if not d["valori"].is_empty():
+		lista.append(_numeri(d["misura"], d["valori"]))
+	elif d["misura"] != "":
+		lista.append(Stile.testo(d["misura"], "TestoPiccolo"))
 	if d["perche"] != "":
-		lista.append(_al_centro(d["perche"], "RigaDellaFine"))
+		lista.append(Stile.testo(d["perche"], "RigaDellaFine"))
+	# L'interruttore di un automatismo comprato (R-COS-2280).
+	if d["id"] in Automatismi.NODI_CON_INTERRUTTORE and p.albero.livello(d["id"]) > 0:
+		lista.append(Interruttore.new(p, d["id"]))
 	for r in d["requisiti"]:
 		lista.append(riga_del_requisito(String(r[0]), bool(r[1])))
 	if d["al_buio"] > 0:
 		lista.append(_al_buio(d["al_buio"]))
-		lista.append(_al_centro(PaginaDelNodo.frase_al_buio(d["al_buio"]), "TestoPiccolo"))
+		lista.append(Stile.testo(PaginaDelNodo.frase_al_buio(d["al_buio"]), "TestoPiccolo"))
 	if d["processo"] != "":
-		lista.append(_al_centro(d["processo"], "TestoPiccolo"))
+		lista.append(Stile.testo(d["processo"], "TestoPiccolo"))
 	if d["senza_bottone"] != "":
-		lista.append(_al_centro(d["senza_bottone"], "RigaDellaFine"))
+		lista.append(Stile.testo(d["senza_bottone"], "RigaDellaFine"))
 	for frase in d["altre"]:
-		lista.append(_al_centro(frase, "TestoPiccolo"))
+		lista.append(Stile.testo(frase, "TestoPiccolo"))
 	if d["noto"] and vai.is_valid():
 		for r in rimandi(p, d["id"]):
 			var b := Stile.bottone(r[2])
@@ -74,11 +104,14 @@ static func fondo(d: Dictionary, compra: Callable) -> Button:
 		b.disabled = not scritto["acceso"]
 		var colore := Color(0, 0, 0, 0)
 		if not scritto["acceso"]:
-			colore = C_BASTA if String(scritto["sotto"]).begins_with("ok") else C_MANCA
+			colore = C_BASTA if String(scritto["sotto"]).begins_with("ok") else Stile.C_SPENTO
 		Stile.scrivi_nel_bottone(b, scritto["scritta"], scritto["sotto"], -1.0, colore)
 		var id: String = d["id"]
 		b.pressed.connect(func(): compra.call(id))
+		if scritto["acceso"]:
+			b.get_meta("sopra").add_theme_font_size_override("font_size", Stile.CARATTERE_DEL_PREZZO_DEL_NODO)
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.custom_minimum_size.y = Stile.ALTEZZA_DEL_BOTTONE_DEL_NODO
 	return b
 
 
@@ -98,28 +131,24 @@ static func rimandi(p: Partita, id: String) -> Array:
 	return lista
 
 
-static func _al_centro(testo_: String, variante: String) -> TestoConTasselli:
-	var t := Stile.testo(testo_, variante)
-	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	return t
-
-
-## Il numero di adesso e, se c'e, la freccia e quello di dopo, in celeste come i valori del livello dopo (R-COS-1667). Se sono troppo lunghi per stare sulla stessa riga, la freccia e il
-## numero di dopo vanno insieme a capo: una riga piu larga del foglio lo allargherebbe oltre lo schermo.
-static func _numeri(valori: Array) -> Control:
+## Che cosa dice il numero, a sinistra, e a destra il numero di adesso, la freccia e quello di dopo, nell'oro di cio che un
+## acquisto da (R-COS-1667). Se non ci stanno insieme i numeri vanno a capo.
+static func _numeri(misura: String, valori: Array) -> Control:
 	var riga := HFlowContainer.new()
-	riga.alignment = FlowContainer.ALIGNMENT_CENTER
 	riga.add_theme_constant_override("h_separation", Stile.SPAZIO_TRA_I_NUMERI_DEL_NODO)
 	riga.add_theme_constant_override("v_separation", 0)
-	if valori.size() == 1:
-		riga.add_child(_numero(valori[0]))
-		return riga
-	riga.add_child(_numero(valori[0], Stile.C_SOTTO_LA_FINE))
-	var dopo := HBoxContainer.new()
-	dopo.add_theme_constant_override("separation", Stile.SPAZIO_TRA_I_NUMERI_DEL_NODO)
-	dopo.add_child(_numero("→", Stile.C_SPENTO))
-	dopo.add_child(_numero(valori[1], Stile.C_SECONDO))
-	riga.add_child(dopo)
+	if misura != "":
+		var scritta := TestoConTasselli.nuovo(misura.left(1).to_upper() + misura.substr(1), "RigaDellaFine",
+			TestoConTasselli.Modo.INTERO)
+		scritta.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		riga.add_child(scritta)
+	var numeri := HBoxContainer.new()
+	numeri.add_theme_constant_override("separation", Stile.SPAZIO_TRA_I_NUMERI_DEL_NODO)
+	numeri.add_child(_numero(valori[0]))
+	if valori.size() > 1:
+		numeri.add_child(_numero("→", Stile.C_SPENTO))
+		numeri.add_child(_numero(valori[1], Stile.C_SECONDO))
+	riga.add_child(numeri)
 	return riga
 
 
@@ -131,22 +160,22 @@ static func _numero(testo_: String, colore := Color.TRANSPARENT) -> TestoConTass
 	return t
 
 
-## Le tacche dei livelli, a punte come le barre: piene quelle comprate, con il solo contorno la prossima, scure le altre.
+## Le tacche dei livelli, da un lato all'altro: a facce d'oro quelle comprate, blu le altre.
 static func _tacche(livello: int, livelli: int) -> Control:
 	var c := Control.new()
 	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	c.custom_minimum_size.y = TACCA.y + Stile.MARGINE_DELLE_TACCHE_DEL_NODO
+	c.custom_minimum_size.y = Stile.ALTEZZA_DELLE_TACCHE_DEL_NODO
 	c.draw.connect(func():
-		var spazio := SPAZIO_TRA_LE_TACCHE
-		var larga := minf(TACCA.x, (c.size.x - spazio * (livelli - 1)) / livelli)
-		var x := (c.size.x - larga * livelli - spazio * (livelli - 1)) / 2.0
+		var larga := (c.size.x - SPAZIO_TRA_LE_TACCHE * (livelli - 1)) / livelli
+		if larga <= 0.0:
+			return
 		for i in livelli:
-			var punte := PackedVector2Array(StradaDellaTavola.esagono(Vector2(x + i * (larga + spazio), 2.0),
-				Vector2(larga, TACCA.y)))
-			c.draw_colored_polygon(punte, Stile.C_SECONDO if i < livello else Stile.C_STRADA)
-			if i == livello:
-				punte.append(punte[0])
-				c.draw_polyline(punte, Stile.C_SECONDO, 2.0, true))
+			var tinta := Stile.C_SECONDO if i < livello else Stile.C_BOTTONE_BLU
+			var r := Rect2(i * (larga + SPAZIO_TRA_LE_TACCHE), 0.0, larga, c.size.y)
+			c.draw_rect(r, tinta)
+			# Una faccia piu chiara di sbieco: la tacca e una pietra, non una riga piatta.
+			c.draw_colored_polygon(PackedVector2Array([r.position, Vector2(r.end.x, r.position.y),
+				Vector2(r.position.x + larga * 0.3, r.end.y), Vector2(r.position.x, r.end.y)]), tinta.lightened(0.14)))
 	return c
 
 
@@ -158,13 +187,13 @@ static func _al_buio(quanti: int) -> Control:
 	c.draw.connect(func():
 		var n := mini(quanti, 10)
 		var passo := 42.0
-		var x := (c.size.x - passo * (n - 1)) / 2.0
+		var x := 15.0
 		for i in n:
 			var m := Vector2(x + i * passo, c.size.y / 2.0)
 			var punti := PackedVector2Array()
 			for k in 6:
 				punti.append(m + Vector2.from_angle(TAU * k / 6.0 - PI / 2.0) * 14.0)
-			c.draw_colored_polygon(punti, Stile.C_CAVITA_DELL_ALBERO)
+			c.draw_colored_polygon(punti, Stile.C_NOTTE)
 			punti.append(punti[0])
 			c.draw_polyline(punti, Stile.C_BORDO, 2.0, true))
 	return c

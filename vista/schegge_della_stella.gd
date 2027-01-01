@@ -1,6 +1,6 @@
 class_name SchegeDellaStella
 extends RefCounted
-## Rompe il solido della stella della Run nelle sue facce (R-COS-2019), per la fine della run: ogni pezzo diventa una
+## Rompe il solido della stella della Run nelle sue facce (R-COS-2373), per la fine della run: ogni pezzo diventa una
 ## mesh in cui ogni triangolo conosce il suo centro, la sua direzione di volo e un numero a caso, e un solo materiale
 ## (schegge_della_stella.gdshader) le muove tutte da un solo tempo. Si fa una volta sola, quando la stella muore.
 
@@ -18,14 +18,10 @@ static func rompi(stella: StellaSolida, stato: Dictionary) -> ShaderMaterial:
 	var materiale := ShaderMaterial.new()
 	materiale.shader = load(SHADER)
 	var strati := stella.quanti_strati()
-	var apertura := CameraDellaStella.raggio_dell_apertura(strati) * StellaSolida.UNITA
+	var apertura := CameraDellaStella.APERTURA * StellaSolida.UNITA
 	materiale.set_shader_parameter("apertura", apertura)
 	materiale.set_shader_parameter("pivot", Vector3(0, 0, -CameraDellaStella.CENTRO_DELLA_SFERA * apertura))
 	materiale.set_shader_parameter("strati", strati)
-	var nube := PackedVector3Array()
-	for colore: Color in ColoriDegliOggetti.NUBE:
-		nube.append(StellaSolida.in_vettore(colore))
-	materiale.set_shader_parameter("colori_della_nube", nube)
 	for pezzo: MeshInstance3D in stella.pezzi():
 		var nome := String(pezzo.name)
 		# Il disco del gas non fa parte della stella che si rompe.
@@ -60,7 +56,7 @@ static func _spento(stato: Dictionary, strato: int) -> bool:
 
 ## I colori di un pezzo come li vede la Run, [pieno, labbro]: la superficie ha quelli che lo shader ha adesso, la
 ## parete di un gradino il colore del suo lato, il cuore prende il colore del ferro man mano che si riempie
-## (R-COS-2090). Vuoto: quello dei vertici.
+## (R-COS-2385). Vuoto: quello dei vertici.
 static func _colori_del_pezzo(pezzo: MeshInstance3D, genere: int, strato: int, stato: Dictionary) -> Array:
 	var suo := pezzo.material_override as ShaderMaterial
 	var colore: Variant = null

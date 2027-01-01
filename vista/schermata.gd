@@ -62,6 +62,12 @@ func aggiorna() -> void:
 	pass
 
 
+## Il giro quattro volte al secondo diviso in passi, uno a fotogramma (R-GEN-556). Chi in aggiorna() fa un lavoro lungo
+## la riscrive.
+func passi_dell_aggiornamento() -> Array[Callable]:
+	return [aggiorna]
+
+
 ## Riporta il corpo in cima: serve quando si apre la schermata.
 func torna_in_cima() -> void:
 	_scorri.scroll_vertical = 0

@@ -63,7 +63,7 @@ func _ready() -> void:
 		colonna.add_child(l)
 	_decade.theme_type_variation = "TestoPiccolo"
 	_nome.theme_type_variation = "Titolo"
-	_contorno.add_theme_color_override("font_color", Stile.C_ACCENTO)
+	_contorno.add_theme_color_override("font_color", Stile.C_GUADAGNO)
 	_tocca.theme_type_variation = "TestoPiccolo"
 
 

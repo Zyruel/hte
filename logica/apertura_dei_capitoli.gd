@@ -39,7 +39,7 @@ static func dopo_l_acquisto(p: Partita, id: String) -> Dictionary:
 			if not Capitolo6.si_apre(p):
 				return {}
 			p.apri_il_capitolo(6)
-			# La run che sta per partire e la run del Sole (R-COS-606).
+			# La run che sta per partire e la run del Sole (R-COS-2285).
 			Capitolo6.dopo_il_reset(p, {})
 		7:
 			if not Capitolo7.si_apre(p):

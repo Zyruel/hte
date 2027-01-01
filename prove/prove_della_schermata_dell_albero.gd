@@ -4,6 +4,8 @@ extends "res://prove/base_delle_prove.gd"
 ## dalla scheda e l'annuncio di un capitolo aperto comprando il suo nodo. La schermata si costruisce anche senza schermo:
 ## costruisci() e aggiorna() leggono la partita.
 
+const ScavaLaRoccia := preload("res://prova_a_mano/scava_la_roccia.gd")
+
 
 ## Una partita nuova, finito il prologo, alla prima run delle prime stelle.
 func _partita_nuova() -> Partita:
@@ -29,7 +31,7 @@ func _discesa(p: Partita) -> AlberoDisegnato:
 	return discesa
 
 
-## La forma della discesa (R-COS-1925, R-COS-2089): ogni nodo ha il suo posto, dentro i lati della discesa, e due nodi
+## La forma della discesa (R-COS-1925, R-COS-2340): ogni nodo ha il suo posto, dentro i lati della discesa, e due nodi
 ## stanno ad almeno 80 punti.
 func prova_della_forma_della_discesa() -> void:
 	var posizioni := FormaDellAlbero.posizioni()
@@ -68,7 +70,7 @@ func prova_delle_altezze_di_cio_che_un_nodo_chiede() -> void:
 	controlla(sopra.is_empty(), "nessun nodo sta sopra un nodo che chiede: %d, %s" % [sopra.size(), sopra])
 
 
-## I legami (R-COS-1933, R-COS-1934): ogni nodo, tranne l'Idrogeno, ne ha uno dal suo genitore; una galleria parte dal
+## I legami (R-COS-2345, R-COS-1934): ogni nodo, tranne l'Idrogeno, ne ha uno dal suo genitore; una galleria parte dal
 ## genitore e arriva al nodo, un filone dichiarato unisce due nodi veri.
 func prova_dei_legami_della_discesa() -> void:
 	var posizioni := FormaDellAlbero.posizioni()
@@ -99,7 +101,7 @@ func prova_dei_legami_della_discesa() -> void:
 		"i trattini seguono la linea anche dopo una piega: %s" % [grani])
 
 
-## Le zone (R-COS-1938): ogni nodo sta in una zona, quelli che ne accendono una stanno dentro di lei o sopra; in una
+## Le zone (R-COS-2133): ogni nodo sta in una zona, quelli che ne accendono una stanno dentro di lei o sopra; in una
 ## partita nuova sono accesi l'Idrogeno e l'Elio; sotto la stella una zona spenta non dice il suo nome.
 func prova_delle_zone_della_discesa() -> void:
 	var conti := []
@@ -114,18 +116,14 @@ func prova_delle_zone_della_discesa() -> void:
 	var accese := ZoneDellAlbero.accese(p.albero)
 	controlla(accese.slice(0, 2) == [true, true] and not true in accese.slice(2), "all'inizio sono accesi l'Idrogeno e l'Elio: %s" % [accese])
 	var sotto := ZoneDellAlbero.STRATI
-	controlla(ZoneDellAlbero.nome(2, false) == Nomi.nel_testo("Carbonio e ossigeno")
-		and ZoneDellAlbero.nome(sotto + 1, false) == ZoneDellAlbero.NOME_DA_SCOPRIRE
-		and ZoneDellAlbero.riga_sotto(p.albero, sotto + 1, false) == ZoneDellAlbero.SOTTO_DA_SCOPRIRE,
+	controlla(ZoneDellAlbero.nome(2, false) == Nomi.nel_testo("Strato di carbonio e ossigeno")
+		and ZoneDellAlbero.nome(sotto + 1, false) == ZoneDellAlbero.NOME_DA_SCOPRIRE,
 		"gli strati si chiamano per nome anche da spenti, le zone sotto no")
-	controlla(ZoneDellAlbero.riga_sotto(p.albero, 0, true).begins_with("Big Bang e fusione ")
-		and not "conta due volte" in ZoneDellAlbero.riga_sotto(p.albero, 0, true), "sotto l'Idrogeno c'e il conto di Big Bang e fusione")
 	var piena := _partita_piena()
 	controlla(not false in ZoneDellAlbero.accese(piena.albero), "con tutti i nodi aperti ogni zona e accesa")
-	controlla("conta due volte" in ZoneDellAlbero.riga_sotto(piena.albero, 0, true), "completo conta due volte")
 
 
-## Lo scorrimento (R-COS-1938, R-COS-1931): la discesa di una partita nuova finisce poco sotto la prima zona chiusa, con
+## Lo scorrimento (R-COS-2133, R-COS-1931): la discesa di una partita nuova finisce poco sotto la prima zona chiusa, con
 ## tutto comprato arriva in fondo, e scorrendo non si esce dai suoi capi.
 func prova_dello_scorrimento() -> void:
 	var nuova := _discesa(_partita_nuova())
@@ -136,6 +134,34 @@ func prova_dello_scorrimento() -> void:
 	controlla(nuova.scorrimento == 0.0, "sopra la cima non si va")
 	nuova.scorri_a(1.0e9)
 	controlla(is_equal_approx(nuova.scorrimento, fine - nuova.alto_visibile()), "e in fondo si ferma alla fine: %.0f" % nuova.scorrimento)
+	# Il sodio, un punto di domanda sotto la stella gialla che il giocatore non conosce, non allunga la discesa.
+	var col_neon := _partita_nuova()
+	for id in ["ossigeno", "neon", "magnesio"]:
+		col_neon.albero.livelli[id] = 1
+	var discesa := _discesa(col_neon)
+	controlla("sodio" in discesa.visibili and discesa.fine_della_discesa() < ZoneDellAlbero.cima(ZoneDellAlbero.STRATI),
+		"con il neon il sodio si vede, e la discesa finisce ancora nella stella: %.0f" % discesa.fine_della_discesa())
+	discesa.free()
+	# Lo stesso se il sodio e gia comprato, in un salvataggio di prima di R-COS-2433.
+	col_neon.albero.livelli["sodio"] = 1
+	var di_prima := _discesa(col_neon)
+	controlla("sodio" in di_prima.visibili and di_prima.fine_della_discesa() < ZoneDellAlbero.cima(ZoneDellAlbero.STRATI),
+		"e anche un sodio comprato prima della regola: %.0f" % di_prima.fine_della_discesa())
+	di_prima.free()
+	# Il fosforo aspetta i Venti, non la stella gialla: quando si compra la discesa arriva fino a lui, e non oltre la zona.
+	for id in ["alluminio", "venti"]:
+		col_neon.albero.livelli[id] = 1
+	var col_fosforo := _discesa(col_neon)
+	var fondo := col_fosforo.fine_della_discesa()
+	controlla(col_neon.nodo_noto("fosforo") and fondo > FormaDellAlbero.posizioni()["fosforo"].y
+		and fondo < ZoneDellAlbero.cima(ZoneDellAlbero.STRATI + 2), "la discesa arriva al fosforo: %.0f" % fondo)
+	col_fosforo.free()
+	for id in ["fosforo", "cloro"]:
+		col_neon.albero.livelli[id] = 1
+	var col_fosforo_preso := _discesa(col_neon)
+	controlla(col_fosforo_preso.fine_della_discesa() < ZoneDellAlbero.cima(ZoneDellAlbero.STRATI + 1),
+		"e con il fosforo e il cloro gia comprati non si allunga: %.0f" % col_fosforo_preso.fine_della_discesa())
+	col_fosforo_preso.free()
 	var piena := _discesa(_partita_piena())
 	controlla(is_equal_approx(piena.fine_della_discesa(), FormaDellAlbero.ALTEZZA) and piena.visibili.size() > 140,
 		"con tutto comprato la discesa arriva in fondo: %.0f, con %d nodi" % [piena.fine_della_discesa(), piena.visibili.size()])
@@ -146,26 +172,35 @@ func prova_dello_scorrimento() -> void:
 ## Il tocco (R-COS-1931): un tocco prende il nodo piu vicino entro il suo raggio; un dito che trascina scorre e non tocca.
 func prova_del_tocco_sulla_discesa() -> void:
 	var discesa := _discesa(_partita_piena())
-	var presi_male := discesa.visibili.filter(func(id): return discesa.nodo_in(discesa.punto_del_nodo(id) + Vector2(20.0, -20.0)) != id)
+	var presi_male := discesa.visibili.filter(func(id):
+		discesa.scorri_a(FormaDellAlbero.posizioni()[id].y - 500.0)
+		return discesa.nodo_in(discesa.punto_del_nodo(id) + Vector2(20.0, -20.0)) != id)
 	controlla(presi_male.is_empty(), "un tocco vicino a un nodo prende lui: presi male %s" % [presi_male])
 	controlla(discesa.nodo_in(Vector2(-500.0, -500.0)) == "", "un tocco lontano da tutti non prende niente")
+	# Sotto la testa e sotto i bottoni la mappa e al buio: li un tocco non apre il nodo che non si vede.
+	discesa.scorri_a(0.0)
+	var in_alto := discesa.punto_del_nodo("idrogeno")
+	discesa.coperto_in_alto = in_alto.y + 1.0
+	controlla(discesa.nodo_in(in_alto) == "", "sotto la testa non si tocca")
+	discesa.coperto_in_alto = 0.0
+	discesa.coperto_in_basso = discesa.size.y - in_alto.y + 1.0
+	controlla(discesa.nodo_in(in_alto) == "", "sotto i bottoni nemmeno")
+	discesa.coperto_in_basso = 0.0
 	var toccati := []
-	var vuoti := []
 	discesa.nodo_toccato.connect(func(id): toccati.append(id))
-	discesa.toccato_a_vuoto.connect(func(): vuoti.append(true))
 	discesa.scorri_a(0.0)
 	var idrogeno := discesa.punto_del_nodo("idrogeno")
 	_tocca(discesa, idrogeno)
-	controlla(toccati == ["idrogeno"] and vuoti.is_empty(), "un tocco sull'Idrogeno lo apre: %s" % [toccati])
+	controlla(toccati == ["idrogeno"], "un tocco sull'Idrogeno lo apre: %s" % [toccati])
 	_tocca(discesa, Vector2(5.0, 5.0))
-	controlla(vuoti.size() == 1, "un tocco a vuoto lo dice")
+	controlla(toccati.size() == 1, "un tocco a vuoto non apre niente")
 	discesa._gui_input(_clic(true, Vector2(360.0, 600.0)))
 	var trascinato := _spostamento(Vector2(360.0, 400.0))
 	trascinato.relative = Vector2(0.0, -200.0)
 	discesa._gui_input(trascinato)
 	discesa._gui_input(_clic(false, Vector2(360.0, 400.0)))
 	controlla(is_equal_approx(discesa.scorrimento, 200.0), "il dito che sale di 200 scorre la discesa di 200: %.0f" % discesa.scorrimento)
-	controlla(toccati.size() == 1 and vuoti.size() == 1, "e non e un tocco")
+	controlla(toccati.size() == 1, "e non e un tocco")
 	var rotella := _clic(true, Vector2(360.0, 400.0))
 	rotella.button_index = MOUSE_BUTTON_WHEEL_DOWN
 	discesa._gui_input(rotella)
@@ -187,40 +222,22 @@ func prova_del_tocco_e_poi_della_misura() -> void:
 	discesa.free()
 
 
-## I nomi sotto i nodi (R-COS-1929), con tutti i nodi della tabella: nessun nome ne copre un altro, ne il solido di un nodo,
-## e nessuno esce dai lati.
+## Il nome sotto i nodi (R-COS-2341) c'e solo dove si compra: un elemento ha gia il numero sulla faccia, e sotto dice solo il
+## prezzo.
 func prova_dei_nomi_sotto_i_nodi() -> void:
-	var p := _partita_piena()
-	var nomi := {}
 	for n in Albero.NODI_DELL_ALBERO:
 		var id: String = n["id"]
-		var testo := ScritteDellaDiscesa.testo_del_nome(p.albero, id, AlberoDisegnato.Stato.APERTO)
-		if testo != "":
-			nomi[id] = ScritteDellaDiscesa.disposizione_del_nome(id, testo)
-	controlla(nomi.size() > 60, "i nodi con un nome sono molti: %d" % nomi.size())
-	controlla(not nomi.keys().any(FormaDellAlbero.nella_pioggia), "nella pioggia della kilonova i nodi non hanno il nome")
-	var righe := []
-	var fuori := []
-	for id in nomi:
-		for r: Rect2 in nomi[id]["righe"]:
-			righe.append([id, r])
-			if r.position.x < 0.0 or r.end.x > FormaDellAlbero.LARGHEZZA:
-				fuori.append(id)
-	controlla(fuori.is_empty(), "nessun nome esce dai lati: %s" % [fuori])
-	var coperti := []
-	for i in righe.size():
-		for j in range(i + 1, righe.size()):
-			if righe[i][0] != righe[j][0] and righe[i][1].intersects(righe[j][1]):
-				coperti.append([righe[i][0], righe[j][0]])
-	controlla(coperti.is_empty(), "nessun nome ne copre un altro: %s" % [coperti])
-	var sui_solidi := []
-	var posizioni := FormaDellAlbero.posizioni()
-	var mezzo := Stile.MISURA_DEI_SOLIDI_DELL_ALBERO * 0.8
-	for riga in righe:
-		for id in posizioni:
-			if id != riga[0] and riga[1].intersects(Rect2(posizioni[id] - Vector2(mezzo, mezzo), Vector2(mezzo, mezzo) * 2.0)):
-				sui_solidi.append([riga[0], id])
-	controlla(sui_solidi.is_empty(), "nessun nome copre il solido di un altro nodo: %s" % [sui_solidi])
+		var elemento := SolidiDellAlbero.numero(id) > 0
+		controlla((ScritteDellaDiscesa.nome_sotto(id) == "") == elemento, "%s: ha il nome sotto solo se non ha il numero" % id)
+	var p := _partita_nuova()
+	p.al_reset = true
+	p.metallicita_spendibile = NumeroGrande.da(1e6)
+	var discesa := _discesa(p)
+	controlla(discesa._scritte._nomi.keys().all(func(id): return discesa.stati[id] == AlberoDisegnato.Stato.COMPRABILE)
+		and discesa._scritte._nomi.size() == discesa.comprabili().size(),
+		"il nome e il prezzo stanno sotto cio che si compra, e solo li: %s" % [discesa._scritte._nomi.keys()])
+	controlla(ScritteDellaDiscesa.prezzo_sotto(p, "innesco") == "✦ %d" % p.albero.costo("innesco"), "con il prezzo del livello dopo")
+	discesa.free()
 
 
 ## La mappa chiede a ogni fotogramma il livello massimo di ogni nodo che si vede, quindi dei costi. Un conto che ripassa
@@ -237,6 +254,7 @@ func prova_dei_costi_della_mappa_piena_in_fretta() -> void:
 
 ## I potenziamenti senza perche (prompt 131): quelli degli eventi e questi, che ripeterebbero l'effetto.
 const POTENZIAMENTI_SENZA_PERCHE := ["accensione_precoce", "inviluppo_comune", "trasferimento_di_massa", "reset_auto",
+	"cattura_auto", "stella_dopo",
 	"esplosioni_ricche", "stelle_in_ammassi", "gas_riciclato", "crescita_per_accrescimento", "spinta_lunga", "compagna_larga",
 	"disco_massiccio", "nebulosa_massiccia", "giove_che_migra", "polvere_della_zona_fredda", "flusso_guidato",
 	"pozzi_di_materia_oscura", "galassie_che_cadono", "alone_in_crescita"]
@@ -282,14 +300,14 @@ func _della_kilonova(id: String) -> bool:
 func prova_dei_testi_della_scheda() -> void:
 	var senza := []
 	for n in Albero.NODI_DELL_ALBERO:
-		var testo := Nomi.effetto_del_nodo(Albero.effetto_del_nodo(n["id"]) if Albero.di_oggi(n["id"]) else TestiDellAlbero.effetto(n["id"]))
+		var testo := Nomi.effetto_del_nodo(TestiDellAlbero.effetto_del_nodo(n["id"]) if Albero.di_oggi(n["id"]) else TestiDellAlbero.effetto(n["id"]))
 		if testo == "" or "[voce:" in testo or "{nome}" in testo:
 			senza.append(n["id"])
 	controlla(senza.is_empty(), "ogni nodo ha un effetto, senza segni rimasti: %s" % [senza])
 	controlla(TestiDellAlbero.effetto("sodio") == Tavola.come_si_ottiene("sodio", true) and "Fusione" in TestiDellAlbero.effetto("sodio"),
 		"il Sodio dice dove arriva: %s" % TestiDellAlbero.effetto("sodio"))
 	var apre := Albero.NODI_DELL_ALBERO.filter(func(n): return n["tipo"] == "Elemento" and "Apre l'elemento" in (
-		Albero.effetto_del_nodo(n["id"]) if Albero.di_oggi(n["id"]) else TestiDellAlbero.effetto(n["id"])))
+		TestiDellAlbero.effetto_del_nodo(n["id"]) if Albero.di_oggi(n["id"]) else TestiDellAlbero.effetto(n["id"])))
 	controlla(apre.is_empty(), "nessun nodo Elemento dice \"Apre l'elemento\": %s" % [apre.map(func(n): return n["id"])])
 	var brillamento := Nomi.effetto_del_nodo(TestiDellAlbero.effetto("brillamento_di_nana_rossa"))
 	controlla(Nomi.voce("Nana rossa") in brillamento and not "Nana rossa" in brillamento,
@@ -324,6 +342,28 @@ func prova_della_schermata_all_inizio() -> void:
 	s.free()
 
 
+## Il titolo segue lo scorrimento: e il nome della zona che si guarda (R-COS-2343). E la testa, quando ha la riga d'aiuto,
+## copre di piu: li la mappa e al buio e non si tocca.
+func prova_della_testa_che_segue_la_discesa() -> void:
+	var s := SchermataAlbero.new(_partita_piena())
+	prove.root.add_child(s)
+	s.albero.size = Vector2(720.0, 1100.0)
+	s.aggiorna()
+	# Le misure dei riquadri arrivano al fotogramma dopo.
+	await prove.process_frame
+	await prove.process_frame
+	var letti := []
+	for zona in [0, 3, 8]:
+		s.albero.scorri_a(ZoneDellAlbero.cima(zona) + 40.0 - s.albero.alto_visibile() * SchermataAlbero.DOVE_SI_GUARDA_LA_ZONA)
+		letti.append(s.titolo.text)
+		controlla(s.titolo.text == ZoneDellAlbero.nome(zona, true), "nella zona %d il titolo e il suo: %s" % [zona, s.titolo.text])
+	controlla(letti[0] != letti[1] and letti[1] != letti[2], "e cambia scorrendo: %s" % [letti])
+	controlla(s.albero.coperto_in_alto == Stile.ALTEZZA_DELLA_TESTA_DELL_ALBERO, "la testa copre la sua altezza: %.0f, %s" % [s.albero.coperto_in_alto, s._spiegazione.text])
+	s._testa.offset_bottom = 220.0
+	controlla(s.albero.coperto_in_alto == s._testa.size.y, "piu alta copre di piu: %.0f" % s.albero.coperto_in_alto)
+	s.free()
+
+
 ## Le seconde vie (R-COS-1444, R-COS-1628): le linee tratteggiate si vedono solo per il nodo con la scheda aperta.
 func prova_delle_seconde_vie() -> void:
 	var p := _partita_piena()
@@ -335,7 +375,7 @@ func prova_delle_seconde_vie() -> void:
 	discesa.free()
 
 
-## Finche un nodo del tronco e pronto gli altri non si comprano (R-COS-1842), quindi non sono arancio (R-COS-1928), il
+## Finche un nodo del tronco e pronto gli altri non si comprano (R-COS-1842), quindi non sono arancio (R-COS-2342), il
 ## "Prossimo" non li conta e il riquadro della scheda dice perche, non "mancano 0".
 func prova_dei_nodi_mentre_il_tronco_e_pronto() -> void:
 	var p := _partita_nuova()
@@ -422,7 +462,25 @@ func prova_degli_stati_dei_nodi() -> void:
 		"la Rotazione sotto metallicita totale 10 e da scoprire")
 
 
-## Il foglio di un nodo (R-COS-2012): un nodo noto ha il nome, che cosa fa in grande con il numero di adesso e di dopo, il
+## Le tacche dei livelli in una scheda ancora stretta, come nel primo fotogramma: nessun errore di disegno (lo trova la
+## sentinella del lanciatore).
+func prova_delle_tacche_in_una_scheda_stretta() -> void:
+	var disegni := [0]
+	var tacche := []
+	for larga in [20.0, 100.0, 140.0, 656.0]:
+		var c := SchedaDelNodo._tacche(3, 7)
+		c.draw.connect(func(): disegni[0] += 1)
+		prove.root.add_child(c)
+		c.size.x = larga
+		tacche.append(c)
+	for i in 2:
+		await prove.process_frame
+	controlla(disegni[0] >= tacche.size(), "le tacche si disegnano a ogni larghezza: %d" % disegni[0])
+	for c in tacche:
+		c.queue_free()
+
+
+## Il foglio di un nodo (R-COS-2337): un nodo noto ha il nome, che cosa fa in grande con il numero di adesso e di dopo, il
 ## perche e il bottone; un nodo da scoprire non ha il nome ne il perche, ma i requisiti con la spunta.
 func prova_della_scheda_del_nodo() -> void:
 	var p := _partita_nuova()
@@ -432,7 +490,7 @@ func prova_della_scheda_del_nodo() -> void:
 	controlla(testi[0] == Nomi.nodo("Innesco rapido") and Nomi.nel_testo(TestiDellAlbero.perche("innesco")) in testi
 		and "Ogni tocco sulla nube vale di più" in testi and "×1" in testi and "×2" in testi,
 		"il foglio dell'Innesco: il nome, che cosa fa, il numero di adesso e di dopo e il perche: %s" % [testi])
-	controlla("Livello 1" in testi and "livello 0 di 3" in testi, "al reset c'e il bottone del livello dopo: %s" % [testi])
+	controlla("✦ 2" in testi and "livello 0 di 3" in testi, "al reset c'e il bottone con il prezzo del livello dopo: %s" % [testi])
 	controlla(not "EFFETTO" in testi and not "PROCESSO" in testi, "senza intestazioni: %s" % [testi])
 	var elio := _foglio(p, "elio")
 	controlla("Accende la %s" % Nomi.generatore_breve(1) in elio, "un elemento del tronco dice che cosa accende: %s" % [elio])
@@ -452,21 +510,21 @@ func prova_della_scheda_del_nodo() -> void:
 		"durante la run il bottone e spento e dice se basta al reset: %s" % [in_run])
 
 
-## Dove sta il foglio della scheda (prompt 137, R-COS-1905): largo quanto la mappa, in fondo, alto quanto il contenuto e mai
+## Dove sta il foglio della run del Sole (R-COS-2428), dentro il suo spazio: largo quanto la mappa, in fondo, alto quanto il contenuto e mai
 ## piu del 62% della mappa; con un contenuto lungo scorre invece di crescere. E di quanto si sposta un nodo che il foglio
 ## coprirebbe: dopo lo spostamento sta sopra il foglio.
 func prova_della_disposizione_del_foglio() -> void:
 	var mappa := Vector2(700.0, 1000.0)
 	var riquadro := Rect2(Vector2.ZERO, mappa)
 	for voluta in [300.0, 520.0, 2400.0]:
-		var r := SchedaNellAlbero.disposizione(mappa, voluta, 130.0)
+		var r := FoglioDelSole.disposizione(mappa, voluta, 130.0)
 		controlla(riquadro.encloses(r), "contenuto %.0f: il foglio sta dentro la mappa: %s" % [voluta, r])
 		controlla(is_equal_approx(r.size.x, mappa.x) and is_equal_approx(r.end.y, mappa.y),
 			"contenuto %.0f: largo quanto la mappa, in fondo: %s" % [voluta, r])
-		controlla(r.size.y <= mappa.y * SchedaNellAlbero.ALTEZZA_RELATIVA + 0.01, "contenuto %.0f: non piu del tetto: %.0f" % [voluta, r.size.y])
-		controlla(r.size.y >= 130.0 + SchedaNellAlbero.ALTEZZA_MINIMA_DELLO_SCORRIMENTO, "e con un po' di scorrimento: %.0f" % r.size.y)
-	controlla(is_equal_approx(SchedaNellAlbero.disposizione(mappa, 400.0, 130.0).size.y, 400.0), "alto quanto il suo contenuto")
-	controlla(is_equal_approx(SchedaNellAlbero.disposizione(mappa, 2400.0, 130.0).size.y, mappa.y * SchedaNellAlbero.ALTEZZA_RELATIVA),
+		controlla(r.size.y <= mappa.y * FoglioDelSole.ALTEZZA_RELATIVA + 0.01, "contenuto %.0f: non piu del tetto: %.0f" % [voluta, r.size.y])
+		controlla(r.size.y >= 130.0 + FoglioDelSole.ALTEZZA_MINIMA_DELLO_SCORRIMENTO, "e con un po' di scorrimento: %.0f" % r.size.y)
+	controlla(is_equal_approx(FoglioDelSole.disposizione(mappa, 400.0, 130.0).size.y, 400.0), "alto quanto il suo contenuto")
+	controlla(is_equal_approx(FoglioDelSole.disposizione(mappa, 2400.0, 130.0).size.y, mappa.y * FoglioDelSole.ALTEZZA_RELATIVA),
 		"un contenuto lungo si ferma al tetto, il resto scorre")
 	# Un nodo che il foglio coprirebbe si sposta sopra di lui; uno che non copre resta dov'e.
 	var raggio := 30.0
@@ -479,75 +537,14 @@ func prova_della_disposizione_del_foglio() -> void:
 	controlla(AlberoDisegnato.spostamento_sopra_il_foglio(900.0, raggio, mappa.y, 300.0) < 0.0, "uno che il foglio copre sale")
 
 
-## Sotto la pietra grande del foglio c'e solo roccia (R-COS-2066): un nodo che ci sta sotto si libera spostando la vista,
-## il meno che basta; dove non si puo, si spegne.
-func prova_sotto_la_pietra_solo_roccia() -> void:
-	var pietra := Vector2(360.0, 600.0)
-	var nodo := func(x: float, y: float) -> Dictionary:
-		return {"id": "x", "centro": Vector2(x, y), "raggio": 46.0, "nome": Rect2()}
-	controlla(AlberoDisegnato.sta_sotto(nodo.call(360.0, 560.0), pietra, 0.0), "un nodo sopra la pietra sta sotto di lei")
-	controlla(not AlberoDisegnato.sta_sotto(nodo.call(500.0, 560.0), pietra, 0.0), "uno di lato no")
-	controlla(not AlberoDisegnato.sta_sotto(nodo.call(360.0, 660.0), pietra, 0.0), "uno sotto il bordo di roccia no")
-	var col_nome: Dictionary = nodo.call(360.0, 470.0)
-	col_nome["nome"] = Rect2(290.0, 516.0, 140.0, 48.0)
-	controlla(AlberoDisegnato.sta_sotto(col_nome, pietra, 0.0), "il nome di un nodo conta come il nodo")
-	var uno := [nodo.call(360.0, 560.0)]
-	var dy := AlberoDisegnato.spostamento_che_libera(uno, pietra, -300.0, 300.0)
-	controlla(dy != 0.0 and not AlberoDisegnato.sta_sotto(uno[0], pietra, dy), "la vista si sposta e la pietra e libera: %s" % dy)
-	controlla(AlberoDisegnato.sta_sotto(uno[0], pietra, dy - 4.0 * signf(dy)), "del meno che basta")
-	controlla(AlberoDisegnato.spostamento_che_libera(uno, pietra, -10.0, 10.0) == 0.0, "se non basta lo spazio la vista resta")
-
-	# Sulla discesa piena, ogni nodo aperto con un foglio basso e uno alto: nessun nodo acceso sta sotto la pietra.
-	var p := _partita_nuova()
-	for n in Albero.NODI_DELL_ALBERO:
-		p.albero.livelli[n["id"]] = 1
-	p.al_reset = true
-	var mappa := AlberoDisegnato.new(p)
-	mappa.size = Vector2(720.0, 1244.0)
-	mappa.aggiorna()
-	var sotto := []
-	var coperti_da_nodo := []
-	var liberati := 0
-	for alto in [463.0, 760.0]:
-		for id in mappa.visibili:
-			mappa.togli_il_foglio()
-			mappa.mossa = true
-			mappa.scorri_a(FormaDellAlbero.posizioni()[id].y - mappa.alto_visibile() * 0.4)
-			mappa.nodo_della_scheda = id
-			mappa.porta_sopra_il_foglio(id, alto)
-			var centro := mappa.pietra_del_foglio()
-			for i in mappa.impronte(id):
-				if AlberoDisegnato.sta_sotto(i, centro, 0.0) and not i["id"] in mappa.spenti:
-					sotto.append("%s con il foglio di %s" % [i["id"], id])
-			if mappa.punto_del_nodo(id).y > mappa.size.y - alto:
-				coperti_da_nodo.append(id)
-			if mappa.spenti.is_empty():
-				liberati += 1
-	controlla(sotto.is_empty(), "sotto la pietra restano solo nodi spenti: %s" % [sotto.slice(0, 5)])
-	controlla(coperti_da_nodo.is_empty(), "il nodo toccato resta sopra il foglio: %s" % [coperti_da_nodo.slice(0, 5)])
-	# Circa la meta dei casi e gia libera senza spostare niente: la soglia e sopra quella, se no la prova non vede se la
-	# vista non si sposta piu.
-	controlla(liberati >= mappa.visibili.size() * 3 / 2, "in almeno tre casi su quattro non serve spegnere niente: %d" % liberati)
-	# Anche scorrendo con il dito la pietra copre solo nodi spenti, e chiuso il foglio si riaccendono tutti.
-	mappa.scorri_a(mappa.scorrimento + 90.0)
-	var centro_dopo := mappa.pietra_del_foglio()
-	controlla(mappa.impronte(mappa.nodo_della_scheda).all(func(i):
-		return AlberoDisegnato.sta_sotto(i, centro_dopo, 0.0) == (i["id"] in mappa.spenti)),
-		"scorrendo, spenti sono quelli sotto la pietra: %s" % [mappa.spenti])
-	mappa.togli_il_foglio()
-	controlla(mappa.spenti.is_empty(), "chiuso il foglio nessun nodo resta spento: %s" % [mappa.spenti])
-	mappa.free()
-
-
-## Il foglio sale dal basso e resta dentro la mappa (R-COS-1905): non apre la finestra comune; il nodo toccato sta sopra il
-## foglio; la maniglia, un tocco fuori, il gesto indietro e la X lo chiudono; un tocco su un altro nodo apre la scheda di
-## quel nodo.
+## La scheda di un nodo e una finestra comune (R-COS-2430, R-GEN-579): il nodo toccato sta sopra il foglio; comprando resta
+## aperta, rifatta; chiusa, la mappa torna com'era.
 func prova_della_scheda_dal_basso() -> void:
 	var p := _partita_nuova()
 	p.al_reset = true
 	p.metallicita_spendibile = NumeroGrande.da(1e6)
 	var finestre := Finestre.new()
-	finestre._finestra.visible = false
+	prove.root.add_child(finestre)
 	var s := SchermataAlbero.new(p, finestre)
 	s.costruisci()
 	s.aggiorna()
@@ -561,69 +558,57 @@ func prova_della_scheda_dal_basso() -> void:
 		var y := mappa.punto_del_nodo(id).y
 		if y < mappa.size.y and y > mappa.punto_del_nodo(in_basso).y:
 			in_basso = id
-	var altro: String = "idrogeno"
 	s.apri_la_scheda(in_basso)
-	controlla(s.scheda.aperta() and not finestre.aperta() and s.scheda.get_parent() == mappa,
-		"la scheda si apre dentro la mappa, e la finestra comune no")
-	controlla(mappa.nodo_della_scheda == in_basso, "la mappa sa di quale nodo e la scheda, per le sue seconde vie")
+	controlla(finestre.aperta() and mappa.nodo_della_scheda == in_basso, "la scheda si apre, e la mappa sa di quale nodo e")
 	var testi := []
-	_raccogli(s.scheda, testi)
+	_raccogli(finestre._finestra, testi)
 	controlla(Nomi.nodo(String(Albero.nodo_dell_albero(in_basso)["nome"])) in testi, "con il nome del nodo: %s" % [testi])
-	controlla(is_equal_approx(s.scheda.size.x, mappa.size.x) and is_equal_approx(s.scheda.position.y + s.scheda.size.y, mappa.size.y),
-		"il foglio e largo quanto la mappa e sta in fondo: %s %s" % [s.scheda.position, s.scheda.size])
-	# Fuori da una scena i testi non hanno la loro larghezza e il foglio si misura piu alto del vero: la misura che porta il
-	# nodo sopra il foglio si da a mano, come la manda il foglio.
-	s.scheda.misurata.emit(560.0)
+	s._al_foglio_misurato(560.0)
 	controlla(mappa.punto_del_nodo(in_basso).y + mappa.raggio_del_nodo_a_schermo(in_basso) <= mappa.size.y - 560.0,
 		"il foglio non copre il nodo toccato: il nodo e a %.0f, il foglio comincia a %.0f" % [mappa.punto_del_nodo(in_basso).y, mappa.size.y - 560.0])
-	# Finche i testi non si sono misurati (i primi fotogrammi dopo l'apertura) il foglio non manda la sua misura.
-	var misure := []
-	s.scheda.misurata.connect(func(alto): misure.append(alto))
-	s.scheda._ultimo_alto = -1.0
-	s.scheda._fotogrammi_d_attesa = 3
-	s.scheda.posiziona()
-	controlla(misure.is_empty(), "nei primi fotogrammi il foglio non manda la misura: %s" % [misure])
-	s.scheda._fotogrammi_d_attesa = 1
-	s.scheda.posiziona()
-	controlla(misure.size() == 1, "assestato, la manda: %s" % [misure])
-	s.scheda._fotogrammi_d_attesa = 0
-	# Un tocco su un altro nodo apre la scheda di quel nodo; un tocco fuori la chiude.
-	mappa.nodo_toccato.emit(altro)
+	mappa.riserva_in_basso = 0.0
+	for i in 4:
+		await prove.process_frame
+	controlla(mappa.riserva_in_basso > 100.0, "assestato, il foglio dice la sua altezza: %.0f" % mappa.riserva_in_basso)
+	s.apri_la_scheda("idrogeno")
 	testi = []
-	_raccogli(s.scheda, testi)
-	controlla(s.scheda.aperta() and mappa.nodo_della_scheda == altro and PaginaDelNodo.di(p, altro)["titolo"] in testi,
-		"un tocco su un altro nodo apre la sua scheda: %s" % [testi])
-	# Il foglio prende il dito sotto il bordo di roccia e nella conca; sopra, ai lati della pietra, lo prende la mappa.
-	s.scheda.size = Vector2(720.0, 600.0)
-	controlla(s.scheda._has_point(Vector2(10.0, SchedaNellAlbero.ORLO + 1.0)) and s.scheda._has_point(Vector2(360.0, 30.0))
-		and not s.scheda._has_point(Vector2(10.0, 30.0)), "il foglio non prende il dito sopra la roccia")
-	mappa.toccato_a_vuoto.emit()
-	controlla(not s.scheda.aperta() and mappa.nodo_della_scheda == "" and is_zero_approx(mappa.riserva_in_basso),
-		"un tocco fuori chiude la scheda, e la mappa torna com'era")
-	# La maniglia: un tocco chiude, tirata giu chiude, tirata poco no.
-	s.apri_la_scheda(in_basso)
-	s.scheda._sulla_maniglia(_clic(true, Vector2(40.0, 10.0)))
-	s.scheda._sulla_maniglia(_clic(false, Vector2(40.0, 10.0)))
-	controlla(not s.scheda.aperta(), "un tocco sulla maniglia chiude il foglio")
-	s.apri_la_scheda(in_basso)
-	s.scheda._sulla_maniglia(_clic(true, Vector2(40.0, 5.0)))
-	s.scheda._sulla_maniglia(_spostamento(Vector2(40.0, 5.0 + SchedaNellAlbero.TRASCINAMENTO_PER_CHIUDERE / 2.0)))
-	controlla(s.scheda.aperta(), "tirata giu di poco, la maniglia non chiude")
-	s.scheda._sulla_maniglia(_spostamento(Vector2(40.0, 5.0 + SchedaNellAlbero.TRASCINAMENTO_PER_CHIUDERE + 5.0)))
-	controlla(not s.scheda.aperta(), "tirata giu abbastanza, la maniglia chiude il foglio")
-	# Il gesto indietro chiude il foglio; poi non fa niente.
-	s.apri_la_scheda(in_basso)
-	controlla(s.indietro() and not s.scheda.aperta(), "il gesto indietro chiude il foglio")
-	controlla(not s.indietro(), "e senza foglio non fa niente")
-	# La X chiude il foglio.
-	s.apri_la_scheda(in_basso)
-	s.scheda._x.pressed.emit()
-	controlla(not s.scheda.aperta(), "la X chiude il foglio")
+	_raccogli(finestre._finestra, testi)
+	controlla(mappa.nodo_della_scheda == "idrogeno" and PaginaDelNodo.di(p, "idrogeno")["titolo"] in testi,
+		"la scheda di un altro nodo prende il posto: %s" % [testi])
+	finestre.chiudi()
+	controlla(s._nodo_aperto == "" and mappa.nodo_della_scheda == "" and is_zero_approx(mappa.riserva_in_basso),
+		"chiusa la scheda, la mappa torna com'era")
 	# Comprando dal foglio il livello sale e il foglio resta aperto, rifatto.
 	s.apri_la_scheda("innesco")
 	s.compra("innesco")
-	controlla(p.albero.livello("innesco") == 1 and s.scheda.aperta() and not finestre.aperta(),
-		"comprando dal foglio il foglio resta aperto e la finestra comune no")
+	controlla(p.albero.livello("innesco") == 1 and finestre.aperta() and s._nodo_aperto == "innesco",
+		"comprando dal foglio il foglio resta aperto")
+	s.free()
+	finestre.free()
+
+
+## Durante la run la metallicita del reset cresce, e il bottone della scheda aperta la segue.
+func prova_della_scheda_aperta_durante_la_run() -> void:
+	var p := _partita_nuova()
+	p.al_reset = false
+	p.metallicita_spendibile = NumeroGrande.zero()
+	var finestre := Finestre.new()
+	prove.root.add_child(finestre)
+	var s := SchermataAlbero.new(p, finestre)
+	s.costruisci()
+	s.aggiorna()
+	var id := ""
+	for n in s.albero.visibili:
+		if String(PaginaDelNodo.di(p, n)["bottone"].get("sotto", "")).begins_with("mancano"):
+			id = n
+			break
+	controlla(id != "", "c'e un nodo a cui manca metallicita")
+	s.apri_la_scheda(id)
+	p.metallicita_spendibile = NumeroGrande.da(1e6)
+	s.aggiorna()
+	var testi := []
+	_raccogli(finestre._piede, testi)
+	controlla("ok al reset" in testi, "il bottone dice che adesso basta: %s" % [testi])
 	s.free()
 	finestre.free()
 
@@ -659,7 +644,7 @@ func prova_del_bottone_prossimo() -> void:
 	p.albero.livelli["idrogeno"] = 1
 	s.aggiorna()
 	if mappa.comprabili().is_empty():
-		controlla(s._prossimo.disabled and s._prossimo.text == "Niente da comprare", "senza niente da comprare il bottone e spento")
+		controlla(not s._prossimo.visible, "senza niente da comprare il bottone non c'e")
 		mappa.mossa = true
 		mappa.scorri_a(120.0)
 		var lasciata := mappa.scorrimento
@@ -667,32 +652,6 @@ func prova_del_bottone_prossimo() -> void:
 		controlla(is_equal_approx(mappa.scorrimento, lasciata), "e la discesa si riapre dove la si era lasciata: %.0f" % mappa.scorrimento)
 	s.free()
 	AlberoDisegnato.dimentica_il_visto()
-
-
-## La striscia in testa (R-COS-1932): un segmento per zona fino alla prima chiusa, con il punto dove c'e da comprare; il
-## tocco su un segmento porta a quella zona, e il nome in testa segue lo scorrimento.
-func prova_della_striscia() -> void:
-	var p := _partita_nuova()
-	p.al_reset = true
-	p.metallicita_spendibile = NumeroGrande.da(1e6)
-	var s := SchermataAlbero.new(p)
-	s.costruisci()
-	var mappa := s.albero
-	mappa.size = Vector2(720.0, 800.0)
-	s.aggiorna()
-	mappa.mossa = true
-	mappa.scorri_a(0.0)
-	var tappe: Array = s.striscia.tappe
-	controlla(tappe.size() > 2 and tappe.size() < ZoneDellAlbero.ZONE.size(), "all'inizio la striscia finisce presto: %d zone" % tappe.size())
-	controlla(tappe[0]["di_adesso"] and tappe[0]["da_comprare"] and s.titolo.text == ZoneDellAlbero.nome(0, true),
-		"in cima si e nell'Idrogeno, con qualcosa da comprare: %s" % s.titolo.text)
-	s.striscia.size = Vector2(690.0, 72.0)
-	var toccate := []
-	s.striscia.toccata.connect(func(z): toccate.append(z))
-	s.striscia._gui_input(_clic(false, s.striscia.rettangolo(1).get_center()))
-	controlla(toccate == [1] and s.zona_in_vista() == 1 and s.titolo.text == ZoneDellAlbero.nome(1, true),
-		"un tocco sul secondo segmento porta all'Elio: %s, %s" % [toccate, s.titolo.text])
-	s.free()
 
 
 ## La testa e ferma anche nella misura (R-COS-1932): il nome di ogni zona chiede la stessa altezza e non spinge in
@@ -745,7 +704,7 @@ func prova_degli_sfondi_semplici() -> void:
 	var prima := RisparmioEnergetico.accese.duplicate()
 	RisparmioEnergetico.accese.clear()
 	var discesa := _discesa(_partita_nuova())
-	controlla(discesa._fondale.visible and discesa._fondale.vertici() > 0, "di serie il fondo ha gli strati")
+	controlla(discesa._fondale.visible and discesa._fondale.parte("stella") != null, "di serie il fondo ha gli strati")
 	RisparmioEnergetico.accese.append(RisparmioEnergetico.SFONDI_SEMPLICI)
 	discesa.aggiorna()
 	controlla(not discesa._fondale.visible, "con gli sfondi semplici resta il colore pieno")
@@ -753,10 +712,12 @@ func prova_degli_sfondi_semplici() -> void:
 	discesa.free()
 
 
-## Vero se una parte del fondale sta al suo posto, piena.
+## Vero se una parte del fondale, quando si vede, sta al suo posto.
 func _parte_ferma(mappa: AlberoDisegnato, nome: String) -> bool:
 	var parte := mappa._fondale.parte(nome)
-	return parte.transform == Transform2D.IDENTITY and parte.modulate.a == 1.0
+	# I bracci della galassia restano al buio finche non si apre il capitolo 4.
+	return parte != null and parte.transform == Transform2D.IDENTITY and (parte.modulate == Color.WHITE
+		or nome == "bracci" and parte.modulate == ScenariDeiCapitoli.GALASSIA_AL_BUIO)
 
 
 ## La discesa di una partita che il giocatore guarda, con un ricordo suo e le zone di adesso: cosi parte il passaggio di
@@ -842,6 +803,7 @@ func prova_delle_animazioni_della_scoperta() -> void:
 	controlla(mappa.is_processing(), "l'animazione ridisegna la mappa a ogni fotogramma")
 	mappa._process(0.6)
 	controlla(mappa.aspetto[comparsi[0]]["misura"] > 0.0, "dopo un poco il figlio cresce")
+	controlla(comparsi[0] in mappa._da_rifare(mappa._visti), "se un altro nodo cambia adesso, il figlio a meta si ridisegna")
 	mappa._process(5.0)
 	controlla(mappa.animazioni.is_empty() and not mappa.is_processing(), "finita l'animazione la mappa si ferma")
 	mappa.aggiorna()
@@ -869,10 +831,11 @@ func prova_dei_sette_passaggi() -> void:
 		for i in 200:
 			mappa._process(0.05)
 		controlla(not mappa.in_passaggio() and finiti[0] == 1, "passaggio %d: finisce, una volta sola" % n)
-		var fermo := mappa._fondale.nomi_delle_parti().all(func(nome): return _parte_ferma(mappa, nome))
-		controlla(fermo, "passaggio %d: alla fine lo scenario e fermo" % n)
+		var fermo := FondaleDellaDiscesa.PARTI.all(func(parte):
+			return _parte_ferma(mappa, parte[0]) if parte[1] <= n else mappa._fondale.parte(parte[0]) == null)
+		controlla(fermo, "passaggio %d: alla fine lo scenario c'e, fermo, e quello di dopo non si vede" % n)
 		mappa.aggiorna()
-		mappa._visti = ""
+		mappa._visti = {}
 		mappa.aggiorna()
 		controlla(not mappa.in_passaggio(), "passaggio %d: non parte due volte" % n)
 		mappa.free()
@@ -905,7 +868,7 @@ func prova_delle_durate_dei_passaggi() -> void:
 		mappa.free()
 
 
-## Un tocco salta il passaggio (R-COS-1936), e quel tocco non apre niente; anche Prossimo e la striscia lo saltano.
+## Un tocco salta il passaggio (R-COS-1936), e quel tocco non apre niente; anche Prossimo lo salta.
 func prova_del_passaggio_saltato() -> void:
 	var p := ProvaDeiPassaggi.partita_pronta(2)
 	var id := ProvaDeiPassaggi.nodo_del_passaggio(2)
@@ -970,7 +933,28 @@ func prova_del_passaggio_di_un_salvataggio_di_prima() -> void:
 	mappa.free()
 
 
-## Nella stella gli strati sono cinque, con il neon e il magnesio dentro il Carbonio e ossigeno (R-COS-1938).
+## La zona dei Destini stellari e il suo passaggio arrivano con la prima delle due stelle, anche la sola molto massiccia,
+## e il passaggio parte una volta sola.
+func prova_della_zona_con_la_sola_molto_massiccia() -> void:
+	var p := ProvaDeiPassaggi.partita_pronta(2)
+	controlla(p.albero.livello("stella_molto_massiccia") == 0 and p.albero.livello("buco_nero_stellare") == 0,
+		"nella partita pronta al passaggio 2 la molto massiccia e il suo buco nero sono da comprare")
+	var mappa := _discesa_guardata(p)
+	var zona := ZoneDellAlbero.STRATI + 1
+	controlla(not mappa.accese[zona], "senza nessuna delle due stelle la zona e spenta")
+	controlla(p.compra_nodo("stella_molto_massiccia"), "comprata la sola molto massiccia")
+	mappa.aggiorna()
+	controlla(mappa.accese[zona] and mappa.in_passaggio(), "la zona si accende, con il suo passaggio")
+	controlla(ProvaDeiPassaggi.nodo_del_passaggio(2) in AlberoDegliElementi.passaggi_aperti(p.albero),
+		"e in un salvataggio di prima conta come gia vista")
+	mappa.salta_il_passaggio()
+	controlla(p.compra_nodo("stella_di_massa_intermedia"), "poi l'intermedia")
+	mappa.aggiorna()
+	controlla(not mappa.in_passaggio(), "che non lo fa ripartire")
+	mappa.free()
+
+
+## Nella stella gli strati sono cinque, con il neon e il magnesio dentro il Carbonio e ossigeno (R-COS-2133).
 func prova_dei_cinque_strati() -> void:
 	var strati := ZoneDellAlbero.ZONE.slice(0, ZoneDellAlbero.STRATI).map(func(z): return z["id"])
 	controlla(strati == ["idrogeno", "elio", "carbonio_e_ossigeno", "silicio", "ferro"],
@@ -980,6 +964,112 @@ func prova_dei_cinque_strati() -> void:
 	# L'elenco della logica, per i salvataggi di prima, e quello delle zone sono lo stesso.
 	var aperte := ZoneDellAlbero.ZONE.slice(ZoneDellAlbero.STRATI).map(func(z): return z["apre"])
 	controlla(aperte == AlberoDegliElementi.NODI_DEI_PASSAGGI, "i nodi dei passaggi: %s" % str(aperte))
+
+
+## La stella (R-COS-1935, R-COS-2133): intera prima della Supernova da collasso; durante il passaggio la meta di sotto c'e
+## ancora, e si rompe; dopo non c'e piu.
+func prova_del_nucleo() -> void:
+	var p := ProvaDeiPassaggi.partita_pronta(1)
+	var mappa := _discesa_guardata(p)
+	var sotto := mappa._fondale.parte("sotto")
+	controlla(sotto.visible and mappa._fondale.parte("raggi") == null, "prima la stella e intera")
+	p.prendi_il_tronco(["supernova_da_collasso"])
+	mappa.aggiorna()
+	controlla(mappa.in_passaggio() and sotto.visible, "durante il passaggio la meta di sotto c'e ancora")
+	mappa._passaggi.muovi(1.0)
+	controlla(sotto.modulate.a == 0.0 and _parte_ferma(mappa, "raggi"), "alla fine si e rotta, e i raggi sono al loro posto")
+	mappa.salta_il_passaggio()
+	controlla(not sotto.visible and mappa._fondale.parte("raggi") != null, "dopo la stella e aperta")
+	mappa.free()
+
+
+## Nel passaggio 1 il nucleo crolla, sempre piu in fretta, e sotto il lampo al suo posto compare la stella di neutroni
+## (R-COS-2133, R-COS-2135): prima il nodo che apre la stella e ancora il suo cristallo.
+func prova_del_crollo_e_della_stella_di_neutroni() -> void:
+	var nodo := FormaDellAlbero.NODO_CHE_APRE_LA_STELLA
+	var aperto := AlberoDisegnato.Stato.APERTO
+	controlla(SolidiDellAlbero.forma(nodo, aperto, true) != SolidiDellAlbero.forma(nodo, aperto, false),
+		"la stella di neutroni non e il cristallo del nodo")
+	var p := ProvaDeiPassaggi.partita_pronta(1)
+	var mappa := _discesa_guardata(p)
+	p.prendi_il_tronco([nodo])
+	mappa.aggiorna()
+	var nucleo := mappa._fondale.parte("nucleo")
+	controlla(mappa.prima_del_lampo(), "prima del crollo la stella di neutroni non c'e")
+	var quote := [0.0, 0.5, 0.99].map(func(q):
+		mappa._passaggi.muovi(q * PassaggiDellaDiscesa.CROLLO / PassaggiDellaDiscesa.DURATE[0])
+		return nucleo.transform.get_scale().x)
+	controlla(quote[0] == 1.0 and quote[2] < 0.2, "in 0,35 secondi il nucleo crolla: %s" % [quote])
+	controlla(quote[0] - quote[1] < quote[1] - quote[2], "sempre piu in fretta: %s" % [quote])
+	mappa._passaggi.in_arrivo = false
+	mappa._passaggi.avanza(PassaggiDellaDiscesa.CROLLO + 0.05)
+	controlla(nucleo.modulate.a == 0.0 and not mappa.prima_del_lampo(), "sotto il lampo resta la stella di neutroni")
+	mappa.salta_il_passaggio()
+	controlla(not mappa.prima_del_lampo() and not nucleo.visible, "e ci resta, senza il nucleo")
+	var dati := FondaleDellaDiscesa.STELLA
+	var di_ferro := 0
+	for f in dati.strato.size():
+		di_ferro += int(dati.strato[f] == dati.ultimo_strato)
+	var nel_nucleo := 0
+	for fascia in mappa._fondale._stella._fasce:
+		if fascia["disegno"].get_parent() == nucleo:
+			nel_nucleo += fascia["facce"].size()
+	controlla(di_ferro > 0 and nel_nucleo == di_ferro, "il nucleo e tutto il ferro: %d facce su %d" % [nel_nucleo, di_ferro])
+	mappa.free()
+
+
+## I nomi e i prezzi sotto i nodi che si comprano: ogni coppia di nodi si puo vedere insieme, e nessuna scritta copre
+## quella di un altro, ne esce dai lati (ScritteDellaDiscesa.NOMI_SPOSTATI).
+func prova_dei_nomi_che_non_si_toccano() -> void:
+	var p := Partita.new()
+	var riquadri := {}
+	for id: String in FormaDellAlbero.posizioni():
+		riquadri[id] = []
+		for s in ScritteDellaDiscesa.disposizione(id, ScritteDellaDiscesa.nome_sotto(id),
+				ScritteDellaDiscesa.prezzo_sotto(p, id))["pezzi"]:
+			var paragrafo: TextParagraph = s["paragrafo"]
+			var larga := 0.0
+			for i in paragrafo.get_line_count():
+				larga = maxf(larga, paragrafo.get_line_width(i))
+			var r := Rect2(s["dove"] + Vector2((paragrafo.width - larga) / 2.0, 0.0), Vector2(larga, paragrafo.get_size().y))
+			controlla(r.position.x > 0.0 and r.end.x < FormaDellAlbero.LARGHEZZA, "%s: il nome sta nei lati: %s" % [id, r])
+			# Sopra e sotto le lettere un riquadro ha un poco di vuoto.
+			riquadri[id].append(r.grow_individual(0.0, -2.0, 0.0, -2.0))
+	var ids := riquadri.keys()
+	var toccati := []
+	for i in ids.size():
+		for j in range(i + 1, ids.size()):
+			if riquadri[ids[i]].any(func(a): return riquadri[ids[j]].any(func(b): return a.intersects(b))):
+				toccati.append([ids[i], ids[j]])
+	controlla(toccati.is_empty(), "nessun nome sopra un altro: %s" % [toccati])
+
+
+## La roccia gia divisa nei suoi file (RocciaScavata) e cio da cui viene adesso: se cambiano un nodo, una galleria, uno strato o un
+## colore, va rifatta con prova_a_mano/scava_la_roccia.gd.
+func prova_della_roccia_scavata() -> void:
+	controlla(ScavaLaRoccia.e_aggiornata(ScavaLaRoccia.numeri_dei_file()), "gli scavi stanno dove sono i nodi")
+	# L'ultima cifra, che cambia da un sistema all'altro, non conta; un passo di colore o un nodo spostato si.
+	for scarto: Array in [[0.0005, true], [1.0 / 255.0, false], [0.5, false]]:
+		var mossi := ScavaLaRoccia.da_cui_viene_adesso()
+		mossi[-1] += scarto[0]
+		controlla(ScavaLaRoccia.e_aggiornata(mossi) == scarto[1], "con %s in piu la roccia va ancora bene: %s" % scarto)
+
+
+## La roccia della stella cambia con cio che si apre: uno strato acceso e uno scavo in piu rifanno le loro fasce, e a
+## partita ferma non si rifa niente.
+func prova_della_roccia_che_si_accende() -> void:
+	var roccia := RocciaDellaDiscesa.new(FondaleDellaDiscesa.STELLA)
+	var spenti := [false, false, false, false, false, false]
+	roccia.metti({}, {}, spenti)
+	var prima := roccia._fasce.map(func(f): return f["disegno"].mesh)
+	roccia.metti({}, {}, spenti)
+	controlla(roccia._fasce.map(func(f): return f["disegno"].mesh) == prima, "a partita ferma nessuna fascia si rifa")
+	roccia.metti({"elio": true}, {}, spenti)
+	var rifatte := range(prima.size()).filter(func(i): return roccia._fasce[i]["disegno"].mesh != prima[i])
+	controlla(rifatte.size() > 0 and rifatte.size() < prima.size() / 2, "uno scavo nuovo rifa solo le sue: %d su %d" % [rifatte.size(), prima.size()])
+	roccia.metti({"elio": true}, {}, [true, false, false, false, false, false])
+	controlla(roccia._fasce[0]["disegno"].mesh != prima[0], "uno strato acceso rifa le sue fasce")
+	roccia.free()
 
 
 ## La mappa di una partita appena aperta nella scena, dove il giocatore la guarda.
@@ -1003,12 +1093,12 @@ func prova_dei_passaggi_con_le_animazioni_ridotte() -> void:
 	for i in 3:
 		mappa._process(0.02)
 	controlla(not mappa.in_passaggio(), "con le animazioni ridotte il passaggio e gia finito")
-	controlla(mappa._correnti._filoni.all(func(f): return f.fermi and not f.grani.visible),
-		"e i grani dei filoni stanno fermi")
+	controlla(mappa._correnti._filoni.all(func(f): return f.materiale.get_shader_parameter("velocita") == 0.0),
+		"e i filoni stanno fermi")
 	RisparmioEnergetico.accese.assign(prima)
 	mappa.aggiorna()
-	controlla(mappa._correnti._filoni.all(func(f): return not f.fermi and f.grani.visible),
-		"accese di nuovo, i grani scorrono")
+	controlla(mappa._correnti._filoni.all(func(f): return f.materiale.get_shader_parameter("velocita") > 0.0),
+		"accese di nuovo, i filoni scorrono")
 	mappa.free()
 
 
@@ -1034,6 +1124,99 @@ func prova_delle_correnti() -> void:
 	mappa.free()
 
 
+## Un filo che si stacca da un filone comincia come polvere della scia, che si stringe nel filo: cosi si vede da dove
+## viene. Senza la scia (il suo nodo di partenza chiuso) e un filo intero, di un colore solo.
+func prova_dei_fili_che_si_staccano() -> void:
+	var mappa := _discesa(_partita_piena())
+	var storti := []
+	for id: String in FormaDellAlbero.STACCHI:
+		var punti: PackedVector2Array = mappa._legami._punti(id)
+		var colori: PackedColorArray = mappa._legami.colori_del_filo(id, punti)
+		var scia: Array = FormaDellAlbero.filoni().filter(func(f): return _sta_sulla_strada(punti[0], f["punti"]))
+		var polvere: CorrentiDellaDiscesa.Filone = mappa._correnti._diramazioni.get(id)
+		if scia.is_empty() or polvere == null or not polvere.esiste or colori[0].a > 0.01 \
+				or not colori[-1].is_equal_approx(Stile.C_FILO_APERTO) \
+				or not Color(polvere.materiale.get_shader_parameter("colore"), 1.0).is_equal_approx(scia[0]["colore"]) \
+				or not _si_stringe(polvere, punti[0]):
+			storti.append(id)
+	controlla(storti.is_empty(), "ogni filo staccato comincia in polvere e finisce filo: %s" % [storti])
+	var del_sodio: CorrentiDellaDiscesa.Filone = mappa._correnti._diramazioni["sodio"]
+	mappa.animazioni = {"sodio": {"tipo": "compare", "attesa": 0.0}}
+	mappa.tempo = 0.0
+	mappa._ridisegna(["sodio"])
+	var appena: float = del_sodio.materiale.get_shader_parameter("fino")
+	mappa.tempo = 1.0
+	mappa._ridisegna(["sodio"])
+	controlla(appena < del_sodio.lunga and is_equal_approx(del_sodio.materiale.get_shader_parameter("fino"), del_sodio.lunga),
+		"mentre un nodo compare la polvere cresce con il suo filo: %.0f di %.0f" % [appena, del_sodio.lunga])
+	mappa.free()
+	var p := _partita_piena()
+	p.albero.livelli["raffreddamento_del_gas"] = 0
+	mappa = _discesa(p)
+	var colori: PackedColorArray = mappa._legami.colori_del_filo("nube_troppo_piccola",
+		mappa._legami._punti("nube_troppo_piccola"))
+	var polvere: CorrentiDellaDiscesa.Filone = mappa._correnti._diramazioni.get("nube_troppo_piccola")
+	controlla(Array(colori).all(func(c): return c == colori[0]) and (polvere == null or not polvere.esiste),
+		"senza la sua scia il filo staccato e intero e senza polvere")
+	mappa.free()
+
+
+## Vero se la polvere di una diramazione parte dall'inizio del filo ed e piu larga li che in fondo.
+func _si_stringe(polvere: CorrentiDellaDiscesa.Filone, inizio: Vector2) -> bool:
+	var vertici: PackedVector2Array = polvere.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var in_cima := vertici[0].distance_to(vertici[1])
+	var in_fondo := vertici[-2].distance_to(vertici[-1])
+	return ((vertici[0] + vertici[1]) / 2.0).distance_to(inizio) < 1.0 and in_cima > in_fondo * 1.5
+
+
+## Vero se un punto sta su una strada, entro lo spessore di un filo (a parte i pezzi tagliati da un filo dal getto).
+func _sta_sulla_strada(punto: Vector2, strada: PackedVector2Array) -> bool:
+	for i in range(1, strada.size()):
+		if Geometry2D.get_closest_point_to_segment(punto, strada[i - 1], strada[i]).distance_to(punto) < 12.0:
+			return true
+	return false
+
+
+## Un filone che confluisce in un altro, se l'altro non c'e, continua sulla sua strada fino al proprio arrivo: nessuna scia
+## finisce a meta. Se l'altro c'e, si ferma dove lo incontra.
+func prova_delle_scie_che_confluiscono() -> void:
+	var nana := "nana_bianca_di_carbonio_e_ossigeno"
+	var i := 0
+	while FormaDellAlbero.FILONI[i]["da"] != nana:
+		i += 1
+	var arrivo: float = FormaDellAlbero.posizioni()["capitolo_3_coppie_ed_esplosioni"].y
+	var fine_sua: float = FormaDellAlbero.filoni()[i]["punti"][-1].y
+	for con_l_ospite in [false, true]:
+		var p := _partita_piena()
+		p.albero.livelli["capitolo_3_coppie_ed_esplosioni"] = 0
+		if not con_l_ospite:
+			p.albero.livelli["stella_di_neutroni"] = 0
+		var mappa := _discesa(p)
+		var filone: CorrentiDellaDiscesa.Filone = mappa._correnti._filoni[i]
+		var fino: float = filone.materiale.get_shader_parameter("fino")
+		var si_vede := _fin_dove(filone, fino)
+		if con_l_ospite:
+			controlla(absf(si_vede - fine_sua) < 24.0,
+				"con la scia della stella di neutroni, quella della nana bianca si ferma dove la incontra: %.0f" % si_vede)
+		else:
+			controlla(filone.esiste and si_vede > arrivo - 24.0,
+				"senza, continua fino al capitolo 3: si vede fino a %.0f, il capitolo sta a %.0f" % [si_vede, arrivo])
+		mappa.free()
+	var della_sfera := PassaggiDellaDiscesa.filone(nana, "capitolo_3_coppie_ed_esplosioni")
+	controlla(absf(della_sfera[-1].y * FormaDellAlbero.SCALA - arrivo) < 1.0,
+		"nel passaggio del capitolo 3 la sfera della nana bianca arriva alla porta: %s" % [della_sfera[-1]])
+
+
+## La y piu bassa del nastro di un filone che si vede, fino alla strada "fino".
+func _fin_dove(filone: CorrentiDellaDiscesa.Filone, fino: float) -> float:
+	var dati := filone.mesh.surface_get_arrays(0)
+	var y := -INF
+	for k in dati[Mesh.ARRAY_VERTEX].size():
+		if dati[Mesh.ARRAY_TEX_UV][k].x <= fino + 0.5:
+			y = maxf(y, dati[Mesh.ARRAY_VERTEX][k].y)
+	return y
+
+
 ## I testi di un elenco di righe, in profondita: i TestoConTasselli e i bottoni a due righe. Poi le righe si liberano:
 ## fuori da una scena nessuno lo farebbe.
 func _testi(righe: Array) -> Array:
@@ -1047,8 +1230,7 @@ func _testi(righe: Array) -> Array:
 ## I testi del foglio di un nodo, righe e bottone, con i rimandi.
 func _foglio(p: Partita, id: String) -> Array:
 	var pezzi := SchedaDelNodo.pezzi(p, id, func(_x): pass, func(_a, _v): pass)
-	pezzi["pietra"].free()
-	var righe: Array = pezzi["righe"]
+	var righe: Array = [pezzi["testa"]] + pezzi["righe"]
 	if pezzi["fondo"] != null:
 		righe.append(pezzi["fondo"])
 	return _testi(righe)
@@ -1069,19 +1251,8 @@ func _raccogli(n: Node, testi: Array) -> void:
 		_raccogli(figlio, testi)
 
 
-## Il conto di un processo (R-COS-1887, R-COS-1929) sta accanto al suo nodo aperto, e la scheda di un elemento dice il suo.
+## La scheda di un elemento dice il conto del suo processo (R-COS-1887).
 func prova_dei_conti_dei_processi() -> void:
-	var p := _partita_nuova()
-	var lenta := "cattura_lenta_di_neutroni"
-	controlla(ZoneDellAlbero.conto_del_processo(p.albero, lenta) == "0/23", "la cattura lenta all'inizio e 0/23: %s" % ZoneDellAlbero.conto_del_processo(p.albero, lenta))
-	controlla(not "/" in ScritteDellaDiscesa.testo_del_nome(p.albero, lenta, AlberoDisegnato.Stato.NOTO), "chiuso, il suo nome non ha il conto")
-	p.albero.livelli[lenta] = 1
-	controlla(ScritteDellaDiscesa.testo_del_nome(p.albero, lenta, AlberoDisegnato.Stato.APERTO).ends_with(" 0/23"), "aperto si")
-	controlla(ScritteDellaDiscesa.testo_del_nome(p.albero, lenta, AlberoDisegnato.Stato.DA_SCOPRIRE) == "", "da scoprire non ha nome")
-	controlla(not NodiDellaDiscesa.ha_la_raggiera(p.albero, lenta), "senza tutti i suoi elementi non ha la raggiera")
-	for e in EffettiDegliElementi.elementi_del_processo(lenta):
-		p.albero.livelli[e] = 1
-	controlla(NodiDellaDiscesa.ha_la_raggiera(p.albero, lenta), "completo ha la raggiera dorata")
 	var scheda := _foglio(_partita_nuova(), "carbonio")
 	controlla(_con_il_numero(scheda, Nomi.nodo("Big Bang e fusione") + ", ") and _con_il_numero(scheda, "elementi su 18"),
 		"il foglio del carbonio dice il suo processo e quanti elementi ha: %s" % [scheda])
@@ -1107,7 +1278,7 @@ func prova_del_tronco_da_prendere_nella_schermata() -> void:
 		"l'Ossigeno pronto si vede, arancio")
 	controlla(s._nuova_stella.disabled and s._spiegazione.text.begins_with("Prima della stella nuova"), "Nuova stella spenta, e la riga dice di prendere l'ossigeno: %s" % s._spiegazione.text)
 	var scheda := _foglio(p, "ossigeno")
-	controlla("Prendi" in scheda and _con_il_numero(scheda, "costa 1, ne hai "), "il foglio dell'Ossigeno pronto ha Prendi: %s" % [scheda])
+	controlla("✦ 1" in scheda, "il foglio dell'Ossigeno pronto ha il suo prezzo: %s" % [scheda])
 	controlla(_con_il_numero(scheda, Nomi.nel_testo(TestiDellAlbero.RUOLI_DEL_TRONCO["ossigeno"])), "e dice il suo ruolo vero")
 	s.compra("ossigeno")
 	controlla(AlberoDegliElementi.aperto(p.albero, "ossigeno") and not s._nuova_stella.disabled, "preso l'Ossigeno, Nuova stella si accende")

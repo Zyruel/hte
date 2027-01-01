@@ -27,12 +27,24 @@ const GAS_PIU_LARGO := 1.5
 const GAS_SVASATO := 1.6
 ## Il disco va dal bordo della stella, un po' fuori, al suo raggio. Le misure qui sotto sono parti di quel tratto: la
 ## linea della neve (la Licenza qui sopra), il primo anello, i due nuclei, con l'angolo sull'ellisse nella meta vicina,
-## verso i lati, perche non cadano sulla stella.
+## verso i lati, perche non cadano sulla stella: quello freddo, il piu grande, a sinistra, perche a destra in basso c'e il
+## compagno con la sua scritta (R-COS-2243).
 const BORDO_INTERNO := 1.15
 const LINEA_DELLA_NEVE := 0.42
 const ANELLI := 9
-const NUCLEO_CALDO := [0.2, 2.65]
-const NUCLEO_FREDDO := [0.78, 0.45]
+const NUCLEO_CALDO := [0.2, 0.5]
+const NUCLEO_FREDDO := [0.78, 2.6]
+## La massa oltre cui un nucleo non si disegna piu grande, in masse terrestri: quella di Giove (R-COS-2407, Licenza: con le
+## righe e i nodi del disco la massa arriva ai milioni, e il disegno coprirebbe la stella). Il numero sta nella scheda.
+const MASSA_PIU_GRANDE_DA_DISEGNARE := RunDelSole.MASSA_DI_GIOVE
+## Sotto questo raggio, in pixel, a un corpo bastano 20 facce.
+const RAGGIO_CON_TANTE_FACCE := 9.0
+const ORLO_DEI_CORPI := 1.5
+## In mezzo giro: le nuvole del gas; per ogni anello le nuvole di polvere e i suoi grani, e quanto un grano e spostato.
+const NUVOLE_DEL_GAS := 46
+const NUVOLE_DI_UN_ANELLO := 16
+const GRANI_DI_UN_ANELLO := 90
+const SPARSI_ATTORNO_ALL_ANELLO := 0.035
 ## Davanti alla stella gli anelli si vedono piu deboli: la stella resta leggibile.
 const SULLA_STELLA := 0.35
 ## I passi del gas: la luce del gas si ridisegna ogni cinquantesimo della sua durata.
@@ -57,7 +69,6 @@ const DISTANZE_DAL_SOLE := {
 const DISTANZA_AL_BORDO_INTERNO := 0.3
 const DISTANZA_AL_BORDO := 70.0
 ## Il posto di ogni corpo sulla sua orbita, come angolo sull'ellisse: sparsi con l'angolo d'oro, perche non si coprano.
-const ANGOLO_D_ORO := 2.39996
 ## Nella run del Sole la scena e vista dall'alto con l'angolo della camera della stella, 32 gradi sopra il piano: il
 ## disco e schiacciato del seno di 32 gradi, quasi isometrico, e le orbite si leggono (scelta di design "Isometrica
 ## fluida", motivo "Un sistema vivo"). Il disco e largo quanto la scena permette, perche il Sole e piu piccolo.
@@ -79,6 +90,12 @@ var eventi_a_schermo: EventiASchermo
 ## Vero per la meta vicina, davanti alla stella.
 var davanti := false
 var _visto := []
+## I corpi, che sono solidi a facce (R-GEN-560), in pixel della scena.
+var _pittore := PittoreDegliEventi.new()
+## Il gas e la polvere, in un disegno loro con le misure da cui viene: nella run del Sole i corpi girano a ogni
+## fotogramma, e lui sta fermo.
+var _veli := Control.new()
+var _misure_dei_veli := []
 
 
 func _init(la_partita: Partita, eventi: EventiASchermo, la_meta_davanti: bool) -> void:
@@ -86,6 +103,10 @@ func _init(la_partita: Partita, eventi: EventiASchermo, la_meta_davanti: bool) -
 	eventi_a_schermo = eventi
 	davanti = la_meta_davanti
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_veli.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_veli.show_behind_parent = true
+	_veli.draw.connect(_disegna_i_veli)
+	add_child(_veli)
 
 
 func _c_e() -> bool:
@@ -120,7 +141,9 @@ func _process(_delta: float) -> void:
 	if not is_visible_in_tree():
 		return
 	# Entrando negli strati il disco svanisce, come il disco del gas.
-	self_modulate.a = 1.0 - smoothstep(0.0, 0.45, eventi_a_schermo.quanto_dentro if eventi_a_schermo.stella_in_3d else 0.0)
+	modulate.a = 1.0 - smoothstep(0.0, 0.45, eventi_a_schermo.quanto_dentro if eventi_a_schermo.stella_in_3d else 0.0)
+	# Compare quando la stella ha finito di nascere (R-COS-2412).
+	modulate.a *= eventi_a_schermo.nascita
 	# Nella run del Sole la scena e viva: si ridisegna a ogni fotogramma, perche i corpi girano.
 	if _c_e() and _nel_sole():
 		queue_redraw()
@@ -128,7 +151,7 @@ func _process(_delta: float) -> void:
 	var d := partita.disco
 	var adesso := [_c_e(), eventi_a_schermo.centro, eventi_a_schermo.raggio, size]
 	if _c_e():
-		adesso += [roundi(_raggio_del_nucleo(_massa_del_nucleo(Disco.CALDA))), roundi(_raggio_del_nucleo(_massa_del_nucleo(Disco.FREDDA))),
+		adesso += [roundi(raggio_del_nucleo(_massa_del_nucleo(Disco.CALDA))), roundi(raggio_del_nucleo(_massa_del_nucleo(Disco.FREDDA))),
 			floori(_gas_che_resta() * PASSI_DEL_GAS)]
 		if _nel_sole():
 			adesso.append(partita.run_del_sole.fatti.size())
@@ -137,12 +160,20 @@ func _process(_delta: float) -> void:
 		queue_redraw()
 
 
-## Il raggio del disegno di un nucleo, in pixel: la radice cubica della massa; un seme piccolo prima di 0,02.
-static func _raggio_del_nucleo(massa: float) -> float:
-	return 2.5 + 3.4 * pow(maxf(massa, 0.0), 1.0 / 3.0) if massa > 0.0 else 0.0
+## Il raggio del disegno di un nucleo, in pixel: la radice cubica della massa, fino a quella di Giove; un seme piccolo
+## prima di 0,02.
+static func raggio_del_nucleo(massa: float) -> float:
+	return 2.5 + 3.4 * pow(minf(massa, MASSA_PIU_GRANDE_DA_DISEGNARE), 1.0 / 3.0) if massa > 0.0 else 0.0
+
+
+## Un corpo del disco: un solido a facce con l'orlo scuro.
+func _corpo(dove: Vector2, raggio: float, colore: Color, seme: int) -> void:
+	_pittore.solido(dove, raggio, colore, {"seme": seme, "orlo": ORLO_DEI_CORPI, "rx": 0.5, "ry": seme * 0.7,
+		"grande": raggio >= RAGGIO_CON_TANTE_FACCE})
 
 
 func _draw() -> void:
+	_veli.visible = _c_e()
 	if not _c_e():
 		return
 	var c := eventi_a_schermo.centro
@@ -155,20 +186,10 @@ func _draw() -> void:
 	# La meta lontana sono gli angoli da PI a 2 PI (sopra il centro), quella vicina da 0 a PI.
 	var a0 := 0.0 if davanti else PI
 	var a1 := a0 + PI
-	# Il gas: un anello largo e svasato, che si svuota dall'interno verso l'esterno mentre finisce.
-	var resta := _gas_che_resta()
-	if resta > 0.0:
-		var dentro := lerpf(r * 1.05, rx * GAS_PIU_LARGO, 1.0 - resta)
-		var fuori := rx * GAS_PIU_LARGO
-		_anello(c, dentro, dentro * _schiacciato() * lerpf(1.0, GAS_SVASATO, dentro / fuori), fuori, fuori * _schiacciato() * GAS_SVASATO,
-			a0, a1, Color(Stile.C_GAS, 0.10 + 0.12 * resta))
-	# Gli anelli di polvere, con i solchi tra uno e l'altro: di roccia dentro la linea della neve, di ghiaccio fuori.
-	for i in ANELLI:
-		var f := float(i) / float(ANELLI - 1)
-		var colore := Stile.C_GHIACCIO if f > LINEA_DELLA_NEVE else Stile.C_ROCCIA
-		var spessore := 3.0 if i % 3 != 1 else 5.0
-		var raggio_x: float = al.call(f)
-		_arco(c, raggio_x, raggio_x * _schiacciato(), a0, a1, Color(colore, 0.55 - 0.035 * i), spessore, false, r)
+	var misure := [c, r, rx, floori(_gas_che_resta() * PASSI_DEL_GAS), _nel_sole()]
+	if misure != _misure_dei_veli:
+		_misure_dei_veli = misure
+		_veli.queue_redraw()
 	# La linea della neve, tratteggiata.
 	var neve: float = al.call(LINEA_DELLA_NEVE)
 	_arco(c, neve, neve * _schiacciato(), a0, a1, Color(Stile.C_INCHIOSTRO, 0.35), 1.5, true, r)
@@ -179,13 +200,13 @@ func _draw() -> void:
 	# I due nuclei, nella meta vicina: la grandezza segue la massa, il colore la zona.
 	for zona in Disco.ZONE:
 		var dove: Array = NUCLEO_CALDO if zona == Disco.CALDA else NUCLEO_FREDDO
-		var raggio := _raggio_del_nucleo(_massa_del_nucleo(zona))
+		var raggio := raggio_del_nucleo(_massa_del_nucleo(zona))
 		if raggio <= 0.0:
 			continue
 		var raggio_del_posto: float = al.call(dove[0])
 		var p := c + Vector2(cos(dove[1]) * raggio_del_posto, sin(dove[1]) * raggio_del_posto * _schiacciato())
-		draw_circle(p, raggio + 2.0, Color(Stile.C_OMBRA, 0.5))
-		draw_circle(p, raggio, Stile.C_ROCCIA if zona == Disco.CALDA else Stile.C_GHIACCIO)
+		_corpo(p, raggio, Stile.C_ROCCIA if zona == Disco.CALDA else Stile.C_GHIACCIO, 1 if zona == Disco.CALDA else 2)
+	_pittore.manda(self)
 
 
 ## Il semiasse grande del disco, in pixel, dal raggio della stella e dalla larghezza della scena: il disco circonda la
@@ -223,17 +244,45 @@ func _arco(c: Vector2, rx: float, ry: float, a0: float, a1: float, colore: Color
 		draw_line(punti[i], punti[i + 1], Color(colore, colore.a * (SULLA_STELLA if debole else 1.0)), spessore, true)
 
 
-## Un mezzo anello pieno tra due ellissi, da a0 ad a1.
-func _anello(c: Vector2, rx0: float, ry0: float, rx1: float, ry1: float, a0: float, a1: float, colore: Color) -> void:
+## Il gas e gli anelli di polvere, nella meta che si disegna: nuvole morbide e grani finissimi, mai facce.
+func _disegna_i_veli() -> void:
 	var punti := PackedVector2Array()
-	var n := 40
-	for i in n + 1:
-		var a := lerpf(a0, a1, float(i) / n)
-		punti.append(c + Vector2(cos(a) * rx1, sin(a) * ry1))
-	for i in range(n, -1, -1):
-		var a := lerpf(a0, a1, float(i) / n)
-		punti.append(c + Vector2(cos(a) * rx0, sin(a) * ry0))
-	draw_colored_polygon(punti, colore)
+	var colori := PackedColorArray()
+	var trama := PackedVector2Array()
+	var c: Vector2 = _misure_dei_veli[0]
+	var r: float = _misure_dei_veli[1]
+	var rx: float = _misure_dei_veli[2]
+	var sch := _schiacciato()
+	var inizio := 0.0 if davanti else PI
+	var sulla_stella := func(p: Vector2) -> float: return SULLA_STELLA if davanti and p.distance_to(c) < r else 1.0
+	# Il gas arriva piu lontano della polvere, e svasato, e si svuota dall'interno verso l'esterno mentre finisce.
+	var resta := _gas_che_resta()
+	for i in NUVOLE_DEL_GAS if resta > 0.0 else 0:
+		var f := maxf(PezziDelFondale.caso(i + 11), 1.0 - resta)
+		var lontano := lerpf(r * BORDO_INTERNO, rx * GAS_PIU_LARGO, f)
+		var a := inizio + PI * (i + PezziDelFondale.caso(i + 3)) / NUVOLE_DEL_GAS
+		var dove := c + Vector2(cos(a), sin(a) * sch * lerpf(1.0, GAS_SVASATO, f)) * lontano
+		var grande := lerpf(0.16, 0.34, f) * rx
+		VeliDiGas.aggiungi(dove, Transform2D(0.0, Vector2(grande, grande * sch * 1.4), 0.0, Vector2.ZERO),
+			Color(Stile.C_GAS, (0.16 + 0.12 * resta) * (1.0 - 0.6 * f) * sulla_stella.call(dove)), i, punti, colori, trama)
+	# Gli anelli di polvere, con i solchi tra uno e l'altro: di roccia dentro la linea della neve, di ghiaccio fuori.
+	for j in ANELLI:
+		var f := float(j) / float(ANELLI - 1)
+		var colore := Stile.C_GHIACCIO if f > LINEA_DELLA_NEVE else Stile.C_ROCCIA
+		var forza := 0.8 - 0.05 * j
+		for i in NUVOLE_DI_UN_ANELLO:
+			var a := inizio + PI * (i + PezziDelFondale.caso(i + j * 40)) / NUVOLE_DI_UN_ANELLO
+			var dove := c + Vector2(cos(a), sin(a) * sch) * lerpf(r * BORDO_INTERNO, rx, f)
+			var lungo := Vector2(-sin(a), cos(a) * sch) * rx * 0.13
+			VeliDiGas.aggiungi(dove, Transform2D(lungo, lungo.orthogonal() * 0.22, Vector2.ZERO),
+				Color(colore, 0.34 * forza * sulla_stella.call(dove)), i + j, punti, colori, trama)
+		for i in GRANI_DI_UN_ANELLO:
+			var a := inizio + PI * PezziDelFondale.caso(i + j * 100 + 500)
+			var sparso := (PezziDelFondale.caso(i + j * 100 + 7) - 0.5) * SPARSI_ATTORNO_ALL_ANELLO * 2.0
+			var dove := c + Vector2(cos(a), sin(a) * sch) * lerpf(r * BORDO_INTERNO, rx, f + sparso)
+			VeliDiGas.aggiungi_un_grano(dove, 1.2 + 1.8 * PezziDelFondale.caso(i + j), Color(colore.lightened(0.25),
+				forza * (0.35 + 0.6 * PezziDelFondale.caso(i + j * 7)) * sulla_stella.call(dove)), punti, colori, trama)
+	VeliDiGas.manda(_veli, punti, colori, trama)
 
 
 ## Il posto di un corpo sul disco, da 0 (il bordo interno) a 1 (il bordo esterno): la scala logaritmica delle distanze.
@@ -258,9 +307,9 @@ func _disegna_i_corpi(c: Vector2, r: float, al: Callable) -> void:
 		k += 1
 		var a_ua: float = DISTANZE_DAL_SOLE[nome]
 		var periodo := GIRO_DI_MERCURIO * pow(a_ua / DISTANZE_DAL_SOLE["Mercurio"], 1.5)
-		var angolo := fposmod(k * ANGOLO_D_ORO + TAU * adesso / periodo, TAU)
+		var angolo := fposmod(k * PezziDelFondale.ANGOLO_D_ORO + TAU * adesso / periodo, TAU)
 		if nome == "Theia":
-			angolo = fposmod(posti.get("angolo_della_terra", 3 * ANGOLO_D_ORO) + 0.35, TAU)
+			angolo = fposmod(posti.get("angolo_della_terra", 3 * PezziDelFondale.ANGOLO_D_ORO) + 0.35, TAU)
 		if nome == "Terra":
 			posti["angolo_della_terra"] = angolo
 		var raggio_x: float = al.call(posto_sul_disco(a_ua))
@@ -282,15 +331,15 @@ func _disegna_i_corpi(c: Vector2, r: float, al: Callable) -> void:
 			_arco(c, raggio_x, raggio_x * sch, 0.0 if davanti else PI, PI if davanti else TAU, Color(Stile.C_INCHIOSTRO, 0.12), 1.0)
 		if vicino != davanti:
 			continue
-		var raggio := _raggio_del_nucleo(fila[nome][1])
-		draw_circle(p, raggio + 1.5, Color(Stile.C_OMBRA, 0.5))
+		var raggio := raggio_del_nucleo(fila[nome][1])
 		var tinta: Color = COLORI_DEI_CORPI.get(nome, Stile.C_ROCCIA if fila[nome][0] == RunDelSole.CALDA else Stile.C_GHIACCIO)
-		draw_circle(p, raggio, tinta)
+		_corpo(p, raggio, tinta, k)
+	_pittore.manda(self)
 	for anello in ANELLI_DEI_GIGANTI:
 		var pianeta: String = ANELLI_DEI_GIGANTI[anello]
 		if not s.fatti.has(anello) or not posti.has(pianeta) or (posti[pianeta].y >= c.y) != davanti:
 			continue
-		var rp := _raggio_del_nucleo(fila[pianeta][1]) * 1.7
+		var rp := raggio_del_nucleo(fila[pianeta][1]) * 1.7
 		draw_arc(posti[pianeta], rp, 0.0, TAU, 32, Color(Stile.C_INCHIOSTRO, 0.55), 1.5, true)
 	var lune_attorno := {}
 	for luna in LUNE:
@@ -299,6 +348,6 @@ func _disegna_i_corpi(c: Vector2, r: float, al: Callable) -> void:
 			continue
 		var n: int = lune_attorno.get(pianeta, 0)
 		lune_attorno[pianeta] = n + 1
-		var lontano := _raggio_del_nucleo(fila[pianeta][1]) + 5.0 + 3.0 * n
+		var lontano := raggio_del_nucleo(fila[pianeta][1]) + 5.0 + 3.0 * n
 		var a := -0.6 - 0.7 * n
 		draw_circle(posti[pianeta] + Vector2(cos(a), sin(a)) * lontano, 1.8, Stile.C_INCHIOSTRO)

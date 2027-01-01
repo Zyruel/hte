@@ -1,15 +1,15 @@
 class_name Potenziamenti
 extends RefCounted
 ## I potenziamenti di un generatore: cio che moltiplica la sua produzione, o le toglie l'idrogeno da spendere come il
-## compagno. Servono alla scheda del generatore (R-COS-1377, R-COS-1378, R-COS-1379) e ai simboli accanto al nome
-## (R-COS-1380, R-COS-1381), scelte di design del 2026-11-28.
+## compagno. Servono alla scheda del generatore (R-COS-1377, R-COS-1378, R-COS-1379) e alla riga degli acquisti (R-COS-2427).
 ##
-## Qui c'e il conto, non la vista (R-GEN-327): la scheda mostra i numeri di conto(), e i simboli i tipi di simboli().
+## Qui c'e il conto, non la vista (R-GEN-327): la scheda mostra i numeri di conto(), la riga quelli di attivi() e
+## raddoppio().
 ## conto() rifa la produzione con gli stessi passi di Partita.produzione_al_secondo, uno per uno e nello stesso ordine,
 ## cosi il totale della scheda e il numero della riga del generatore: una prova lo controlla
 ## (prove_dei_potenziamenti.gd). Se produzione_al_secondo cambia, cambia anche qui.
 
-## I tipi di potenziamento, nell'ordine della scheda e dei simboli (la tabella di R-COS-1381). Ogni tipo ha la sua
+## I tipi di potenziamento, nell'ordine della scheda (la tabella di R-COS-1381). Ogni tipo ha la sua
 ## icona a Lastre in vista/icone.gd e il suo colore in vista/stile.gd.
 const CLASSE := "classe"
 const DESTINI := "destini"
@@ -19,7 +19,6 @@ const SPINTA := "spinta"
 const FASE_LUNGA := "fase_lunga"
 const RIGHE := "righe"
 const COMPAGNO := "compagno"
-const ORDINE := [CLASSE, DESTINI, CNO, CALORE, SPINTA, FASE_LUNGA, RIGHE, COMPAGNO]
 
 
 ## Il conto della scheda del generatore k, come un dizionario:
@@ -29,7 +28,7 @@ const ORDINE := [CLASSE, DESTINI, CNO, CALORE, SPINTA, FASE_LUNGA, RIGHE, COMPAG
 ##   per un livello, quante volte ha raddoppiato, per quanto, e a quale livello raddoppia ancora;
 ## - "partenza": la produzione prima dei potenziamenti (NumeroGrande);
 ## - "potenziamenti": una lista di {"tipo", "nome", "sotto", "fattore"}, uno per ogni potenziamento con un fattore
-##   diverso da 1, nell'ordine di ORDINE; "nome" e "sotto" sono le parole della scheda, con i nomi umani;
+##   diverso da 1, nell'ordine del conto; "nome" e "sotto" sono le parole della scheda, con i nomi umani;
 ## - "totale": la produzione al secondo, la partenza per tutti i fattori (NumeroGrande);
 ## - "compagno": {} senza compagno; con il compagno sull'accrescimento {"quota", "da_spendere"}, la parte
 ##   dell'idrogeno prodotto che prende e quanto ne resta da spendere al secondo (R-COS-563);
@@ -44,26 +43,7 @@ static func conto(p: Partita, k: int) -> Dictionary:
 	var raddoppi: int = livello / Partita.R.LIVELLI_PER_RADDOPPIO
 	var fattore_dei_raddoppi := pow(Partita.R.FATTORE_DI_RADDOPPIO, raddoppi)
 	var partenza := NumeroGrande.da(g["produzione_base"] * livello).per(fattore_dei_raddoppi)
-	var lista := []
-	# La classe: tutti i generatori della catena (R-COS-363). La stella massiccia, x1, non ha la riga.
-	var classe: float = Classi.profilo(p.classe)["produzione"]
-	_aggiungi(lista, CLASSE, Classi.PROFILI[p.classe]["nome"], "la classe della run", classe)
-	# Destini stellari: solo l'accrescimento, dalla run dopo ogni strato (R-COS-539).
-	if k == 0:
-		_aggiungi(lista, DESTINI, "Destini stellari", "album, dalla run dopo ogni strato", p.album.accrescimento)
-	# Il Ciclo CNO: solo la fusione dell'idrogeno (R-COS-317).
-	if k == 1:
-		_aggiungi(lista, CNO, "Ciclo CNO, liv. %d" % p.albero.livello("cno"), "nodo dell'albero, per sempre",
-			p.albero.fattore_cno())
-	# Il calore del nucleo: le fusioni, con la Compressione del nucleo (R-COS-807); e quello di adesso.
-	if k >= 1:
-		_aggiungi(lista, CALORE, "Calore del nucleo", "Compressione del nucleo, finché il nucleo è caldo",
-			p.tocco.fattore_del_calore(p.albero))
-	# La spinta della Fusione con una galassia nana: tutti i generatori della stella (R-COS-916).
-	_aggiungi(lista, SPINTA, "Spinta della Fusione", "dal banco, " + durata_della_spinta(p),
-		p.banco.fattore_della_spinta())
-	# La fase lunga dell'intermedia, dopo l'avviso (R-COS-1024).
-	_aggiungi(lista, FASE_LUNGA, "Fase lunga", "dopo l'avviso la stella va più piano", p.velocita_della_stella())
+	var lista := attivi(p, k)
 	var totale := partenza
 	for voce in lista:
 		totale = totale.per(voce["fattore"])
@@ -72,9 +52,63 @@ static func conto(p: Partita, k: int) -> Dictionary:
 		compagno = {"quota": p.quota_del_compagno(), "da_spendere": totale.per(p.idrogeno_libero())}
 	return {"livello": livello, "cattura_lenta": false, "base": float(g["produzione_base"]), "raddoppi": raddoppi,
 		"fattore_dei_raddoppi": fattore_dei_raddoppi,
-		"prossimo_raddoppio": (raddoppi + 1) * Partita.R.LIVELLI_PER_RADDOPPIO,
+		"prossimo_raddoppio": raddoppio(p, k)["prossimo"],
 		"partenza": partenza, "potenziamenti": lista, "totale": totale, "compagno": compagno,
 		"elementi": _altri_elementi(p, k, totale)}
+
+
+## Il livello del prossimo raddoppio del generatore k e quanto della strada da quello di prima e fatta, da 0 a 1; la
+## cattura lenta non raddoppia, e ha 0.
+static func raddoppio(p: Partita, k: int) -> Dictionary:
+	if k == Partita.CL.INDICE:
+		return {"prossimo": 0, "quota": 0.0}
+	var ogni := Partita.R.LIVELLI_PER_RADDOPPIO
+	var livello: int = p.livelli[k]
+	return {"prossimo": (livello / ogni + 1) * ogni, "quota": float(livello % ogni) / ogni}
+
+
+## Il fattore di quei potenziamenti tutti insieme.
+static func tutti_insieme(potenziamenti: Array) -> float:
+	return potenziamenti.reduce(func(f: float, v: Dictionary) -> float: return f * v["fattore"], 1.0)
+
+
+## I potenziamenti attivi del generatore k, come la voce "potenziamenti" di conto(), senza rifare il resto del conto: li
+## legge anche la riga degli acquisti, a ogni giro.
+static func attivi(p: Partita, k: int) -> Array:
+	if k == Partita.CL.INDICE:
+		return _conto_della_cattura_lenta(p)["potenziamenti"]
+	var lista := []
+	# La classe: tutti i generatori della catena (R-COS-363). La stella massiccia, x1, non ha la riga.
+	var classe: float = Classi.profilo(p.classe)["produzione"]
+	_aggiungi(lista, CLASSE, Classi.PROFILI[p.classe]["nome"], "la classe della run", classe)
+	# Destini stellari: solo l'accrescimento, dalla run dopo ogni strato (R-COS-539). Il bonus per sempre degli eventi si
+	# somma al suo (R-GEN-554): sono bonus dell'album tutti e due, con lo stesso simbolo.
+	if k == 0:
+		var con_gli_eventi := BonusDegliEventi.accrescimento(p) != p.album.accrescimento
+		_aggiungi(lista, DESTINI, "Destini stellari ed eventi" if con_gli_eventi else "Destini stellari",
+			"album e achievement, per sempre" if con_gli_eventi else "album, dalla run dopo ogni strato",
+			BonusDegliEventi.accrescimento(p))
+	else:
+		# Le voci degli eventi e il gruppo di risorse si sommano: una riga sola, così il totale resta un prodotto.
+		var dagli_eventi := BonusDegliEventi.sulla_fusione(p, k)
+		var dal_gruppo := p.achievement.bonus_del_gruppo(k)
+		var nome := "Voci degli eventi"
+		if dal_gruppo > 0.0:
+			nome = "Voci degli eventi e gruppo di risorse" if dagli_eventi > 0.0 else "Gruppo di risorse"
+		_aggiungi(lista, DESTINI, nome, "album e achievement, per sempre", 1.0 + dagli_eventi + dal_gruppo)
+	# Il Ciclo CNO: solo la fusione dell'idrogeno (R-COS-317).
+	if k == 1:
+		_aggiungi(lista, CNO, "Ciclo CNO, liv. %d" % p.albero.livello("cno"), "nodo dell'albero, per sempre",
+			p.albero.fattore_cno())
+	# Il calore del nucleo: le fusioni, con la Compressione del nucleo (R-COS-807); e quello di adesso.
+	if k >= 1:
+		_aggiungi(lista, CALORE, "Calore del nucleo", "Compressione del nucleo, finché il nucleo è caldo",
+			p.tocco.fattore_del_calore(p.albero))
+	# Il bonus delle Fusioni con una galassia nana: tutti i generatori della stella (R-COS-2310).
+	_aggiungi(lista, SPINTA, "Spinta della Fusione", "dal banco, per sempre", p.banco.fattore_delle_fusioni())
+	# La fase lunga dell'intermedia, dopo l'avviso (R-COS-1024).
+	_aggiungi(lista, FASE_LUNGA, "Fase lunga", "dopo l'avviso la stella va più piano", p.velocita_della_stella())
+	return lista
 
 
 ## Gli altri elementi della fusione k, con le righe di Quota della Tavola (R-COS-535): gli stessi numeri di
@@ -139,32 +173,6 @@ static func _conto_della_cattura_lenta(p: Partita) -> Dictionary:
 	return {"livello": livello, "cattura_lenta": true, "base": 0.0, "raddoppi": 0, "fattore_dei_raddoppi": 1.0,
 		"prossimo_raddoppio": 0, "partenza": NumeroGrande.da(senza), "potenziamenti": lista, "totale": totale,
 		"compagno": {}, "elementi": elementi}
-
-
-## I tipi dei simboli accanto al nome del generatore k (R-COS-1380): un simbolo per ogni potenziamento che agisce
-## adesso, nell'ordine di ORDINE, una volta sola per tipo; le righe della Tavola anche quando alzano solo un altro
-## elemento; il compagno quando prende l'idrogeno.
-static func simboli(p: Partita, k: int) -> Array:
-	var c := conto(p, k)
-	var tipi := []
-	for voce in c["potenziamenti"]:
-		if not voce["tipo"] in tipi:
-			tipi.append(voce["tipo"])
-	for e in c["elementi"]:
-		if e["fattore"] != 1.0 and not RIGHE in tipi:
-			tipi.append(RIGHE)
-	if not c["compagno"].is_empty():
-		tipi.append(COMPAGNO)
-	tipi.sort_custom(func(a, b): return ORDINE.find(a) < ORDINE.find(b))
-	return tipi
-
-
-## Quanto dura la spinta che agisce, per la scheda: "questa run", "questa run e la prossima" con una Fusione o con
-## Spinta lunga che la prolunga (R-COS-977, R-COS-1007). Vuoto se la spinta non agisce.
-static func durata_della_spinta(p: Partita) -> String:
-	if not p.banco.spinta_della_run:
-		return ""
-	return "questa run e la prossima" if p.banco.spinta_in_attesa > 0 else "questa run"
 
 
 static func _aggiungi(lista: Array, tipo: String, nome: String, sotto: String, fattore: float) -> void:

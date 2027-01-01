@@ -2,8 +2,8 @@ class_name SchedaDelGeneratore
 extends VBoxContainer
 ## La scheda del generatore (R-COS-1377, R-COS-1378, R-COS-1379, scelte di design del 2026-11-28): il conto intero del
 ## numero di un generatore, dalla partenza al totale, con un potenziamento per riga e sotto gli altri elementi. Si
-## apre nelle finestre comuni, con la X, il tocco fuori e il gesto indietro (R-GEN-338, R-GEN-354): qui c'e solo il
-## contenuto che scorre, sotto il titolo e il sottotitolo fermi (R-GEN-339).
+## apre nelle finestre comuni, e si chiude come ogni scheda (R-GEN-579, R-GEN-354): qui c'e solo il
+## contenuto che scorre, sotto il titolo e il sottotitolo fermi (R-GEN-580).
 ##
 ## I numeri li fa la logica (Potenziamenti.conto, R-GEN-327): qui si scrivono. La scheda resta aperta mentre la run
 ## va avanti, e la Rotazione intanto compra: aggiorna() riscrive i testi e i numeri che cambiano, e se cambiano le
@@ -28,7 +28,7 @@ func _init(la_partita: Partita, k: int) -> void:
 	aggiorna()
 
 
-## Le righe della finestra: il titolo con la X, il sottotitolo fermo, e questa scheda che scorre.
+## Le righe della finestra: il titolo, il sottotitolo fermo, e questa scheda che scorre.
 func righe_della_finestra() -> Array:
 	return [Stile.testo(Nomi.generatore(generatore), "Titolo"), sottotitolo, self]
 
@@ -37,7 +37,8 @@ func aggiorna() -> void:
 	var c := Potenziamenti.conto(partita, generatore)
 	var g: Dictionary = Partita.dati_del_generatore(generatore)
 	var produce := "" if c["cattura_lenta"] else " · produce " + Nomi.elemento(g["produce"])
-	sottotitolo.text = "Liv. %d%s" % [c["livello"], produce]
+	var da_solo := " · si compra da solo" if Automatismi.generatore(partita, generatore) else ""
+	sottotitolo.text = "Liv. %d%s%s" % [c["livello"], produce, da_solo]
 	var righe := _righe(c)
 	# Di una riga contano il simbolo e se ha la riga sotto; di una sezione e di una nota, che ci sono.
 	var forma := righe.map(func(r): return [r.keys(), r.get("tipo", ""), r.get("sotto", "") != ""])

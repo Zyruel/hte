@@ -10,7 +10,7 @@ extends Control
 ##
 ## E un'immagine ferma: si ridisegna solo quando arriva un resto o cambia la misura della scena
 ## (R-COS-851, R-GEN-320). Sta sotto la stella, che ha il fondo trasparente, e non si muove con la camera: la vista
-## strati mostra la stessa fascia (R-COS-1983). Si muove solo il resto nuovo, che al reset vola dal cuore al suo posto
+## strati mostra la stessa fascia (R-COS-2402). Si muove solo il resto nuovo, che al reset vola dal cuore al suo posto
 ## (R-COS-1984).
 ##
 ## Dove sta un resto lo decide un generatore di numeri a caso con un seme fisso, il numero del resto:
@@ -71,7 +71,7 @@ var _voci: Array = []
 ## la scena) il volo aspetta, perche si veda.
 var coperto := false
 ## Dove il cielo si spegne, in punti del nodo, e quanto (da 0 a 1): nella vista strati li stanno le scritte
-## dell'Accrescimento, e i resti non ci passano dietro (R-COS-2047).
+## dell'Accrescimento, e i resti non ci passano dietro (R-COS-2403).
 var _spento_da := 0.0
 var _spento_quanto := 0.0
 ## Il cielo spento attorno a un punto dello schermo, durante la fine della run (R-COS-2067): un'ellisse spenta fino ai
@@ -84,7 +84,7 @@ var _volato := DURATA_DEL_VOLO
 var _mai_mostrato := true
 ## Da dove parte il volo, in punti dello schermo: il cuore della stella, o dove il resto sta nella pagina della fine.
 var _da_dove := Vector2.INF
-## La pagina della fine disegna lei il resto nuovo, in grande (R-COS-2025): qui non si vede finche non parte.
+## La pagina della fine disegna lei il resto nuovo, in grande (R-COS-2374): qui non si vede finche non parte.
 var _nascosto := false
 
 

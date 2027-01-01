@@ -59,7 +59,7 @@ func prova_del_fattore_della_resa() -> void:
 	var tutti_e_due := _albero({"esplosioni_ricche": 2, "gas_riciclato": 2})
 	controlla(vicini(tutti_e_due.fattore_della_resa_dei_nodi(100.0), 1.5625), "sotto la soglia del capitolo 4 vale Esplosioni ricche")
 	controlla(vicini(tutti_e_due.fattore_della_resa_dei_nodi(1000.0), 1.5625), "tra le due soglie vale Gas riciclato")
-	controlla(vicini(tutti_e_due.fattore_della_resa_dei_nodi(2000.0), 1.0), "oltre la soglia Polvere non vale nessuno dei due")
+	controlla(vicini(tutti_e_due.fattore_della_resa_dei_nodi(Capitolo4.SOGLIA_POLVERE), 1.0), "oltre la soglia Polvere non vale nessuno dei due")
 	controlla(vicini(Albero.new().fattore_della_resa_dei_nodi(100.0), 1.0), "senza i nodi il fattore e 1")
 
 
@@ -75,6 +75,11 @@ func prova_dei_venti_nella_scheda_con_la_resa() -> void:
 		var c := EffettiDegliElementi.coppia(p, elemento)
 		controlla(c.get("prima", "") == prima and c.get("dopo", "") == dopo,
 			"la scheda del %s conta Esplosioni ricche: %s invece di %s e %s" % [elemento, c, prima, dopo])
+	# Il foglio del nodo dice invece il numero del nodo da solo.
+	var con: Dictionary = TestiDellAlbero.numeri_dell_effetto("venti", 1, p.albero)
+	p.albero.livelli.erase("esplosioni_ricche")
+	var senza: Dictionary = TestiDellAlbero.numeri_dell_effetto("venti", 1, p.albero)
+	controlla(con == senza, "il foglio del nodo Venti non cambia con Esplosioni ricche: %s e %s" % [con, senza])
 
 
 # ---------- Disco massiccio e Polvere della zona fredda ----------
@@ -152,5 +157,5 @@ func prova_del_salvataggio_di_prima() -> void:
 func prova_dei_testi_dei_nodi_nuovi() -> void:
 	for id in ["esplosioni_ricche", "gas_riciclato", "disco_massiccio", "polvere_della_zona_fredda"]:
 		controlla(TestiDellAlbero.perche(id) == "", "%s non ha un perche, che ripeterebbe l'effetto" % id)
-		var testo := Albero.effetto_del_nodo(id, 2)
+		var testo := TestiDellAlbero.effetto_del_nodo(id, 2)
 		controlla(testo != "" and not testo.contains("{ora}") and testo.contains("×"), "%s ha il testo dell'effetto con il numero: %s" % [id, testo])

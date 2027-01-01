@@ -67,7 +67,7 @@ func prova_del_banco_a_tutto_schermo() -> void:
 	var ui := _apri(_al_capitolo(3, {NEUTRONI: 3}))
 	var pagina := _pagina(ui)
 	controlla(pagina != null and ui.finestre.a_tutto_schermo(), "il banco e una schermata a tutto schermo")
-	_dice(pagina, ["Banco delle ricette", "Due resti dell'album diventano un'esplosione: una ricetta per run.",
+	_dice(pagina, ["Banco delle ricette", "Si fa con le copie dell'album: una ricetta per run.",
 		"Tieni premuto"], "Aperto,")
 	controlla(pagina.corpi.size() == 2, "al centro i due corpi")
 	controlla(pagina.ricetta == Banco.KILONOVA, "si apre sulla prima ricetta pronta: %s" % pagina.ricetta)
@@ -85,11 +85,11 @@ func prova_delle_parole_delle_ricette_pronte() -> void:
 		"Buco nero stellare": 30, "Galassia nana satellite": 4})
 	var ui := _apri(p)
 	var pagina := _pagina(ui)
-	_dice(pagina, ["Le copie dell'album diventano un'esplosione, un buco nero centrale o una fusione: una ricetta per run."],
+	_dice(pagina, ["Si fa con le copie dell'album: una ricetta per run."],
 		"Al capitolo 4")
 	var elementi := Banco.elementi_della_ia(p.effetti_tavola.get("quota_ia", {}))
 	var attese := {
-		Banco.IA: ["Consuma: 2 nane bianche, prima quelle di carbonio e ossigeno. Ne hai: %s ×2; %s ×1." % [
+		Banco.IA: ["Consuma: 2 nane bianche, prima quelle di {6} e {8}. Ne hai: %s ×2; %s ×1." % [
 			_v(Compagno.NANA_CO), _v(Compagno.NANA_ONEMG)], "Metallicità totale e spendibile +%d." % Banco.pacchetto_della_ia()]
 			+ ["ferro", "nichel", "manganese", "cromo"].map(func(e): return "%s %s" % [Nomi.numero(e),
 				NumeroGrande.da(elementi[e]).testo()]),
@@ -100,15 +100,15 @@ func prova_delle_parole_delle_ricette_pronte() -> void:
 		Banco.BUCO_NERO_CENTRALE: ["Consuma: 25 copie di %s. Ne hai 30." % _v("Buco nero stellare"),
 			"%s nell'album." % _v(Banco.BUCO_NERO_CENTRALE)],
 		Banco.FUSIONE: ["Consuma: 2 copie di %s. Ne hai 4." % _v("Galassia nana satellite"),
-			"%s e %s nell'album; la spinta, ×%s alla produzione della run dopo." % [_v(Banco.FUSIONE),
-				_v(Banco.ALONE_STELLARE), Stile.decimale(Banco.SPINTA)]],
+			"%s e %s nell'album; +5%% alla produzione della stella, per sempre." % [_v(Banco.FUSIONE),
+				_v(Banco.ALONE_STELLARE)]],
 	}
 	controlla(pagina.caselle.keys() == Banco.ricette_visibili(p), "in basso c'e ogni ricetta: %s" % [pagina.caselle.keys()])
 	for ricetta in attese:
 		pagina.caselle[ricetta].pressed.emit()
 		_dice(pagina, [_v(ricetta), "Tieni premuto"] + attese[ricetta], "Scelta %s," % ricetta)
 		controlla(_scritte(pagina.caselle[ricetta]).contains("pronta"), "%s e pronta" % ricetta)
-		controlla(pagina.corpi[0].material == null, "%s: i corpi sono accesi" % ricetta)
+		controlla(not pagina.corpi[0].material is ShaderMaterial, "%s: i corpi sono accesi" % ricetta)
 	pagina.scegli(Banco.BUCO_NERO_CENTRALE)
 	controlla(pagina._conto.text == "×25" and pagina._conto.visible, "i due corpi stanno per 25 copie: %s" % pagina._conto.text)
 	pagina.scegli(Banco.FUSIONE)
@@ -121,7 +121,7 @@ func prova_delle_due_ricette_per_run() -> void:
 	var p := _al_capitolo(3, {NEUTRONI: 4})
 	p.albero.livelli["inviluppo_comune"] = 1
 	var ui := _apri(p)
-	_dice(_pagina(ui), ["Due resti dell'album diventano un'esplosione: 2 ricette per run."], "Con Inviluppo comune")
+	_dice(_pagina(ui), ["Si fa con le copie dell'album: 2 ricette per run."], "Con Inviluppo comune")
 	_chiudi(ui)
 
 
@@ -139,7 +139,7 @@ func prova_della_ricetta_che_manca() -> void:
 		controlla(pagina.bottone == null, "%s: al posto del bottone non c'e un bottone" % ricetta)
 		controlla(pagina.find_child("Chiudi", true, false) != null and pagina._azione.get_child_count() == 3,
 			"%s: il perche, la barra e cio che consuma" % ricetta)
-		controlla(pagina.corpi[0].material != null and pagina.corpi[1].material != null, "%s: i corpi sono spenti" % ricetta)
+		controlla(pagina.corpi[0].material is ShaderMaterial and pagina.corpi[1].material is ShaderMaterial, "%s: i corpi sono spenti" % ricetta)
 		controlla(_scritte(pagina.caselle[ricetta]).contains(casi[ricetta]), "%s nella fila dice %s: %s"
 			% [ricetta, casi[ricetta], _scritte(pagina.caselle[ricetta])])
 		var sagoma: TextureRect = pagina.caselle[ricetta].find_children("*", "TextureRect", true, false)[0]
@@ -204,16 +204,16 @@ func prova_delle_parole_della_galassia_ellittica() -> void:
 	_chiudi(ui)
 
 
-## Con Spinta lunga la Fusione dice le due run dopo, prima e dopo.
+## Con Spinta lunga la Fusione dice il 7,5%, prima e dopo.
 func prova_della_spinta_lunga() -> void:
 	var p := _al_capitolo(4, {Banco.GALASSIA_NANA_SATELLITE: 2})
 	p.albero.livelli["spinta_lunga"] = 1
 	var ui := _apri(p)
 	var pagina := _pagina(ui)
 	pagina.scegli(Banco.FUSIONE)
-	_dice(pagina, ["la spinta, ×%s alla produzione delle due run dopo." % Stile.decimale(Banco.SPINTA)], "Con Spinta lunga")
+	_dice(pagina, ["+7,5% alla produzione della stella, per sempre."], "Con Spinta lunga")
 	_fai(pagina)
-	_dice(pagina, ["producono ×%s per due run, dalla run che sta per partire." % Stile.decimale(Banco.SPINTA)],
+	_dice(pagina, ["producono il 7,5% in più, dalla run che sta per partire e per sempre."],
 		"Fatta con Spinta lunga,")
 	_chiudi(ui)
 
@@ -493,7 +493,7 @@ func prova_della_scena_e_di_cio_che_arriva() -> void:
 		"finita, la scena resta ferma")
 	controlla(pagina.bottone.text == "Continua", "il bottone diventa Continua")
 	_dice(pagina, ["Negli album: ", "Consumate: %s ×2." % _v(NEUTRONI), "Nella Tavola: ", "Elementi nuovi: ",
-		"Nella run arriva il suo lampo gamma, con l'onda gravitazionale: dura un istante, toccalo.",
+		"Nella run arriva il suo lampo gamma, con l'onda gravitazionale: toccalo.",
 		"Fatta in questa run: %s." % _v(Banco.KILONOVA)], "Dopo la kilonova")
 	controlla(_scritte(pagina.caselle[Banco.KILONOVA]).contains("fatta")
 		and _scritte(pagina.caselle[Banco.IA]).contains("run dopo"), "la fila dice che la ricetta e fatta")
@@ -517,7 +517,6 @@ func prova_delle_parole_dopo_le_ricette() -> void:
 		if ricetta == Banco.IA:
 			attese += ["Nella Tavola: ", "Metallicità totale e spendibile +%d" % Banco.pacchetto_della_ia()]
 		elif ricetta == Banco.FUSIONE:
-			attese += ["La spinta: tutti i generatori della stella producono ×%s per una run, dalla run che sta per partire."
-				% Stile.decimale(Banco.SPINTA)]
+			attese += ["Tutti i generatori della stella producono il 5% in più, dalla run che sta per partire e per sempre."]
 		_dice(pagina, attese, "Dopo %s" % ricetta)
 		_chiudi(ui)

@@ -22,7 +22,7 @@ const ZONE := [CALDA, FREDDA]
 
 ## Il numero base della polvere al secondo (R-COS-602, ritarato con R-COS-1015): all'apertura del capitolo 5, con la
 ## metallicita totale alla soglia Polvere, il disco fa questa polvere al secondo.
-const POLVERE_BASE := 0.041
+const POLVERE_BASE := 0.028
 ## Con un resto al posto "compagno" il disco fa questa parte della polvere (R-COS-598): una compagna vicina toglie
 ## pianeti.
 const POLVERE_CON_COMPAGNO := 0.34
@@ -34,6 +34,10 @@ const CRESCITA_DEL_COSTO := 1.15
 const MASSA_PER_LIVELLO := 0.1
 const LIVELLI_PER_IL_RADDOPPIO := 25
 const RADDOPPIO := 2.0
+## I gradini salgono con la metallicita (A-COS-334): le masse dei gradini restano quelle dei pianeti veri, ma la massa al
+## secondo dei nuclei si divide per (metallicita totale della run / soglia Polvere, mai meno di 1) alla potenza di questo
+## esponente. Senza, con i bonus per sempre il nucleo salterebbe i gradini bassi e il capitolo 6 non si aprirebbe.
+const ESPONENTE_DEI_GRADINI := 2.0
 ## I minuti di run, dall'accensione, in cui c'e il gas (R-COS-595): attorno alle stelle sopra 2 masse solari la meta.
 const MINUTI_DI_GAS := {Classi.INTERMEDIA: 4.0, Classi.MASSICCIA: 2.0, Classi.MOLTO_MASSICCIA: 2.0}
 ## I gradini (R-COS-594): la massa in masse terrestri e la voce dell'album Pianeti.
@@ -67,6 +71,9 @@ var crescita_col_gas := 1.0
 ## I nodi del capitolo 5 (R-COS-978, R-COS-979): per quanto si moltiplica la massa al secondo del nucleo di ogni zona,
 ## per sempre, anche dopo il gas. 1 senza nodi. Li da Albero.effetti_del_disco all'accensione.
 var massa_in_piu := {CALDA: 1.0, FREDDA: 1.0}
+## Per quanto si divide la massa al secondo dei nuclei in questa run: (metallicita totale / soglia Polvere, mai meno di 1)
+## alla ESPONENTE_DEI_GRADINI, calcolata all'accensione. 1 in un salvataggio di prima.
+var lentezza_dei_nuclei := 1.0
 ## La polvere arrivata con le Collisioni nel disco di detriti della run (R-COS-896): e anche nella polvere prodotta,
 ## perche si spende come quella, e l'acquisto automatico ne da meta a ogni zona come per la polvere prodotta.
 var polvere_delle_collisioni := 0.0
@@ -88,6 +95,7 @@ var secondo_della_voce := {CALDA: -1.0, FREDDA: -1.0}
 ## compagno, per la riga dell'alluminio. "righe" e cio che RigheDellaTavola.effetti da in "disco". "effetti" sono i
 ## nodi del capitolo 5, come li da Albero.effetti_del_disco e come il simulatore (effetti_del_disco): "calda" e
 ## "fredda" la massa al secondo dei nuclei, "gas" la durata del gas, "compagno" la parte della polvere con il compagno.
+## Fissa anche la lentezza dei nuclei, dalla stessa metallicita totale.
 func prepara(classe_della_run: String, totale: float, con_compagno: bool, righe: Dictionary,
 		effetti: Dictionary = {}) -> void:
 	attivo = true
@@ -101,6 +109,7 @@ func prepara(classe_della_run: String, totale: float, con_compagno: bool, righe:
 	crescita_calda = float(righe.get("zona_calda", 1.0))
 	crescita_col_gas = float(righe.get("col_gas", 1.0))
 	massa_in_piu = {CALDA: float(effetti.get("calda", 1.0)), FREDDA: float(effetti.get("fredda", 1.0))}
+	lentezza_dei_nuclei = lentezza_per(totale)
 	# Con il nodo Ambiente tranquillo il gas dura di piu (R-COS-980); il Giove caldo si conta sul gas di questa run.
 	fine_del_gas = 60.0 * float(MINUTI_DI_GAS.get(classe, 2.0)) * float(effetti.get("gas", 1.0))
 	polvere_delle_collisioni = 0.0
@@ -192,12 +201,20 @@ func compra(zona: String, quanti: int = 1) -> bool:
 	return true
 
 
+## Di quanto i nuclei crescono piu piano a questa metallicita totale: il rapporto con la soglia Polvere (mai meno
+## di 1) alla potenza dei gradini che salgono, come nel simulatore. Lo usa anche il salvataggio di prima.
+static func lentezza_per(totale: float) -> float:
+	return pow(maxf(1.0, totale / Capitolo4.SOGLIA_POLVERE), ESPONENTE_DEI_GRADINI)
+
+
 ## La massa al secondo del nucleo di una zona adesso (R-COS-593, R-COS-602): 0,1 per livello, raddoppiata ogni 25
-## livelli, per le righe del disco; quella dell'elio sulla zona fredda solo finche c'e il gas.
+## livelli, per le righe del disco, divisa per la lentezza dei nuclei; quella dell'elio sulla zona fredda solo
+## finche c'e il gas.
 func massa_al_secondo(zona: String) -> float:
 	var l: int = livelli[zona]
 	# I nodi Linea della neve e Accrescimento di ciottoli moltiplicano la massa per livello (R-COS-978, R-COS-979).
 	var base := MASSA_PER_LIVELLO * float(massa_in_piu[zona]) * l * pow(RADDOPPIO, l / LIVELLI_PER_IL_RADDOPPIO)
+	base /= lentezza_dei_nuclei
 	if zona == CALDA:
 		return base * crescita_calda
 	return base * crescita_col_gas if not gas_finito() else base
@@ -318,7 +335,7 @@ func secondi_al_prossimo_acquisto() -> float:
 func a_dizionario() -> Dictionary:
 	return {"attivo": attivo, "classe": classe, "polvere_al_secondo": polvere_al_secondo, "fine_del_gas": fine_del_gas,
 		"crescita_calda": crescita_calda, "crescita_col_gas": crescita_col_gas, "massa_in_piu": massa_in_piu.duplicate(),
-		"polvere_delle_collisioni": polvere_delle_collisioni, "secondi": secondi,
+		"lentezza_dei_nuclei": lentezza_dei_nuclei, "polvere_delle_collisioni": polvere_delle_collisioni, "secondi": secondi,
 		"polvere_prodotta": polvere_prodotta, "polvere_spesa": polvere_spesa, "spesa_della_zona": spesa_della_zona.duplicate(),
 		"livelli": livelli.duplicate(), "massa": massa.duplicate(), "voce": voce.duplicate(),
 		"secondo_della_voce": secondo_della_voce.duplicate()}
@@ -336,6 +353,8 @@ static func da_dizionario(d: Dictionary) -> Disco:
 	disco.crescita_col_gas = float(d.get("crescita_col_gas", 1.0))
 	# Un salvataggio della 2.9.0 non ha i nodi del capitolo 5 ne le Collisioni: 1 e 0.
 	disco.polvere_delle_collisioni = float(d.get("polvere_delle_collisioni", 0.0))
+	# Mai sotto 1: un file guasto non deve dare una divisione per zero.
+	disco.lentezza_dei_nuclei = maxf(1.0, float(d.get("lentezza_dei_nuclei", 1.0)))
 	disco.secondi = float(d.get("secondi", 0.0))
 	disco.polvere_prodotta = float(d.get("polvere_prodotta", 0.0))
 	disco.polvere_spesa = float(d.get("polvere_spesa", 0.0))

@@ -32,7 +32,7 @@ func prova_della_tabella_dei_prezzi() -> void:
 
 
 ## La classe che fa gli elementi di ogni processo con un prezzo e quella del simulatore, e ogni nodo con il prezzo ha la sua
-## classe (R-COS-1899).
+## classe (R-COS-2335).
 func prova_delle_classi_dei_prezzi() -> void:
 	var classi: Dictionary = caso("progressione_dell_albero/prezzi")["classi"]
 	controlla(Albero.CLASSE_DEL_PROCESSO == classi, "le classi dei processi: %s, il simulatore dice %s" % [Albero.CLASSE_DEL_PROCESSO, classi])
@@ -94,15 +94,19 @@ func prova_del_testo_del_prezzo() -> void:
 	var p := _partita_per("cromo")
 	p.elementi_totali.erase("manganese")
 	var testo := _righe_sotto(p, "cromo")
-	controlla(("%d di metallicità e 110 di" % p.albero.costo("cromo")) in testo and "(ne hai 0)" in testo, "il cromo dice il prezzo e quanto ne hai: %s" % testo)
+	var quanto := roundi(float(Albero.prezzo_in_elementi("cromo")[1]))
+	controlla(("Costa anche %d di" % quanto) in testo and "(ne hai 0)" in testo, "il cromo dice il prezzo e quanto ne hai: %s" % testo)
+	# La metallicità sta nel bottone, e si legge una volta sola (R-GEN-469, R-COS-1902).
+	controlla(not "metallicità" in testo and str(p.albero.costo("cromo")) in String(PaginaDelNodo.bottone(p, "cromo")["scritta"]),
+		"la metallicità si legge solo nel bottone: %s" % testo)
 	p.elementi_totali["manganese"] = NumeroGrande.da(20.0)
 	controlla("(ne hai 20)" in _righe_sotto(p, "cromo"), "e dopo, quanto ne hai")
 	# Con poco meno del prezzo la scheda non dice di averne quanto serve: cio che hai si scrive per difetto (A-COS-273).
-	p.elementi_totali["manganese"] = NumeroGrande.da(109.9)
+	p.elementi_totali["manganese"] = NumeroGrande.da(quanto - 0.1)
 	testo = _righe_sotto(p, "cromo")
-	controlla("(ne hai 109)" in testo, "109,9 su 110 non si arrotonda a 110: %s" % testo)
-	p.elementi_totali["manganese"] = NumeroGrande.da(110.0)
-	controlla("(ne hai 110)" in _righe_sotto(p, "cromo"), "con il prezzo giusto dice 110")
+	controlla(("(ne hai %d)" % (quanto - 1)) in testo, "poco meno di %d non si arrotonda in su: %s" % [quanto, testo])
+	p.elementi_totali["manganese"] = NumeroGrande.da(quanto)
+	controlla(("(ne hai %d)" % quanto) in _righe_sotto(p, "cromo"), "con il prezzo giusto dice %d" % quanto)
 	controlla(PaginaDelNodo.quantita(1.0999, true) == "1,09", "per difetto: %s" % PaginaDelNodo.quantita(1.0999, true))
 	controlla(PaginaDelNodo.quantita(1.1, true) == "1,1", "un valore esatto resta: %s" % PaginaDelNodo.quantita(1.1, true))
 	controlla(PaginaDelNodo.quantita(0.00017999, true) == "0,00017", "anche sotto l'unita: %s" % PaginaDelNodo.quantita(0.00017999, true))

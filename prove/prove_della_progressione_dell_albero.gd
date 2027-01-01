@@ -103,7 +103,7 @@ func prova_dei_numeri_degli_effetti() -> void:
 	var E := EffettiDegliElementi
 	controlla(E.VENTI_DEL_FOSFORO == float(e["venti_del_fosforo"]) and E.INIZIO_DEI_VENTI_DEL_CLORO == float(e["inizio_dei_venti_del_cloro"])
 		and E.INNESCO_DELLO_ZOLFO == float(e["innesco_dello_zolfo"]) and E.GAS_DEL_FLUORO == float(e["gas_del_fluoro"])
-		and E.FINESTRA_DELLA_PULSAZIONE_DEL_NICHEL == float(e["finestra_della_pulsazione_del_nichel"])
+		and E.BLOCCHI_DI_GIALLO_DEL_NICHEL == float(e["blocchi_di_giallo_del_nichel"])
 		and E.PERDITA_DI_CALORE_DEL_BORO == float(e["perdita_di_calore_del_boro"])
 		and E.COPIE_DI_NANA_BRUNA_DEL_POTASSIO == int(e["copie_di_nana_bruna_del_potassio"]) and E.PARTE_DEL_SEME == float(e["parte_del_seme"])
 		and E.POLVERE_PER_PESO == float(e["polvere_per_peso"]), "i fattori degli effetti sono quelli del simulatore")
@@ -193,7 +193,7 @@ func prova_dei_numeri_degli_effetti() -> void:
 	controlla(E.semi(a, totali, true, true).is_empty() and E.quota_della_polvere(a) == 1.0, "con gli effetti spenti niente")
 
 
-## Ogni effetto nella partita: lo zolfo l'innesco, il fosforo i venti, il nichel la finestra, il boro il calore, il
+## Ogni effetto nella partita: lo zolfo l'innesco, il fosforo i venti, il nichel il giallo, il boro il calore, il
 ## fluoro il gas dei tocchi, il sodio la nana bruna, l'argon il Grumo, e nel tronco: il ferro i venti, carbonio,
 ## ossigeno, magnesio, silicio e ferro la polvere (R-COS-1846). Idrogeno, elio, litio e neon non hanno effetti.
 func prova_degli_effetti_nella_partita() -> void:
@@ -209,10 +209,10 @@ func prova_degli_effetti_nella_partita() -> void:
 	var t := Tocco.new()
 	a.livelli["nichel"] = 1
 	a.livelli["boro"] = 1
-	t.calore = 50.0
+	t.calore = 5.0
 	t.avanza(1.0, a)
-	controlla(vicini(t.finestra, Tocco.FINESTRA * 2.0) and vicini(t.calore, 50.0 - Tocco.CALORE_PERSO_AL_SECONDO * 0.5),
-		"con il nichel la finestra e piu larga, con il boro il calore si perde piu piano")
+	controlla(vicini(Tocco.barra(a)["giallo"], Tocco.GIALLO_DEL_CALORE - 1.0) and vicini(t.calore, 5.0 - 0.5 / Tocco.SECONDI_PER_BLOCCO),
+		"con il nichel il giallo ha un blocco in meno, con il boro il calore si perde piu piano")
 	a.livelli["tocco_gas"] = 1
 	a.livelli["fluoro"] = 1
 	controlla(vicini(float(t.tocca(a, Tocco.GAS)["secondi_di_gas"]), Tocco.SECONDI_DI_GAS[0] * 2.0), "con il fluoro la Pioggia di gas da piu gas")
@@ -347,8 +347,8 @@ func prova_del_prima_e_dopo_di_un_elemento() -> void:
 		["argon", "Grumo di gas in caduta più spesso: attesa da 45 a 22,5 secondi"],
 		["sodio", "Sfuriata della piccola stella più spesso: attesa da 90 a 45 secondi"],
 		["berillio", "Raggio cosmico più spesso: attesa da 90 a 45 secondi"],
-		["nichel", "passa da 0,3 a 0,6 secondi"],
-		["boro", "passa da 2 a 1."],
+		["nichel", "i blocchi di giallo passano da 5 a 4."],
+		["boro", "un blocco si perde ogni 10 secondi invece che ogni 5."],
 		["fluoro", "al livello 1, un tocco passa da 3 a 6 secondi"],
 		["titanio", "passa da ×1,39 a ×2,389."],
 		["ferro", "passa da 0,100 a 0,200; la metallicità della stella di massa intermedia passa da ×1,39 a ×2,384."],
@@ -432,7 +432,7 @@ func prova_del_segno_dello_sblocco() -> void:
 	p.prendi_il_tronco()
 	p.metallicita_totale = NumeroGrande.da(1000.0)
 	p.metallicita_spendibile = NumeroGrande.da(1000.0)
-	# Gli elementi arrivati nella run aspettano gia il loro lampo (R-COS-2065): qui si guarda solo quello dell'acquisto.
+	# Gli elementi arrivati nella run aspettano gia il loro lampo (R-COS-2358): qui si guarda solo quello dell'acquisto.
 	p.elementi_accesi_di_recente.clear()
 	controlla(p.compra_nodo("cno") and p.elementi_accesi_di_recente == ["azoto"], "comprare un elemento lo mette tra i lampi: %s" % [p.elementi_accesi_di_recente])
 	_gioca_fino_all_avviso(p)

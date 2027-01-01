@@ -1,9 +1,9 @@
 extends "res://prove/base_delle_prove.gd"
-## Il foglio di un nodo dell'albero (R-COS-2011 - R-COS-2013, PaginaDelNodo): tutti i nodi passano da qui, a ogni livello.
+## Il foglio di un nodo dell'albero (da R-COS-2336, PaginaDelNodo): tutti i nodi passano da qui, a ogni livello.
 ## Che cosa fa, in grande, sta in due righe anche alla scala del 130%, e nessuna frase dice un effetto che non c'e.
 
 ## La larghezza del testo nel foglio al 130%: la schermata larga 720 punti divisa per la scala, meno i margini del foglio.
-const LARGHEZZA_AL_130 := 720.0 / 1.3 - 2.0 * SchedaNellAlbero.MARGINE
+const LARGHEZZA_AL_130 := 720.0 / 1.3 - 2.0 * Stile.MARGINE_DELLA_RUN
 ## Parole che dicono che un effetto non c'e: non si scrivono (R-GEN-469).
 const EFFETTI_CHE_NON_CI_SONO := ["non conta", "non raffredda", "non ha effetto", "nessun effetto"]
 
@@ -85,7 +85,7 @@ func prova_del_foglio_intero_di_ogni_nodo() -> void:
 	controlla(senza_bottone.is_empty(), "ogni foglio ha il bottone o dice perche non c'e: %s" % [senza_bottone])
 
 
-## I nodi sotto un nodo mai preso si contano, senza i nomi (R-COS-2012).
+## I nodi sotto un nodo mai preso si contano, senza i nomi (R-COS-2337).
 func prova_dei_nodi_al_buio() -> void:
 	var p := _partita_del_foglio(false)
 	var figli := Albero.NODI_DELL_ALBERO.filter(func(n): return n.get("genitore", "") == "neon")
@@ -103,8 +103,8 @@ func prova_del_bottone_del_foglio() -> void:
 	p.al_reset = true
 	p.metallicita_spendibile = NumeroGrande.da(1e6)
 	var b := PaginaDelNodo.bottone(p, "innesco")
-	controlla(b["veste"] == PaginaDelNodo.ARANCIO and b["acceso"] and b["scritta"] == "Livello 1"
-		and b["sotto"].begins_with("costa %d, ne hai " % p.albero.costo("innesco")), "al reset compra il livello 1: %s" % b)
+	controlla(b["veste"] == PaginaDelNodo.ARANCIO and b["acceso"] and b["sotto"] == ""
+		and b["scritta"] == "✦ %d" % p.albero.costo("innesco"), "al reset il bottone dice solo quanto costa: %s" % b)
 	p.metallicita_spendibile = NumeroGrande.zero()
 	b = PaginaDelNodo.bottone(p, "innesco")
 	controlla(b["veste"] == PaginaDelNodo.BLU and not b["acceso"] and b["sotto"].begins_with("mancano"),

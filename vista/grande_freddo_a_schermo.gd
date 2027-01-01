@@ -123,24 +123,11 @@ func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, nero()))
 	if _nel_ritorno:
 		return
-	# L'ultimo buco nero: un punto che compare, fa un lampo piccolo ed evapora.
+	# L'ultimo buco nero: un punto che compare, fa un lampo piccolo ed evapora (R-COS-413).
 	var b := tratto(t, ULTIMO_LAMPO)
-	if b <= 0.0:
-		return
-	var luce: float
-	var raggio: float
-	if b < 0.75:
-		luce = minf(1.0, b * 4.0) * 0.55
-		raggio = 3.0
-	elif b < 0.85:
-		luce = 1.0
-		raggio = 3.0 + (b - 0.75) * 90.0
-	else:
-		luce = maxf(0.0, 1.0 - (b - 0.85) / 0.15)
-		raggio = 12.0 * luce
-	if luce <= 0.0:
-		return
-	var bianco_freddo := ColoriDegliOggetti.EVAPORAZIONE
-	# Un alone largo e tenue, poi il punto: un lampo, non una stella.
-	draw_circle(centro, raggio * 3.0, Color(bianco_freddo, 0.18 * luce))
-	draw_circle(centro, raggio, Color(bianco_freddo, luce))
+	var c := ColoriDegliOggetti.EVAPORAZIONE
+	if b > 0.0 and b < 0.8:
+		var luce := minf(1.0, b * 4.0)
+		LuciECorpi.alone(self, centro, 26.0, Color(c, 0.5 * luce))
+		draw_circle(centro, 5.0, Color(c, luce), true, -1.0, true)
+	LuciECorpi.raggi(self, centro, 120.0, LuciECorpi.tra(b, 0.72, 0.98), Color.WHITE, c, 30)

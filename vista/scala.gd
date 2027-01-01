@@ -20,7 +20,7 @@ extends RefCounted
 ## Vero se il giocatore puo scegliere la scala (R-GEN-495: oggi no).
 const IN_GIOCO := false
 ## I gradini, in per cento (scelte di design): 80 per chi trova grande il 100. A 80 si rimpicciolisce
-## tutto, anche il minimo delle lettere (R-GEN-346), che scende a circa 9 sp: lo sceglie il giocatore.
+## tutto, anche il minimo delle lettere (R-GEN-574), che scende a circa 9 sp: lo sceglie il giocatore.
 const GRADINI: Array[int] = [80, 100, 115, 130]
 const FILE := "user://scala.txt"
 

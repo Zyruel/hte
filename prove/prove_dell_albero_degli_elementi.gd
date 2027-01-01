@@ -194,10 +194,10 @@ func prova_della_forma_dell_albero() -> void:
 		"ogni nodo si raggiunge dalla radice: %d su %d" % [visti.size(), Albero.NODI_DELL_ALBERO.size()])
 
 
-## I 47 nodi di oggi ci sono, con i loro id, i loro costi e i loro effetti (R-COS-1453): il Ciclo CNO e il nodo Azoto. Il
+## I 54 nodi di oggi ci sono, con i loro id, i loro costi e i loro effetti (R-COS-1453): il Ciclo CNO e il nodo Azoto. Il
 ## quarantatreesimo e Alone in crescita (prompt 117, R-COS-1836); gli ultimi quattro sono i nodi nuovi dei capitoli dal 3 al 6 (prompt 127).
 func prova_dei_nodi_di_oggi() -> void:
-	controlla(Albero.NODI.size() == 47, "i nodi di oggi sono 47: %d" % Albero.NODI.size())
+	controlla(Albero.NODI.size() == 54, "i nodi di oggi sono 54, con i due del Raggio (R-COS-2186) e i due automatismi (R-COS-2264, R-COS-2265): %d" % Albero.NODI.size())
 	var fuori_dall_albero := []
 	for n in Albero.NODI:
 		if Albero.nodo_dell_albero(n["id"]).is_empty():
@@ -227,6 +227,7 @@ func prova_dei_nodi_contro_il_simulatore() -> void:
 			continue
 		var uguale: bool = n["nome"] == s["nome"] and n["codice"] == s["codice"] and n["tipo"] == s["tipo"] \
 			and n.get("genitore", null) == s["genitore"] and Array(n.get("anche", [])) == Array(s["anche"]) \
+			and Array(n.get("al_massimo", [])) == Array(s["al_massimo"]) \
 			and int(n.get("metallicita_totale", 0)) == int(s["metallicita_totale"]) \
 			and int(n.get("dal_capitolo", 0)) == int(s["dal_capitolo"]) \
 			and bool(n.get("aperto_dall_inizio", false)) == bool(s["aperto_dall_inizio"]) \
@@ -321,8 +322,83 @@ func prova_dei_requisiti() -> void:
 	controlla(not p.compra_nodo("sodio"), "durante la run i nodi non si comprano")
 
 
-## Il capitolo 2 si apre con il nodo Stella molto massiccia, che chiede metallicita totale 40 (R-COS-1450); le classi si
-## giocano con il loro nodo, e con le prime stelle non c'e una scelta.
+## Il nodo della cosa che un elemento rende migliore, letto dai suoi effetti; "" per chi non ne ha una (R-COS-2433).
+func _cosa_che_migliora(elemento: String) -> String:
+	const COSE := {"fosforo": "venti", "cloro": "venti", "nichel": "tocco_calore", "boro": "tocco_calore",
+		"fluoro": "tocco_gas", "potassio": "nube_troppo_piccola"}
+	if EffettiDegliElementi.ATTESE.has(elemento):
+		return AlberoDegliElementi.NODI_DEGLI_EVENTI[EffettiDegliElementi.ATTESE[elemento][0]]
+	if EffettiDegliElementi.PESI_DELLA_POLVERE.has(elemento):
+		return "stella_di_massa_intermedia"
+	if elemento in EffettiDegliElementi.SEMI_DELLA_RIGA_DEL_NEON:
+		return "riga_del_neon"
+	if elemento in EffettiDegliElementi.SEMI_DELLA_CATTURA_LENTA:
+		return "cattura_lenta_di_neutroni"
+	return COSE.get(elemento, "")
+
+
+## Vero se per comprare il nodo serve "altro": nel ramo sopra di lui, tra cio che chiede o tra i fratelli prima.
+func _serve_prima(id: String, altro: String, visti: Dictionary = {}) -> bool:
+	if id == altro:
+		return true
+	if id == "" or visti.has(id):
+		return false
+	visti[id] = true
+	var prima := [String(Albero.nodo_dell_albero(id).get("genitore", ""))]
+	prima.append_array(AlberoDegliElementi.nodi_chiesti(id))
+	prima.append_array(AlberoDegliElementi.fratelli_prima(id))
+	prima.append(String(AlberoDegliElementi.NODI_DELLE_APERTURE.get(AlberoDegliElementi.capitolo_del_nodo(id), "")))
+	return prima.any(func(x): return _serve_prima(x, altro, visti))
+
+
+## Nessun elemento si compra prima della cosa che rende migliore (R-COS-2433): tutti gli elementi dei rami, uno per uno.
+func prova_che_un_elemento_viene_dopo_la_sua_cosa() -> void:
+	var guardati := 0
+	var senza_cosa := []
+	var prima := []
+	for n in Albero.NODI_DELL_ALBERO:
+		if n["tipo"] != "Elemento" or AlberoDegliElementi.del_tronco(n["id"]):
+			continue
+		guardati += 1
+		var elemento := String(n["nome"]).to_lower()
+		var cosa := _cosa_che_migliora(elemento)
+		if cosa == "":
+			if EffettiDegliElementi.frase(elemento) != "":
+				senza_cosa.append(elemento)
+		elif not _serve_prima(n["id"], cosa):
+			prima.append("%s prima di %s" % [elemento, cosa])
+	controlla(guardati > 80 and prima.is_empty(), "ogni elemento viene dopo la sua cosa, %d guardati: %s" % [guardati, prima])
+	# Lo zolfo lavora sull'innesco, che c'e dall'inizio; la kilonova e le catene dell'uranio danno i loro elementi.
+	controlla(senza_cosa.all(func(e): return e == "zolfo" or EffettiDegliElementi.ha_un_seme(e)),
+		"di ogni altro elemento con un effetto si sa che cosa migliora: %s" % [senza_cosa])
+
+
+## Il sodio senza e con il Brillamento, e un sodio gia comprato in un salvataggio di prima.
+func prova_del_sodio_che_aspetta() -> void:
+	var p := _partita_nuova()
+	for stadio in range(1, 5):
+		_apri_lo_strato(p.albero, stadio)
+	p._nuova_run()
+	p.al_reset = true
+	p.metallicita_spendibile = NumeroGrande.da(1000)
+	controlla(p.nodo_visibile("sodio") and not p.nodo_noto("sodio") and not p.compra_nodo("sodio"),
+		"senza il Brillamento il sodio e un punto di domanda e non si compra")
+	controlla(p.requisiti_del_nodo("sodio") == [["Neon", true], ["Brillamento di nana rossa", false]],
+		"la sua scheda dice che cosa manca: %s" % [p.requisiti_del_nodo("sodio")])
+	var scritti: Array = PaginaDelNodo.di(p, "sodio")["requisiti"]
+	controlla(scritti.size() == 2 and scritti[1][0] == "Brillamento di nana rossa (Sfuriata della piccola stella)",
+		"con il nome del nodo e quello che si legge nella Run: %s" % [scritti])
+	p.albero.livelli["brillamento_di_nana_rossa"] = 1
+	controlla(p.compra_nodo("sodio"), "con il Brillamento si compra")
+	p.albero.livelli["brillamento_di_nana_rossa"] = 0
+	var riletta := Partita.da_dizionario(JSON.parse_string(JSON.stringify(p.a_dizionario())))
+	controlla(AlberoDegliElementi.aperto(riletta.albero, "sodio") and riletta.nodo_visibile("sodio"),
+		"un sodio comprato prima della regola resta comprato, anche riletto dal salvataggio")
+	controlla(PaginaDelNodo.di(riletta, "sodio")["requisiti"].is_empty(), "e la sua scheda non dice che manca qualcosa")
+
+
+## Il capitolo 2 si apre anche con il nodo Stella molto massiccia, che chiede metallicita totale 40 (R-COS-2456,
+## R-COS-1450); le classi si giocano con il loro nodo, e con le prime stelle non c'e una scelta.
 func prova_delle_classi() -> void:
 	var p := _partita_nuova()
 	controlla(p.classe == Classi.PRIME_STELLE and not p.c_e_una_scelta() and p.capitolo() == 1,
@@ -333,13 +409,86 @@ func prova_delle_classi() -> void:
 	p.al_reset = true
 	p.metallicita_spendibile = NumeroGrande.da(100)
 	p.metallicita_totale = NumeroGrande.da(39)
-	controlla(not p.compra_nodo(AlberoDegliElementi.NODO_DEL_CAPITOLO_2), "sotto 40 la Stella molto massiccia non si compra")
+	controlla(not p.compra_nodo("stella_molto_massiccia"), "sotto 40 la Stella molto massiccia non si compra")
 	p.metallicita_totale = NumeroGrande.da(40)
-	controlla(p.compra_nodo(AlberoDegliElementi.NODO_DEL_CAPITOLO_2) and p.capitolo() == 2 and p.c_e_una_scelta(),
+	controlla(p.compra_nodo("stella_molto_massiccia") and p.capitolo() == 2 and p.c_e_una_scelta(),
 		"a 40 si compra, e apre il capitolo 2 e la scelta")
 	controlla(not p.classe_aperta(Classi.INTERMEDIA), "l'intermedia aspetta il suo nodo")
 	controlla(p.compra_nodo("raffreddamento_del_gas") and p.compra_nodo("stella_di_massa_intermedia")
 		and p.classe_aperta(Classi.INTERMEDIA), "con il Raffreddamento del gas e il suo nodo l'intermedia si gioca")
+
+
+## Il capitolo 2 si apre con la prima delle due stelle comprate: anche la sola intermedia lo apre, e con lui le voci
+## del capitolo negli album.
+func prova_del_capitolo_con_la_sola_intermedia() -> void:
+	var p := _partita_nuova()
+	for stadio in range(1, 5):
+		_apri_lo_strato(p.albero, stadio)
+	p._nuova_run()
+	p.al_reset = true
+	p.metallicita_spendibile = NumeroGrande.da(100)
+	p.metallicita_totale = NumeroGrande.da(40)
+	var prima := p.album.tutte("Destini stellari", p.capitolo())
+	controlla(p.compra_nodo("raffreddamento_del_gas") and p.capitolo() == 1, "il Raffreddamento del gas da solo non basta")
+	var dice_che_apre := func(id: String) -> bool:
+		return "apre il capitolo 2" in " ".join(PaginaDelNodo.di(p, id)["altre"])
+	controlla(dice_che_apre.call("stella_di_massa_intermedia") and dice_che_apre.call("stella_molto_massiccia"),
+		"finche il capitolo 2 e chiuso, le schede delle due stelle dicono che lo aprono")
+	controlla(p.compra_nodo("stella_di_massa_intermedia") and p.capitolo() == 2,
+		"con la sola intermedia si apre il capitolo 2")
+	controlla(not dice_che_apre.call("stella_molto_massiccia"), "aperto il capitolo, la scheda dell'altra stella non lo ripete")
+	controlla(p.album.tutte("Destini stellari", p.capitolo()) > prima, "e l'album mostra le voci del capitolo 2")
+	controlla(not AlberoDegliElementi.aperto(p.albero, "stella_molto_massiccia"), "senza la molto massiccia")
+
+
+## Il capitolo 2 si apre comprando un nodo, fuori dal reset: la sua pagina la mostra il primo reset dopo, una volta sola
+## e con il giocatore presente, e le sue righe dicono solo le stelle che ha comprato (R-COS-2457).
+func prova_della_pagina_del_capitolo_2() -> void:
+	var p := _partita_nuova()
+	for stadio in range(1, 5):
+		_apri_lo_strato(p.albero, stadio)
+	p._nuova_run()
+	p.al_reset = true
+	p.metallicita_spendibile = NumeroGrande.da(100)
+	p.metallicita_totale = NumeroGrande.da(40)
+	controlla(p.compra_nodo("raffreddamento_del_gas") and p.compra_nodo("stella_di_massa_intermedia"),
+		"comprata la stella di massa intermedia")
+	var salvata := p.a_dizionario()
+
+	# Un salvataggio di prima non ha la chiave: con la sola intermedia la pagina deve ancora arrivare.
+	var di_prima := salvata.duplicate(true)
+	di_prima.erase("capitolo_2_da_annunciare")
+	controlla(Partita.da_dizionario(di_prima).capitolo_2_da_annunciare, "di prima, con la sola intermedia: da annunciare")
+	var con_tutte := Partita.da_dizionario(salvata)
+	con_tutte.albero.livelli["stella_molto_massiccia"] = 1
+	var di_prima_con_tutte := con_tutte.a_dizionario()
+	di_prima_con_tutte.erase("capitolo_2_da_annunciare")
+	controlla(not Partita.da_dizionario(di_prima_con_tutte).capitolo_2_da_annunciare,
+		"di prima, con la molto massiccia: il capitolo 2 non si annuncia di nuovo")
+
+	var presente := Partita.da_dizionario(salvata)
+	_gioca_fino_all_avviso(presente)
+	var r := presente.fai_reset()
+	controlla(r["capitolo_nuovo"] == 2, "il primo reset dopo l'acquisto annuncia il capitolo 2, anche a gioco riaperto")
+	var pagina := PaginaDellaFine.dal_reset(presente, r)
+	controlla(pagina["capitolo"].get("numero", 0) == 2, "con la sua pagina")
+	controlla(pagina["capitolo"]["stelle"] == [Classi.INTERMEDIA], "e nel disegno solo la stella comprata e accesa: %s" % [pagina["capitolo"]["stelle"]])
+	var tutta := JSON.stringify(pagina["tutta"])
+	controlla("Si apre la stella di massa intermedia" in tutta, "con la riga della stella comprata")
+	controlla(not "Si apre la stella molto massiccia" in tutta and not "la nube troppo piccola" in tutta,
+		"e senza quelle delle stelle non comprate")
+	controlla(not Partita.da_dizionario(presente.a_dizionario()).capitolo_2_da_annunciare,
+		"mostrata, a gioco riaperto non torna da annunciare")
+	_gioca_fino_all_avviso(presente)
+	controlla(presente.fai_reset()["capitolo_nuovo"] == 0, "una volta sola")
+
+	var assente := Partita.da_dizionario(salvata)
+	assente.in_assenza = true
+	_gioca_fino_all_avviso(assente)
+	controlla(assente.fai_reset()["capitolo_nuovo"] == 0, "un reset fatto in assenza non la consuma")
+	assente.in_assenza = false
+	_gioca_fino_all_avviso(assente)
+	controlla(assente.fai_reset()["capitolo_nuovo"] == 2, "la mostra il primo reset con il giocatore presente")
 
 
 # ---------- gli eventi e il resto (R-COS-1451, R-COS-1651) ----------

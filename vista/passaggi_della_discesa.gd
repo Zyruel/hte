@@ -12,9 +12,13 @@ extends Node2D
 ## Licenza: nel passaggio 4 una kilonova sola accende tutta la galassia; nel 7 le distanze sono schiacciate.
 
 ## Quanto dura ognuno, in secondi.
-const DURATE := [1.6, 2.2, 2.4, 2.4, 2.0, 2.0, 2.5]
+const DURATE := [1.95, 2.2, 2.4, 2.4, 2.0, 2.0, 2.5]
+## Quanto, all'inizio del passaggio 1, il nucleo ci mette a crollare prima del lampo, in secondi, e quanto ne resta alla
+## fine.
+const CROLLO := 0.35
+const RESTA_DEL_NUCLEO := 0.1
 ## L'altezza che la vista porta vicino al suo centro, in unita del disegno: il mezzo di cio che si muove.
-const CENTRI := [1950.0, 2640.0, 4070.0, 4940.0, 5420.0, 5890.0, 6640.0]
+const CENTRI := [1840.0, 2550.0, 4065.0, 4990.0, 5600.0, 5980.0, 6700.0]
 ## A che altezza del riquadro sta quel centro (0 in cima, 1 in fondo).
 const ALTEZZA_DEL_CENTRO := 0.45
 ## Dopo quanti secondi il passaggio comincia anche se la vista non e ancora arrivata.
@@ -31,6 +35,10 @@ var subito := false
 var _coda: Array = []
 var _arrivo := 0.0
 var _fondale: FondaleDellaDiscesa
+## La polvere che vola in questo fotogramma, raccolta per mandarla in un colpo.
+var _punti := PackedVector2Array()
+var _colori := PackedColorArray()
+var _trama := PackedVector2Array()
 
 
 func _init(fondale: FondaleDellaDiscesa) -> void:
@@ -112,13 +120,13 @@ func parte_del_filone(i: int) -> float:
 	match numero:
 		3:
 			if f["da"] == "capitolo_3_coppie_ed_esplosioni":
-				return tra(k, 0.38, 0.7)
+				return LuciECorpi.tra(k, 0.38, 0.7)
 		4:
 			if f["da"] == "uranio":
-				return tra(k, 0.5, 1.0)
+				return LuciECorpi.tra(k, 0.5, 1.0)
 		7:
 			if f["da"] == "run_del_sole":
-				return tra(k, 0.55, 1.0)
+				return LuciECorpi.tra(k, 0.55, 1.0)
 	return 1.0
 
 
@@ -128,63 +136,68 @@ func parte_del_filone(i: int) -> float:
 func muovi(k: float) -> void:
 	match numero:
 		1:
-			# Il lampo, e la meta chiusa si rompe nelle schegge, che partono dal nucleo.
-			var centro_della_stella := FormaDellAlbero.CENTRO_DELLA_STELLA
-			_metti("meta_chiusa", 1.0 - tra(k, 0.06, 0.16), attorno(centro_della_stella,
-				Vector2.ONE * (1.0 + 0.04 * tra(k, 0.0, 0.1))))
-			_metti("schegge", tra(k, 0.1, 0.18), attorno(centro_della_stella,
-				Vector2.ONE * lerpf(0.18, 1.0, rallenta(tra(k, 0.1, 0.85)))))
+			# Il nucleo crolla, sempre piu in fretta, e sparisce sotto il lampo.
+			var crolla := LuciECorpi.tra(k, 0.0, CROLLO / DURATE[0])
+			_metti("nucleo", 1.0 if crolla < 1.0 else 0.0, attorno(ScenariDeiCapitoli.CENTRO_DELL_ESPLOSIONE,
+				Vector2.ONE * lerpf(1.0, RESTA_DEL_NUCLEO, crolla * crolla)))
+			# La meta di sotto della stella si stacca e vola via, sempre piu grande e piu chiara; sotto compare il gas degli
+			# strati, che si allarga dal centro, con i raggi e il getto che scende. "u" conta da dopo il crollo.
+			var centro_dell_esplosione := ScenariDeiCapitoli.CENTRO_DELL_ESPLOSIONE
+			var u := dopo_il_crollo(k)
+			var via := LuciECorpi.rallenta(LuciECorpi.tra(u, 0.02, 0.5))
+			_metti("sotto", 1.0 - LuciECorpi.tra(u, 0.08, 0.4), attorno(centro_dell_esplosione, Vector2.ONE * (1.0 + 0.9 * via)))
+			_metti("gas_dell_esplosione", LuciECorpi.tra(u, 0.02, 0.3),
+				attorno(centro_dell_esplosione, Vector2.ONE * lerpf(0.12, 1.0, LuciECorpi.rallenta(LuciECorpi.tra(u, 0.02, 0.9)))))
+			_metti("raggi", LuciECorpi.tra(u, 0.0, 0.04), attorno(centro_dell_esplosione,
+				Vector2.ONE * maxf(0.01, AlberoDisegnato.supera(LuciECorpi.tra(u, 0.0, 0.35))), lerpf(-0.5, 0.0, LuciECorpi.rallenta(u))))
+			_metti("getto", LuciECorpi.tra(u, 0.1, 0.16), attorno(centro_dell_esplosione,
+				Vector2(1.0, maxf(0.02, LuciECorpi.rallenta(LuciECorpi.tra(u, 0.1, 0.8))))))
 		2:
-			# Le ceneri arrivano dal filone, si addensano e diventano la stella gialla.
-			var e := rallenta(tra(k, 0.2, 0.7))
-			var stella := ScenariDeiCapitoli.CENTRO_DELLA_STELLA_GIALLA
-			_metti("ceneri", tra(k, 0.2, 0.45), attorno(stella, Vector2.ONE * lerpf(1.8, 1.0, e), lerpf(-1.1, 0.0, e)))
-			var s := tra(k, 0.55, 0.95)
-			_metti("stella_gialla", tra(k, 0.55, 0.62), attorno(stella,
-				Vector2.ONE * maxf(0.01, AlberoDisegnato._supera(s))))
+			# Il gas del filone si addensa nella stella gialla, che poi soffia via i suoi gusci.
+			var stella := FormaDellAlbero.CENTRO_DELLA_STELLA_GIALLA
+			var s := LuciECorpi.tra(k, 0.3, 0.6)
+			_metti("stella_gialla", LuciECorpi.tra(k, 0.3, 0.36), attorno(stella, Vector2.ONE * maxf(0.01, AlberoDisegnato.supera(s))))
+			_metti("gusci_gialli", LuciECorpi.tra(k, 0.45, 0.8),
+				attorno(stella, Vector2.ONE * lerpf(0.3, 1.0, LuciECorpi.rallenta(LuciECorpi.tra(k, 0.45, 1.0)))))
 		3:
-			# La spirale si forma attorno alla porta, poi comincia a cadere la pioggia.
-			var e := rallenta(tra(k, 0.5, 0.85))
-			_metti("spirale_onde", tra(k, 0.5, 0.6), attorno(ScenariDeiCapitoli.CENTRO_DELLA_SPIRALE,
-				Vector2.ONE * lerpf(0.05, 1.0, e), lerpf(-2.0, 0.0, e)))
-			_metti("spirale_sfere", tra(k, 0.66, 0.72))
-			var p := rallenta(tra(k, 0.72, 1.0))
-			_metti("pioggia", p, Transform2D(0.0, Vector2(0.0, -90.0 * (1.0 - p)) * FormaDellAlbero.SCALA))
+			# Le due stelle di neutroni arrivano, girano una attorno all'altra e si toccano; il lampo, e i gusci d'oro.
+			var gira := LuciECorpi.rallenta(LuciECorpi.tra(k, 0.6, 0.8))
+			_metti("stelle_di_neutroni", LuciECorpi.tra(k, 0.6, 0.64), attorno(ScenariDeiCapitoli.CENTRO_DELLA_KILONOVA,
+				Vector2.ONE * lerpf(1.35, 1.0, gira), lerpf(-4.0, 0.0, gira)))
+			_metti("gusci_della_kilonova", LuciECorpi.tra(k, 0.76, 0.86), attorno(ScenariDeiCapitoli.CENTRO_DELLA_KILONOVA,
+				Vector2.ONE * lerpf(0.1, 1.0, LuciECorpi.rallenta(LuciECorpi.tra(k, 0.76, 1.0)))))
+			_metti("bracci", LuciECorpi.tra(k, 0.8, 1.0), Transform2D.IDENTITY, ScenariDeiCapitoli.GALASSIA_AL_BUIO)
 		4:
-			# La pioggia d'oro cade nella galassia, che c'e gia spenta, e la accende.
-			var c := rallenta(tra(k, 0.0, 0.5))
-			_metti("pioggia_oro", tra(k, 0.0, 0.15), Transform2D(0.0, Vector2(0.0, -200.0 * (1.0 - c))
+			# La polvere d'oro scende nella galassia, che c'e gia al buio, e la accende.
+			var c := LuciECorpi.rallenta(LuciECorpi.tra(k, 0.0, 0.5))
+			_metti("polvere_d_oro", LuciECorpi.tra(k, 0.0, 0.2), Transform2D(0.0, Vector2(0.0, -200.0 * (1.0 - c))
 				* FormaDellAlbero.SCALA))
-			_metti("galassia", tra(k, 0.35, 0.85))
+			_metti("bracci", 1.0, Transform2D.IDENTITY, ScenariDeiCapitoli.GALASSIA_AL_BUIO.lerp(Color.WHITE, LuciECorpi.tra(k, 0.35, 0.85)))
+			_metti("cuore_della_galassia", LuciECorpi.tra(k, 0.6, 0.85))
 		5:
-			# Le code dei bracci scendono e si avvolgono nel disco.
-			var scende := rallenta(tra(k, 0.0, 0.55))
-			_metti("code", tra(k, 0.0, 0.1), attorno(ScenariDeiCapitoli.CIMA_DELLE_CODE, Vector2(1.0, maxf(0.02, scende))))
-			var d := rallenta(tra(k, 0.3, 1.0))
-			_metti("disco", tra(k, 0.3, 0.45), _che_gira(ScenariDeiCapitoli.CENTRO_DEL_DISCO, lerpf(0.15, 1.0, d), lerpf(-2.6, 0.0, d)))
+			# La polvere si avvolge nel disco.
+			var d := LuciECorpi.rallenta(LuciECorpi.tra(k, 0.15, 1.0))
+			_metti("disco", LuciECorpi.tra(k, 0.15, 0.45), _che_gira(ScenariDeiCapitoli.CENTRO_DEL_DISCO, lerpf(0.15, 1.0, d), lerpf(-2.6, 0.0, d)))
 		6:
-			# Il centro del disco cade su se stesso in un imbuto e diventa il Sole, con i suoi pianeti.
-			_metti("disco", 1.0, _che_gira(ScenariDeiCapitoli.CENTRO_DEL_DISCO, 1.0 - 0.08 * sin(PI * tra(k, 0.0, 0.5)), 0.0))
-			var scende := rallenta(tra(k, 0.0, 0.5))
-			_metti("imbuto", tra(k, 0.0, 0.1), attorno(ScenariDeiCapitoli.CIMA_DELL_IMBUTO, Vector2(1.0, maxf(0.02, scende))))
+			# Il centro del disco cade su se stesso e diventa il Sole, con i suoi pianeti.
+			_metti("disco", 1.0, _che_gira(ScenariDeiCapitoli.CENTRO_DEL_DISCO, 1.0 - 0.08 * sin(PI * LuciECorpi.tra(k, 0.0, 0.5)), 0.0))
 			var sole := ScenariDeiCapitoli.CENTRO_DEL_SOLE
-			var s := tra(k, 0.45, 0.75)
-			_metti("sole", tra(k, 0.45, 0.5), attorno(sole, Vector2.ONE * maxf(0.01, AlberoDisegnato._supera(s))))
-			var p := rallenta(tra(k, 0.65, 1.0))
-			_metti("pianeti", tra(k, 0.65, 0.75), attorno(sole, Vector2.ONE * lerpf(0.35, 1.0, p)))
-			_metti("casa_spenta", tra(k, 0.8, 1.0))
+			_metti("sole", LuciECorpi.tra(k, 0.45, 0.5),
+				attorno(sole, Vector2.ONE * maxf(0.01, AlberoDisegnato.supera(LuciECorpi.tra(k, 0.45, 0.75)))))
+			var p := LuciECorpi.rallenta(LuciECorpi.tra(k, 0.65, 1.0))
+			_metti("orbite", LuciECorpi.tra(k, 0.65, 0.9), attorno(sole, Vector2.ONE * lerpf(0.35, 1.0, p)))
+			_metti("pianeti", LuciECorpi.tra(k, 0.65, 0.75), attorno(sole, Vector2.ONE * lerpf(0.35, 1.0, p)))
 		7:
-			# L'inquadratura si allarga dal Sole: un puntino nel disco, la galassia un punto su un filamento. Lo zoom si
-			# accorcia di un fattore uguale a ogni passo, cosi sembra andare sempre alla stessa velocita.
-			var e := smoothstep(0.0, 1.0, tra(k, 0.0, 0.9))
-			_metti("ragnatela", tra(k, 0.0, 0.2), attorno(ScenariDeiCapitoli.SOLE_NELLA_CASA, Vector2.ONE * pow(7.0, 1.0 - e)))
-			_metti("casa_spenta", 1.0 - tra(k, 0.0, 0.15))
+			# L'inquadratura si allarga: la galassia diventa un punto su un filamento. Lo zoom si accorcia di un fattore uguale
+			# a ogni passo, cosi sembra andare sempre alla stessa velocita.
+			var e := smoothstep(0.0, 1.0, LuciECorpi.tra(k, 0.0, 0.9))
+			_metti("ragnatela", LuciECorpi.tra(k, 0.0, 0.2), attorno(ScenariDeiCapitoli.CASA_NELLA_RAGNATELA, Vector2.ONE * pow(7.0, 1.0 - e)))
 
 
-func _metti(nome: String, alfa: float, dove: Transform2D = Transform2D.IDENTITY) -> void:
+func _metti(nome: String, alfa: float, dove := Transform2D.IDENTITY, tinta := Color.WHITE) -> void:
 	var p := _fondale.parte(nome)
 	if p != null:
-		p.modulate.a = alfa
+		p.modulate = Color(tinta, tinta.a * alfa)
 		p.transform = dove
 
 
@@ -204,14 +217,14 @@ static func _che_gira(perno: Vector2, scala: float, giro: float) -> Transform2D:
 		* Transform2D(0.0, -p)
 
 
-## Quanta strada da "a" a "b" ha fatto "k": 0 prima di a, 1 dopo b.
-static func tra(k: float, a: float, b: float) -> float:
-	return clampf((k - a) / (b - a), 0.0, 1.0)
+## Quanta parte del passaggio 1 e passata dopo il crollo del nucleo, da 0 a 1.
+static func dopo_il_crollo(k: float) -> float:
+	return LuciECorpi.tra(k, CROLLO / DURATE[0], 1.0)
 
 
-## Parte in fretta e rallenta (in inglese "ease out").
-static func rallenta(k: float) -> float:
-	return 1.0 - pow(1.0 - k, 3.0)
+## Vero solo nel passaggio 1, finche il nucleo crolla e il lampo non arriva.
+func prima_del_lampo() -> bool:
+	return numero == 1 and not subito and dopo_il_crollo(quota()) <= 0.0
 
 
 # ---------- cio che vola durante il passaggio ----------
@@ -219,11 +232,17 @@ static func rallenta(k: float) -> float:
 func _draw() -> void:
 	if numero == 0 or subito:
 		return
+	# Godot scarta le forme fuori dallo schermo senza contare il loro spostamento (FasceDellaDiscesa).
+	RenderingServer.canvas_item_set_custom_rect(get_canvas_item(), true, Rect2(Vector2.ZERO,
+		Vector2(FormaDellAlbero.LARGHEZZA, FormaDellAlbero.ALTEZZA)))
+	_punti.clear()
+	_colori.clear()
+	_trama.clear()
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE * FormaDellAlbero.SCALA)
 	var k := quota()
 	match numero:
 		1:
-			_disegna_l_esplosione(k)
+			_disegna_l_esplosione(dopo_il_crollo(k))
 		2:
 			_disegna_le_ceneri(k)
 		3:
@@ -234,43 +253,44 @@ func _draw() -> void:
 			_disegna_la_polvere_che_si_avvolge(k)
 		6:
 			_disegna_l_imbuto(k)
+	if not _punti.is_empty():
+		VeliDiGas.manda(self, _punti, _colori, _trama)
 
 
 func _disegna_l_esplosione(k: float) -> void:
-	var c := FormaDellAlbero.CENTRO_DELLA_STELLA
-	var f := tra(k, 0.06, 0.55)
-	if f > 0.0 and f < 1.0:
-		draw_circle(c, lerpf(40.0, 540.0, rallenta(f)), Color(1.0, 1.0, 1.0, 0.7 * (1.0 - f)))
-		draw_circle(c, lerpf(150.0, 40.0, f), Color(ColoriDegliOggetti.LAMPO_DI_SUPERNOVA, 1.0 - f))
-	var via := rallenta(tra(k, 0.1, 0.8))
-	var resta := 1.0 - tra(k, 0.55, 0.9)
+	var c := ScenariDeiCapitoli.CENTRO_DELL_ESPLOSIONE
+	_lampo(c, LuciECorpi.tra(k, 0.0, 0.5), 520.0)
+	_lampo(c, LuciECorpi.tra(k, 0.0, 0.35), 170.0, ColoriDegliOggetti.LAMPO_DI_SUPERNOVA)
+	# I pezzi della roccia, con i colori degli strati.
+	var via := LuciECorpi.rallenta(LuciECorpi.tra(k, 0.02, 0.8))
+	var resta := 1.0 - LuciECorpi.tra(k, 0.45, 0.85)
 	if via <= 0.0 or resta <= 0.0:
 		return
-	for i in 40:
-		var angolo := PI * (i + 0.5) / 40.0 + (PezziDelFondale.caso(i) - 0.5) * 0.2
+	for i in 90:
+		var angolo := PI * (i + 0.5) / 90.0 + (PezziDelFondale.caso(i) - 0.5) * 0.2
 		var p := c + Vector2.from_angle(angolo) * lerpf(60.0, 380.0 + PezziDelFondale.caso(i + 3) * 260.0, via)
-		_rombo(p, 3.0 + PezziDelFondale.caso(i + 9) * 6.0,
-			Color(FondaleDellaDiscesa.C_SCHEGGE[i % FondaleDellaDiscesa.C_SCHEGGE.size()], resta).lightened(0.25))
+		_scheggia(p, 4.0 + PezziDelFondale.caso(i + 9) * 13.0, PezziDelFondale.caso(i + 5) * TAU + via * 3.0,
+			Color(ScenariDeiCapitoli.STRATI_CHE_VOLANO[i % ScenariDeiCapitoli.STRATI_CHE_VOLANO.size()], resta), i)
 
 
+## Il gas arriva lungo il filone nella stella gialla.
 func _disegna_le_ceneri(k: float) -> void:
-	var colori := [ColoriDegliOggetti.STRATO_DI_CARBONIO, ColoriDegliOggetti.STRATO_DI_ELIO, ColoriDegliOggetti.STRATO_DI_NEON,
-		ColoriDegliOggetti.STRATO_DI_IDROGENO]
 	var strada := filone("raffreddamento_del_gas", "stella_di_massa_intermedia")
-	for i in 40:
-		var attesa := i / 40.0 * 0.4
-		var u := tra(k, attesa, attesa + 0.4)
+	for i in 60:
+		var attesa := i / 60.0 * 0.3
+		var u := LuciECorpi.tra(k, attesa, attesa + 0.3)
 		if u <= 0.0 or u >= 1.0:
 			continue
 		var p := punto_lungo(strada, lerpf(0.55, 1.0, u)) \
-			+ Vector2(PezziDelFondale.caso(i) - 0.5, PezziDelFondale.caso(i + 7) - 0.5) * 24.0
-		_rombo(p, 3.0 + PezziDelFondale.caso(i + 2) * 5.0, colori[i % 4])
+			+ Vector2(PezziDelFondale.caso(i) - 0.5, PezziDelFondale.caso(i + 7) - 0.5) * 30.0
+		_polvere(p, 8.0 + PezziDelFondale.caso(i + 2) * 10.0,
+			ScenariDeiCapitoli.STRATI_CHE_VOLANO[3 + i % 4], sin(PI * u))
 
 
 func _disegna_le_sfere_che_arrivano(k: float) -> void:
 	var porta := Vector2(180.0, 3858.0)
 	# La stella di neutroni, il buco nero e la nana bianca, ognuno sul suo filone, fino alla porta.
-	var arriva := tra(k, 0.0, 0.38)
+	var arriva := LuciECorpi.tra(k, 0.0, 0.38)
 	if arriva > 0.0 and arriva < 1.0:
 		for da in ["stella_di_neutroni", "buco_nero_stellare", "nana_bianca_di_carbonio_e_ossigeno"]:
 			var strada := filone(da, "capitolo_3_coppie_ed_esplosioni")
@@ -280,83 +300,87 @@ func _disegna_le_sfere_che_arrivano(k: float) -> void:
 			else:
 				_sfera(dove, 11.0, ColoriDegliOggetti.STELLA_DI_NEUTRONI if da == "stella_di_neutroni"
 					else ColoriDegliOggetti.NANA_BIANCA)
-	_lampo(porta, tra(k, 0.34, 0.56), 90.0)
+	_lampo(porta, LuciECorpi.tra(k, 0.34, 0.56), 90.0)
 	# Ne escono due, sui due filoni che il passaggio disegna, fino alle due sfere della spirale.
-	var esce := tra(k, 0.38, 0.7)
+	var esce := LuciECorpi.tra(k, 0.38, 0.7)
 	if esce > 0.0 and esce < 1.0:
 		for f in FormaDellAlbero.filoni():
 			if f["da"] == "capitolo_3_coppie_ed_esplosioni":
 				_sfera(punto_lungo(f["punti"], esce) / FormaDellAlbero.SCALA, 12.0, ColoriDegliOggetti.STELLA_DI_NEUTRONI)
-	_lampo(ScenariDeiCapitoli.CENTRO_DELLA_PRIMA_SFERA, tra(k, 0.68, 0.88), 44.0)
-	_lampo(ScenariDeiCapitoli.CENTRO_DELLA_SECONDA_SFERA, tra(k, 0.68, 0.88), 44.0)
-	_lampo(ScenariDeiCapitoli.CENTRO_DELLA_SPIRALE, tra(k, 0.72, 1.0), 110.0, ColoriDegliOggetti.LAMPO_DELLA_KILONOVA)
+	_lampo(ScenariDeiCapitoli.CENTRO_DELLA_KILONOVA, LuciECorpi.tra(k, 0.74, 1.0), 190.0, ColoriDegliOggetti.LAMPO_DELLA_KILONOVA)
 
 
+## La polvere d'oro accende i bracci, una macchia alla volta.
 func _disegna_le_macchie_d_oro(k: float) -> void:
-	for o: float in [0.0, PI]:
-		var punti := ScenariDeiCapitoli.punti_del_braccio(o)
-		for i in range(3, punti.size(), 4):
-			var inizio := 0.35 + PezziDelFondale.caso(i + o) * 0.45
-			var u := tra(k, inizio, inizio + 0.2)
-			if u > 0.0 and u < 1.0:
-				_rombo(Vector2(punti[i].x, punti[i].y), 4.0 + 9.0 * sin(PI * u), Color(ColoriDegliOggetti.MACCHIE_D_ORO, sin(PI * u)))
+	for i in 40:
+		var inizio := 0.35 + PezziDelFondale.caso(i) * 0.45
+		var u := LuciECorpi.tra(k, inizio, inizio + 0.2)
+		if u > 0.0 and u < 1.0:
+			_polvere(ScenariDeiCapitoli.nel_braccio(i % 2, i / 40.0), 14.0 + 16.0 * sin(PI * u), ColoriDegliOggetti.CUORE_DEL_DISCO,
+				sin(PI * u))
 
 
 func _disegna_la_polvere_che_si_avvolge(k: float) -> void:
-	for i in 48:
+	for i in 60:
 		var attesa := PezziDelFondale.caso(i + 40) * 0.45
-		var u := tra(k, attesa, attesa + 0.5)
-		if u <= 0.0 or u >= 1.0:
-			continue
-		var r := lerpf(240.0, 36.0, u)
-		var a := PezziDelFondale.caso(i) * TAU + u * 3.6
-		var p := Vector2(ScenariDeiCapitoli.CENTRO_DEL_DISCO.x + r * cos(a),
-			ScenariDeiCapitoli.CENTRO_DEL_DISCO.y + r * ScenariDeiCapitoli.SCHIACCIAMENTO_DEL_DISCO * sin(a))
-		_rombo(p, 2.5 + PezziDelFondale.caso(i + 5) * 4.0, ColoriDegliOggetti.LAMPO_DELL_IMBUTO.lerp(ColoriDegliOggetti.POLVERE_CHE_SI_AVVOLGE[2], u), 0.7)
+		var u := LuciECorpi.tra(k, attesa, attesa + 0.5)
+		if u > 0.0 and u < 1.0:
+			_polvere(ScenariDeiCapitoli.nel_disco(PezziDelFondale.caso(i) * TAU + u * 3.6, lerpf(1.25, 0.18, u)),
+				8.0 + PezziDelFondale.caso(i + 5) * 9.0, Scultura.lungo(ScenariDeiCapitoli.COLORI_DEL_DISCO, 1.0 - u), sin(PI * u))
 
 
 func _disegna_l_imbuto(k: float) -> void:
-	for i in 36:
+	for i in 50:
 		var attesa := PezziDelFondale.caso(i + 60) * 0.3
-		var u := tra(k, attesa, attesa + 0.3)
+		var u := LuciECorpi.tra(k, attesa, attesa + 0.3)
 		if u <= 0.0 or u >= 1.0:
 			continue
 		var x0 := 180.0 + (PezziDelFondale.caso(i + 80) - 0.5) * 260.0
-		var p := Vector2(lerpf(x0, 180.0, u * u), lerpf(5590.0, 5970.0, u))
-		_rombo(p, 2.5 + PezziDelFondale.caso(i) * 4.0, ColoriDegliOggetti.POLVERE_CHE_SI_AVVOLGE[2].lerp(ColoriDegliOggetti.ORO_DELL_IMBUTO, u), 1.0 + u)
-	_lampo(ScenariDeiCapitoli.CENTRO_DEL_SOLE, tra(k, 0.45, 0.8), 160.0, ColoriDegliOggetti.LAMPO_DELL_IMBUTO)
+		_polvere(Vector2(lerpf(x0, 180.0, u * u), lerpf(5640.0, 5970.0, u)), 9.0 + PezziDelFondale.caso(i) * 9.0,
+			ColoriDegliOggetti.STRATO_DI_NEON.lerp(ColoriDegliOggetti.CUORE_DEL_DISCO, u), sin(PI * u))
+	_lampo(ScenariDeiCapitoli.CENTRO_DEL_SOLE, LuciECorpi.tra(k, 0.45, 0.8), 180.0, ColoriDegliOggetti.CUORE_DEL_DISCO)
+
+
+## Uno sbuffo di polvere, morbido (VeliDiGas).
+func _polvere(dove: Vector2, raggio: float, colore: Color, alfa: float) -> void:
+	VeliDiGas.aggiungi(dove, Transform2D(0.0, Vector2.ONE * raggio, 0.0, Vector2.ZERO), Color(colore, 0.6 * alfa),
+		int(raggio * 7.0), _punti, _colori, _trama)
 
 
 ## Un lampo che si allarga fino a "raggio" e sparisce, con "u" da 0 a 1; fuori da li non si disegna.
 func _lampo(dove: Vector2, u: float, raggio: float, colore: Color = Color.WHITE) -> void:
 	if u > 0.0 and u < 1.0:
-		draw_circle(dove, lerpf(raggio * 0.2, raggio, rallenta(u)), Color(colore, 0.75 * (1.0 - u)))
+		LuciECorpi.alone(self, dove, lerpf(raggio * 0.3, raggio * 1.25, LuciECorpi.rallenta(u)), Color(colore, 1.0 - u))
 
 
-## Una sfera piccola con il suo alone.
+## Una sfera piccola a facce, con il suo alone.
 func _sfera(dove: Vector2, raggio: float, colore: Color) -> void:
-	draw_circle(dove, raggio * 1.8, Color(colore, 0.25))
-	draw_circle(dove, raggio, colore)
-	draw_circle(dove - Vector2(raggio, raggio) * 0.3, raggio * 0.4, colore.lightened(0.6))
+	LuciECorpi.alone(self, dove, raggio * 3.0, Color(colore, 0.5))
+	LuciECorpi.sfera(self, dove, raggio, colore)
 
 
 ## Il buco nero non ha un colore suo da mostrare: l'ombra nera con il suo orlo di luce, e l'alone dell'orlo al posto
 ## di quello delle sfere.
 func _buco_nero(dove: Vector2, raggio: float) -> void:
-	draw_circle(dove, raggio * 1.8, Color(ColoriDegliOggetti.ORLO_DEL_BUCO_NERO, 0.25))
+	LuciECorpi.alone(self, dove, raggio * 3.0, Color(ColoriDegliOggetti.ORLO_DEL_BUCO_NERO, 0.5))
 	draw_circle(dove, raggio, ColoriDegliOggetti.BUCO_NERO)
 	draw_arc(dove, raggio, 0.0, TAU, 24, ColoriDegliOggetti.ORLO_DEL_BUCO_NERO, 2.5, true)
 
 
-func _rombo(dove: Vector2, misura: float, colore: Color, alto: float = 1.0) -> void:
-	draw_colored_polygon(PackedVector2Array(PezziDelFondale.rombo(dove.x, dove.y, misura, alto)), colore)
+## Un pezzo di roccia: una scheggia a quattro punte, sempre diversa, con una faccia in luce e una in ombra.
+func _scheggia(dove: Vector2, misura: float, giro: float, colore: Color, seme: int) -> void:
+	var punte := PackedVector2Array()
+	for i in 4:
+		punte.append(dove + Vector2.from_angle(giro + i * PI / 2.0) * misura * (0.6 + 0.8 * PezziDelFondale.caso(seme + i * 17)))
+	draw_colored_polygon(PackedVector2Array([punte[0], punte[1], punte[2]]), Color(colore.lightened(0.18), colore.a))
+	draw_colored_polygon(PackedVector2Array([punte[0], punte[2], punte[3]]), Color(colore.darkened(0.3), colore.a))
 
 
-## La strada di un filone, in unita del disegno.
+## La strada di un filone fino al suo arrivo (anche il tratto che fa dentro un altro), in unita del disegno.
 static func filone(da: String, a: String) -> PackedVector2Array:
 	for f in FormaDellAlbero.filoni():
 		if f["da"] == da and f["a"] == a:
-			var punti: PackedVector2Array = f["punti"]
+			var punti: PackedVector2Array = f["punti"] + f["coda"]
 			return Transform2D(0.0, Vector2.ONE / FormaDellAlbero.SCALA, 0.0, Vector2.ZERO) * punti
 	return PackedVector2Array()
 

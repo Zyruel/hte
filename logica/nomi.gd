@@ -23,6 +23,8 @@ extends RefCounted
 
 const D := preload("res://logica/dati_della_tavola.gd")
 const R := preload("res://logica/regole_capitolo_1.gd")
+## La stellina della metallicita e degli effetti: nei testi la vista la disegna, d'oro.
+const STELLINA := "✦"
 const CL := preload("res://logica/cattura_lenta.gd")
 ## Gli isotopi che hanno un nome umano loro, senza il numero di massa.
 const ISOTOPI_CON_UN_NOME := {"Deuterio": ["idrogeno", 2]}
@@ -355,11 +357,11 @@ static func generatore(k: int) -> String:
 
 
 ## Il nome di un generatore dove il soprannome non ci sta intero: una fusione con il solo tassello del
-## combustibile, "Fusione {1}" (scelta di design, A-COS-159); gli altri restano come sono. Il soprannome del
+## combustibile, "Fusione {1}" (scelta di design, A-COS-159), e "Cattura lenta"; gli altri restano come sono. Il soprannome del
 ## combustibile si legge gia nella riga di sopra, dove e il prodotto del generatore prima.
 static func generatore_breve(k: int) -> String:
 	if k == CL.INDICE:
-		return generatore(k)
+		return "Cattura lenta"
 	var g: Dictionary = R.GENERATORI[k]
 	if g["paga"] == g["produce"]:
 		return g["nome"]
@@ -485,6 +487,19 @@ const TESTI_DA_RICORDARE := 2000
 ## Le RegEx, costruite una volta: prepararle costa piu che usarle.
 static var _degli_isotopi: RegEx
 static var _delle_parole := {}
+
+
+## L'istruzione di una voce che manca (Album.istruzione) con i nomi a schermo. Un'altra voce citata li sta tra < e >, e
+## prende il suo nome, tra virgolette, prima di cercare gli elementi: il pianeta Mercurio diventerebbe il numero 80.
+static func istruzione(testo: String) -> String:
+	if _delle_voci_citate == null:
+		_delle_voci_citate = RegEx.create_from_string("<([^>]+)>")
+	for citata in _delle_voci_citate.search_all(testo):
+		testo = testo.replace(citata.get_string(0), "\"%s\"" % voce(citata.get_string(1)))
+	return nel_testo(testo)
+
+
+static var _delle_voci_citate: RegEx
 
 
 static func _tradotto(testo: String) -> String:

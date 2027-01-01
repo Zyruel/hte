@@ -1,7 +1,7 @@
 class_name CompagnoASchermo
 extends Control
 ## Il compagno nella scena della stella, dal capitolo 3 (R-COS-932): il resto al posto "compagno" disegnato piccolo
-## accanto alla stella, dal lato opposto a quello del Brillamento di nana rossa (R-COS-886), con la materia che passa
+## accanto alla stella, dal lato opposto a quello del Brillamento di nana rossa (R-COS-2230), con la materia che passa
 ## dalla stella a lui e, sotto, la barra dell'idrogeno verso la prossima nova. La nova si accende sul resto, e dal
 ## resto sale la scritta di cio che ha dato, come per gli eventi (R-COS-803). E vista: le novae le conta la logica
 ## (logica/compagno.gd), qui si disegnano (R-GEN-327).
@@ -26,12 +26,13 @@ extends Control
 ## gioco la stringe in un secondo e mezzo. Con le altre stelle la stella di neutroni prende il gas come la nana bianca,
 ## con il filo e il disco, ma la binaria a raggi X il gioco la da solo con la stella molto massiccia (semplificazione
 ## dichiarata di R-COS-262), e sotto lo dice. La regola del disegno e R-COS-956 (Proposta).
-## Il disegno si anima 15 volte al secondo, come la stella in sezione (R-COS-784), e solo quando si vede (R-GEN-320).
-## Le regole del disegno sono Proposte del prompt 78: il posto (R-COS-937), il compagno con il disco e il filo
+## Il disegno si anima a ogni fotogramma, come la stella (R-COS-2431), e solo quando si vede (R-GEN-320); con le animazioni
+## ridotte (R-GEN-458) a scatti.
+## Le regole del disegno sono Proposte del prompt 78: il posto (R-COS-2243), il compagno con il disco e il filo
 ## (R-COS-938), la nova e la sua scritta (R-COS-939).
 
-## Quante volte al secondo si ridisegna il flusso che scorre.
-const FOTOGRAMMI_AL_SECONDO := 15.0
+## Con le animazioni ridotte, quante volte al secondo si ridisegna il flusso che scorre.
+const PASSI_AL_SECONDO := 15.0
 ## Quanto dura la nova a schermo, in secondi: il lampo sale in un decimo del tempo e scende nel resto.
 const DURATA_DELLA_NOVA := 3.0
 const SALITA_DELLA_NOVA := 0.12
@@ -81,7 +82,7 @@ func _c_e() -> bool:
 
 
 ## Dove sta il compagno: in basso a destra della stella, fuori dal suo bordo, dentro la scena, con posto per la barra
-## sotto. Il Brillamento sta dall'altra parte, a sinistra e in alto. Nella vista strati non si vede (R-COS-1981).
+## sotto. Il Brillamento sta dall'altra parte, a sinistra e in alto. Nella vista strati non si vede (R-COS-2400).
 func posizione() -> Vector2:
 	var centro := eventi_a_schermo.centro
 	var raggio := eventi_a_schermo.raggio
@@ -98,12 +99,16 @@ func _process(delta: float) -> void:
 	self_modulate.a = 1.0 - smoothstep(0.0, 0.45, eventi_a_schermo.quanto_dentro if eventi_a_schermo.stella_in_3d else 0.0)
 	_tempo += delta
 	_dal_fotogramma += delta
+	# Negli strati e trasparente: non si disegna.
+	if self_modulate.a <= 0.0:
+		return
 	var adesso := [_c_e(), partita.fase == Partita.Fase.ACCESA, roundi(partita.compagno.verso_la_nova(partita.soglia_della_nova()) * 100.0),
 		eventi_a_schermo.centro, eventi_a_schermo.raggio]
-	# Si ridisegna quando cambia cio che si vede, e 15 volte al secondo mentre il flusso scorre o una nova brilla.
+	# Si ridisegna quando cambia cio che si vede, e mentre il flusso scorre o una nova brilla.
 	var anima := _c_e() and (partita.fase == Partita.Fase.ACCESA or not _novae.is_empty())
 	anima = anima and not partita.stella_ferma()
-	if adesso != _visto or (anima and _dal_fotogramma >= 1.0 / FOTOGRAMMI_AL_SECONDO):
+	if adesso != _visto or (anima and (not RisparmioEnergetico.accesa(RisparmioEnergetico.ANIMAZIONI_RIDOTTE)
+			or _dal_fotogramma >= 1.0 / PASSI_AL_SECONDO)):
 		_visto = adesso
 		_dal_fotogramma = 0.0
 		queue_redraw()
@@ -131,7 +136,7 @@ func _mostra_la_nova(esito: Dictionary) -> void:
 		parti[0] += " ×%d" % esito["novae"]
 	parti.append("%s +%s, +%d %s" % [Nomi.numero("litio"), NumeroGrande.da(esito["litio"]).testo(), esito["novae"],
 		"copia" if esito["novae"] == 1 else "copie"])
-	# Negli strati il compagno non si vede: la scritta parte dal cielo (R-COS-1981).
+	# Negli strati il compagno non si vede: la scritta parte dal cielo (R-COS-2400).
 	var negli_strati := eventi_a_schermo.stella_in_3d and eventi_a_schermo.quanto_dentro > 0.5
 	eventi_a_schermo.scritta("\n".join(parti), eventi_a_schermo.cielo_degli_strati.get_center() if negli_strati
 		else posizione() - Vector2(0.0, 30.0), "nova")
@@ -144,7 +149,8 @@ func _draw() -> void:
 	if not _c_e():
 		return
 	var dove := posizione()
-	var accesa := partita.fase == Partita.Fase.ACCESA
+	# Il gas passa da una stella all'altra quando quella nuova e nata (R-COS-2412).
+	var accesa := partita.fase == Partita.Fase.ACCESA and eventi_a_schermo.nascita > 0.5
 	# Il disco sta nel piano dell'orbita, visto quasi di taglio: un'ellisse schiacciata.
 	var raggio_del_disco := 46.0
 	if partita.compagno.resto == Compagno.STELLA_DI_NEUTRONI:

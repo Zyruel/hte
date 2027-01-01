@@ -35,7 +35,7 @@ The project is made with [Godot](https://godotengine.org) 4.7 (GL Compatibility 
   no image files apart from the icon.
 - `prove/`: the tests of the logic. `prove/casi_dal_simulatore.json` holds the expected numbers,
   written by the balancing simulator, which is not part of this repository.
-- `caratteri/`: the fonts, Atkinson Hyperlegible Next and Mono.
+- `caratteri/`: the font, Barlow Semi Condensed.
 - `scene/`, `icona/`: the main scene and the icon.
 
 The code and its comments are in Italian. Codes like `R-COS-123` or `A-GEN-087` in the comments
@@ -44,5 +44,5 @@ point to the design documents, which are kept private.
 ## License
 
 The code is released under the GNU General Public License, version 3: see
-[LICENSE](LICENSE). The Atkinson Hyperlegible fonts in `caratteri/` keep their own license, the
+[LICENSE](LICENSE). The Barlow Semi Condensed font in `caratteri/` keeps its own license, the
 SIL Open Font License 1.1, in the `OFL_*.txt` files next to them.

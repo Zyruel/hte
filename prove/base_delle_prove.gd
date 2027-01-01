@@ -171,7 +171,7 @@ func _prossimo_evento(p: Partita) -> float:
 ## le prove dell'albero (prove_dell_albero_degli_elementi.gd). La run si prepara di nuovo.
 ## Con "totale" apre solo i nodi che un giocatore arrivato a quella metallicita totale puo avere: non quelli con una soglia
 ## piu alta, non quelli del capitolo 2 sotto la sua soglia, e non i loro discendenti. Cosi una prova del capitolo 1 resta
-## nel capitolo 1, che con l'albero finisce quando si compra la stella molto massiccia (R-COS-1450).
+## nel capitolo 1, che con l'albero finisce quando si compra la prima delle due stelle (R-COS-2456).
 func _apri_l_albero(p: Partita, totale: float = INF) -> void:
 	for n in Albero.NODI_DELL_ALBERO:
 		var id: String = n["id"]
@@ -263,3 +263,10 @@ func _gioca_fino_a(p: Partita, fino: float) -> void:
 		if resto <= 0.0:
 			break
 		p.avanza(minf(_prossimo_evento(p), resto))
+
+
+## Le finestre comuni vuote, nella scena: chi le chiede le libera.
+func _finestre_nuove() -> Finestre:
+	var finestre := Finestre.new()
+	prove.root.add_child(finestre)
+	return finestre

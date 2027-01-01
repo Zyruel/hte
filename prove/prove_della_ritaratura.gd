@@ -1,6 +1,6 @@
 extends "res://prove/base_delle_prove.gd"
-## Le prove della ritaratura completa nel prototipo (R-COS-1015): i nodi degli eventi a
-## dieci livelli (R-COS-1008 - R-COS-1011), i tre nodi di capitolo del capitolo 3 (R-COS-970, R-COS-1001, R-COS-1002),
+## Le prove della ritaratura completa nel prototipo (R-COS-1015): i nodi degli eventi (la frequenza
+## e i Grumi a dieci livelli, la raccolta a uno, R-COS-2176), i tre nodi di capitolo del capitolo 3 (R-COS-970, R-COS-1001, R-COS-1002),
 ## l'offline con le ore della Nana rossa e il tetto 1/23 (R-COS-987, R-COS-1020), la scorta di ferro alla tavola
 ## (R-COS-996) e la conversione dei salvataggi di prima della 2.4.0. I numeri attesi li scrive il simulatore nel file
 ## dei casi (A-GEN-088): caso("ritaratura/..."), con le chiamate in tools/cosmo/casi_di_prova/ritaratura.py.
@@ -20,14 +20,14 @@ func prova_dei_costi() -> void:
 			attesi.append(int(c))
 		controlla(Albero.costi_del_nodo(id) == attesi, "costi di %s: %s, il simulatore dice %s" % [
 			id, Albero.costi_del_nodo(id), attesi])
-	controlla(Albero.livello_massimo("grumo_raccolta") == 10 and Albero.livello_massimo("accensione_precoce") == 3
-		and Albero.livello_massimo("inviluppo_comune") == 1, "dieci livelli per gli eventi, tre e uno per il capitolo 3")
+	controlla(Albero.livello_massimo("grumo_raccolta") == 1 and Albero.livello_massimo("grumo_ricompensa") == 10 and Albero.livello_massimo("accensione_precoce") == 3
+		and Albero.livello_massimo("inviluppo_comune") == 1, "uno per la raccolta e dieci per i Grumi, tre e uno per il capitolo 3")
 	# Il costo del prossimo livello sale con il livello, e al massimo non c'e piu.
 	var a := Albero.new()
-	a.livelli["grumo_raccolta"] = 3
-	controlla(a.costo("grumo_raccolta") == Albero.costi_del_nodo("grumo_raccolta")[3], "il quarto livello costa il quarto costo")
-	a.livelli["grumo_raccolta"] = 10
-	controlla(a.costo("grumo_raccolta") == -1, "al livello 10 la raccolta e completa")
+	a.livelli["grumo_ricompensa"] = 3
+	controlla(a.costo("grumo_ricompensa") == Albero.costi_del_nodo("grumo_ricompensa")[3], "il quarto livello costa il quarto costo")
+	a.livelli["grumo_raccolta"] = 1
+	controlla(a.costo("grumo_raccolta") == -1, "comprata, la raccolta e completa")
 
 
 # ---------- gli effetti dei nodi degli eventi (R-COS-1008, R-COS-1011) ----------
@@ -49,50 +49,6 @@ func prova_degli_effetti_dei_nodi_degli_eventi() -> void:
 	for i in effetti["secondi_di_gas"].size():
 		controlla(Tocco.SECONDI_DI_GAS[i] == effetti["secondi_di_gas"][i], "Pioggia di gas al livello %d: %s secondi, il simulatore dice %s" % [
 			i + 1, Tocco.SECONDI_DI_GAS[i], effetti["secondi_di_gas"][i]])
-
-
-# ---------- la raccolta automatica a turno (R-COS-1010) ----------
-
-func prova_della_raccolta_a_turno() -> void:
-	var dal_simulatore: Dictionary = caso("ritaratura/raccolta_a_turno")
-	var a := Albero.new()
-	for i in dal_simulatore["raccolti"].size():
-		var livello: int = i + 1
-		a.livelli["berillio_raccolta"] = livello
-		var nel_gioco := []
-		for numero in dal_simulatore["raccolti"][i].size():
-			nel_gioco.append(1 if a.raccoglie("Berillio-8", numero) else 0)
-		var attesi := []
-		for r in dal_simulatore["raccolti"][i]:
-			attesi.append(int(r))
-		controlla(nel_gioco == attesi, "raccolta al livello %d: %s, il simulatore dice %s" % [livello, nel_gioco, attesi])
-	a.livelli["berillio_raccolta"] = 0
-	controlla(not a.raccoglie("Berillio-8", 0) and a.livello_della_raccolta("Berillio-8") == 0, "senza il nodo non raccoglie")
-	# Nella partita: con la raccolta al livello 5, su dieci Berillio-8 non toccati ne arrivano cinque, a turno, e il
-	# conto continua da una run all'altra e passa dal salvataggio.
-	var p := _partita_con({"berillio_raccolta": 5})
-	p.tieni_premuto(50.0)
-	p.livelli[2] = 1
-	var raccolti := 0
-	var mancati_prima: int = p.album.falliti.get("Berillio-8", 0)
-	for volta in 10:
-		_fai_finire(p, "Berillio-8")
-		for esito in p.avanza_eventi(0.0001):
-			if esito["evento"] == "Berillio-8":
-				raccolti += 1
-	controlla(raccolti == 5, "su dieci Berillio-8 non toccati, al livello 5 ne arrivano 5: %d" % raccolti)
-	controlla(p.eventi.stato["Berillio-8"]["non_toccati"] == 10, "il conto dei non toccati e 10")
-	var riletta := Partita.da_dizionario(JSON.parse_string(JSON.stringify(p.a_dizionario())))
-	controlla(riletta.eventi.stato["Berillio-8"]["non_toccati"] == 10, "il conto dei non toccati passa dal salvataggio")
-	controlla(p.album.falliti.get("Berillio-8", 0) >= mancati_prima, "gli altri cinque sono occasioni mancate")
-
-
-## Mette l'evento a schermo e lo fa arrivare alla fine del suo tempo, senza tocco.
-func _fai_finire(p: Partita, nome: String) -> void:
-	var s: Dictionary = p.eventi.stato[nome]
-	s["visibile"] = true
-	s["trascorso"] = 0.0
-	s["durata"] = 0.00005
 
 
 # ---------- i nodi del capitolo 3 (R-COS-972, R-COS-973, R-COS-974) ----------

@@ -79,7 +79,8 @@ func prova_dell_intermedia_con_le_righe() -> void:
 	var p := _partita_di_oggi()
 	p.elementi_totali = _totali(_livelli_intermedia())
 	p.classe = Classi.INTERMEDIA
-	p.albero.livelli["rotazione"] = 1
+	p.albero.livelli["rotazione"] = 7   # tutti i generatori si comprano da soli (R-COS-2277)
+	p.albero.livelli["cattura_auto"] = 1
 	# Il nodo Azoto apre l'azoto, che la riga del carbonio alza (R-COS-1453, R-COS-172).
 	p.albero.livelli["cno"] = 1
 	p._nuova_run()
@@ -136,7 +137,7 @@ func prova_del_filo_del_neon() -> void:
 	# Con il nodo Rotazione il filo e quello della stella che ruota: il rame del simulatore con la Rotazione.
 	var q := _partita_di_oggi()
 	q.elementi_totali = _totali(livelli)
-	q.albero.livelli["rotazione"] = 1
+	q.albero.livelli["rotazione"] = 7
 	q._nuova_run()
 	_gioca_fino_all_avviso(q)
 	var ferro_q := q.quantita_prodotta("ferro").a_float()
@@ -163,7 +164,7 @@ func prova_delle_schede_delle_righe() -> void:
 	p.elementi_totali = _totali({"zirconio": 4, "niobio": 1, "carbonio": 3})
 	p._nuova_run()
 	var zr := Tavola.righe(p, "zirconio")
-	controlla(zr[0]["accanto"] == "adesso ×1,32" and zr[0]["quando"] == "", "la riga dello zirconio sul bario e accesa: %s" % [zr[0]])
+	controlla(zr[0]["accanto"] == "×1,32" and zr[0]["quando"] == "", "la riga dello zirconio sul bario e accesa: %s" % [zr[0]])
 	controlla(zr[1]["quando"].begins_with("Si accende alla prima tappa"), "quella sul niobio aspetta la tappa: %s" % zr[1]["quando"])
 	controlla(Tavola.righe(p, "niobio")[0]["quando"].begins_with("Agisce quando"), "quella del niobio aspetta la porta")
 	controlla(Tavola.righe(p, "neon")[0]["quando"].begins_with("Si accende quando"), "quella del neon aspetta lo stronzio")

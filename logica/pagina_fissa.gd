@@ -26,7 +26,7 @@ const TESTE := ["potassio", "plutonio", "uranio", "torio"]
 ## e torio ci sono gia (R-COS-614), e non hanno una quantita loro (R-COS-722).
 const ELEMENTI_DEL_DECADIMENTO := ["polonio", "astato", "radon", "francio", "radio", "attinio", "protoattinio", "promezio"]
 ## Gli anni del Sistema Solare in un secondo di run (R-COS-962, R-COS-1033), tarati con il test del simulatore.
-const ANNI_AL_SECONDO := 180000.0
+const ANNI_AL_SECONDO := 160000.0
 ## L'eta di oggi del Sistema Solare: l'eta dei solidi piu antichi, 4.567,2 milioni di anni (F-COS-179).
 const ETA_DEL_SISTEMA_SOLARE := 4.5672e9
 ## Per ogni testa: [parte dell'elemento oggi, tempo di dimezzamento in anni] dei suoi isotopi che decadono; la parte e

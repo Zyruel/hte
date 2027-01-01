@@ -36,8 +36,7 @@ var _conto := Stile.testo("", "ForteDellaFine")
 var _scorri := ScrollContainer.new()
 var _testo := VBoxContainer.new()
 var _azione := VBoxContainer.new()
-var _fascia := FasciaDiRoccia.new(Stile.C_FOGLIO_DELLE_IMPOSTAZIONI, Stile.SEME_DELLA_FASCIA_DEL_BANCO,
-	Stile.MARGINE_SOPRA_NELLA_FASCIA_DELLA_SCELTA, Stile.MARGINE_SOTTO_NELLA_FASCIA_DELLA_SCELTA)
+var _fascia := FasciaDellaLista.new(Stile.MARGINE_SOPRA_NELLA_FASCIA_DELLA_SCELTA, Stile.MARGINE_SOTTO_NELLA_FASCIA_DELLA_SCELTA)
 var _fila := HBoxContainer.new()
 ## Quando la schermata e comparsa, in millisecondi dall'avvio del gioco.
 var _aperta_al := 0
@@ -257,7 +256,10 @@ func _si_toccano() -> void:
 		c.visible = false
 	_orbita.visible = false
 	_conto.visible = false
-	scena = EsplosioneDelBanco.new(ricetta)
+	var figure: Array[Texture2D] = []
+	for c in corpi:
+		figure.append(c.texture)
+	scena = EsplosioneDelBanco.new(ricetta, figure)
 	scena.size = Vector2(Stile.LARGHEZZA_DELLA_PAGINA, Stile.ALTEZZA_DELL_ESPLOSIONE)
 	scena.position = Stile.CENTRO_DELL_ORBITA - scena.size / 2.0
 	scena.conclusa.connect(_dopo_la_scena)
@@ -329,12 +331,12 @@ func _aggiungi_il_bottone_della_ricetta() -> void:
 	righe.offset_left = Stile.MARGINE_AI_LATI_DEL_BOTTONE_A_FACCE * 2.0
 	righe.offset_right = -Stile.MARGINE_AI_LATI_DEL_BOTTONE_A_FACCE * 2.0
 	righe.offset_top = Stile.MARGINE_NEL_BOTTONE_DEL_BANCO
-	righe.offset_bottom = -Stile.MARGINE_NEL_BOTTONE_DEL_BANCO - BottoneAFacce.OMBRA
+	righe.offset_bottom = -Stile.MARGINE_NEL_BOTTONE_DEL_BANCO
 	# Un testo lungo (la supernova di tipo Ia) alza il bottone: niente resta tagliato.
 	var questo := bottone
 	righe.minimum_size_changed.connect(func():
 		questo.custom_minimum_size.y = maxf(Stile.ALTEZZA_DEL_BOTTONE_DEL_BANCO,
-			righe.get_combined_minimum_size().y + Stile.MARGINE_NEL_BOTTONE_DEL_BANCO * 2.0 + BottoneAFacce.OMBRA))
+			righe.get_combined_minimum_size().y + Stile.MARGINE_NEL_BOTTONE_DEL_BANCO * 2.0))
 	if ridotte:
 		bottone.pressed.connect(_tocca)
 	else:

@@ -35,7 +35,9 @@ extends RefCounted
 ## casi che il simulatore scrive (prove/prove_del_capitolo_7.gd, caso("capitolo_7/numeri")).
 
 ## La soglia di gruppo, in masse solari del censimento (R-COS-618, R-COS-1033).
-const SOGLIA_DI_GRUPPO := 2750.0
+const SOGLIA_DI_GRUPPO := 12500.0
+## La soglia di gruppo dei salvataggi che non la dicono.
+const SOGLIA_SE_NON_E_SCRITTA := 2750.0
 ## La soglia di ammasso: 30 soglie di gruppo, come i dati (R-COS-1030).
 const AMMASSI_PER_GRUPPO := 30.0
 const SOGLIA_DI_AMMASSO := SOGLIA_DI_GRUPPO * AMMASSI_PER_GRUPPO
@@ -43,7 +45,7 @@ const SOGLIA_DI_AMMASSO := SOGLIA_DI_GRUPPO * AMMASSI_PER_GRUPPO
 ## gruppo, l'esponente della crescita di un alone (Fakhouri, Ma e Boylan-Kolchin 2010) e il coefficiente tarato.
 const BASE_IN_SOGLIE := 1.0
 const ESPONENTE_DELL_ATTRAZIONE := 1.1
-const COEFFICIENTE_DELL_ATTRAZIONE := 1.0
+const COEFFICIENTE_DELL_ATTRAZIONE := 6.0
 ## La quota del flusso del filamento toccato (R-COS-478, R-COS-631, segnaposto).
 const QUOTA_SCELTA := 0.5
 ## Le voci di traguardo sulla materia scorsa, in soglie di gruppo, e la galassia a disco in parti della soglia di gruppo
@@ -195,8 +197,8 @@ func dischi_di_casa_disponibili() -> int:
 ## materia scorsa, ma i nodi accesi continuano ad attirare da fuori la mappa e lo Scontro spinge gli ammassi, con il
 ## flusso della run (R-COS-1840, il prompt 117 come il simulatore: attrazione_a_mappa_ferma). Restituisce
 ## {"voci_date": [nomi, uno per volta che arrivano, come il simulatore], "copie": {voce: quante}, "laniakea": vero se
-## arriva ora, "massa_da_fuori": {nodo: massa}}.
-func al_reset(flusso: float, livelli: Dictionary = {}, scontri: int = 0, mappa_ferma: bool = false) -> Dictionary:
+## arriva ora, "massa_da_fuori": {nodo: massa}, "spinta_dello_scontro": la massa che gli Scontri danno agli ammassi}.
+func al_reset(flusso: float, livelli: Dictionary = {}, scontri: int = 0, mappa_ferma: bool = false, fattore_spinta := 1.0) -> Dictionary:
 	var voci_date := []
 	var copie := {}
 	var da := func(voce: String, quante: int = 1) -> void:
@@ -236,8 +238,8 @@ func al_reset(flusso: float, livelli: Dictionary = {}, scontri: int = 0, mappa_f
 				da_fuori[n] = minf(da_fuori[n] * piu, maxf(0.0, soglia_ammasso - massa_dei_nodi[n]))
 			massa_dei_nodi[n] += da_fuori[n]
 	ultima_massa_da_fuori = da_fuori
+	var spinta := 0.0 if ammassi_prima.is_empty() else flusso * SPINTA_DELLO_SCONTRO * scontri * fattore_spinta
 	if scontri > 0 and not ammassi_prima.is_empty():
-		var spinta := flusso * SPINTA_DELLO_SCONTRO * scontri
 		for n in ammassi_prima:
 			massa_dei_nodi[n] += spinta / ammassi_prima.size()
 		da.call(SCONTRO, scontri)
@@ -282,7 +284,7 @@ func al_reset(flusso: float, livelli: Dictionary = {}, scontri: int = 0, mappa_f
 	if arriva_laniakea:
 		laniakea = true
 		da.call(LANIAKEA)
-	return {"voci_date": voci_date, "copie": copie, "laniakea": arriva_laniakea, "massa_da_fuori": da_fuori}
+	return {"voci_date": voci_date, "copie": copie, "laniakea": arriva_laniakea, "massa_da_fuori": da_fuori, "spinta_dello_scontro": spinta}
 
 
 ## Quanto si allarga ogni vuoto, in parti della mappa da 0 a 1, per il disegno: cresce con la materia scorsa
@@ -295,7 +297,7 @@ func apertura_dei_vuoti() -> float:
 # ---------- il salvataggio ----------
 
 func a_dizionario() -> Dictionary:
-	return {"massa_dei_nodi": massa_dei_nodi.duplicate(), "nodi_accesi": nodi_accesi.duplicate(),
+	return {"soglia_di_gruppo": SOGLIA_DI_GRUPPO, "massa_dei_nodi": massa_dei_nodi.duplicate(), "nodi_accesi": nodi_accesi.duplicate(),
 		"filamenti_accesi": filamenti_accesi.duplicate(), "filamento_scelto": filamento_scelto,
 		"materia_scorsa": materia_scorsa, "dischi_dei_nodi": dischi_dei_nodi.duplicate(),
 		"dischi_di_casa_consumati": dischi_di_casa_consumati, "traguardi_dati": traguardi_dati.duplicate(),
@@ -308,14 +310,17 @@ func a_dizionario() -> Dictionary:
 static func da_dizionario(d: Dictionary) -> Ragnatela:
 	var r := Ragnatela.new()
 	var m: Dictionary = d.get("massa_dei_nodi", {})
+	# Le masse contano in soglie di gruppo: se il salvataggio ne aveva un'altra si riportano a quella di oggi. Senza, un nodo
+	# gia acceso tornerebbe sotto la sua soglia e le copie gia date arriverebbero due volte.
+	var in_soglie_di_oggi := SOGLIA_DI_GRUPPO / maxf(1.0, float(d.get("soglia_di_gruppo", SOGLIA_SE_NON_E_SCRITTA)))
 	for n in NODI:
-		r.massa_dei_nodi[n] = float(m.get(n, 0.0))
+		r.massa_dei_nodi[n] = float(m.get(n, 0.0)) * in_soglie_di_oggi
 		r.dischi_dei_nodi[n] = int(d.get("dischi_dei_nodi", {}).get(n, 0))
 	# JSON salva i numeri come float: gli indici dei filamenti tornano interi.
 	r.nodi_accesi = Array(d.get("nodi_accesi", [])).map(func(x): return String(x))
 	r.filamenti_accesi = Array(d.get("filamenti_accesi", [])).map(func(x): return int(x))
 	r.filamento_scelto = int(d.get("filamento_scelto", -1))
-	r.materia_scorsa = float(d.get("materia_scorsa", 0.0))
+	r.materia_scorsa = float(d.get("materia_scorsa", 0.0)) * in_soglie_di_oggi
 	r.dischi_di_casa_consumati = int(d.get("dischi_di_casa_consumati", 0))
 	for k in d.get("traguardi_dati", {}):
 		r.traguardi_dati[String(k)] = int(d["traguardi_dati"][k])

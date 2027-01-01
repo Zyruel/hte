@@ -17,7 +17,7 @@ extends RefCounted
 
 ## La soglia del totale del censimento galattico che apre il capitolo, con la run del Sole completata (R-COS-303,
 ## R-COS-1033).
-const SOGLIA_DEL_CENSIMENTO := 8110.0
+const SOGLIA_DEL_CENSIMENTO := 3960.0
 ## La voce del completamento della run del Sole, che il capitolo chiede (R-COS-303).
 const ELIOSFERA := "Eliosfera"
 const FONDO_COSMICO := "Fondo cosmico"
@@ -80,7 +80,8 @@ static func al_reset(p: Partita, riepilogo: Dictionary, flusso: float) -> void:
 	# run. Il giocatore non sceglie piu un filamento (la vista non lo lascia scegliere).
 	var mappa_ferma := p.finale.mappa_ferma()
 	if p.aperto_il_capitolo(7):
-		esito = r.al_reset(flusso, livelli_dei_nodi(p), scontri, mappa_ferma)
+		esito = r.al_reset(flusso, livelli_dei_nodi(p), scontri, mappa_ferma,
+			BonusDegliEventi.fattore(p, BonusDegliEventi.SPINTA))
 		for v in esito["copie"]:
 			if v in VOCI_DEL_TOCCO_DELLO_SCONTRO:
 				continue
@@ -89,6 +90,7 @@ static func al_reset(p: Partita, riepilogo: Dictionary, flusso: float) -> void:
 				voci.append(v)
 		riepilogo["ragnatela"] = {"flusso": flusso, "filamento": r.filamento_scelto, "voci": esito["voci_date"],
 			"laniakea": esito["laniakea"], "massa_da_fuori": esito["massa_da_fuori"], "scontri": scontri,
+			"spinta_dello_scontro": esito["spinta_dello_scontro"],
 			"nodi_accesi": r.nodi_accesi.duplicate(), "filamenti_accesi": r.filamenti_accesi.duplicate(),
 			"mappa_ferma": mappa_ferma}
 	# Con l'albero degli elementi anche il nodo del capitolo (R-COS-1644).

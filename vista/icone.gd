@@ -5,8 +5,8 @@ extends RefCounted
 ## I poligoni stanno in dati_dei_glifi.gd (li scrive tools/hte_glifi.py): qui si portano sullo schermo.
 ##
 ## Ci sono le voci della barra (R-GEN-310), l'ingranaggio, il ritorno indietro, la voce chiusa (R-COS-843) e i simboli
-## dei potenziamenti, una forma per tipo (R-COS-1381, R-COS-1988). Le voci della barra hanno anche la copia spenta,
-## in azzurri smorzati, per quando non si e li (R-GEN-486).
+## dei potenziamenti, una forma per tipo (R-COS-1381, R-COS-2418). Le voci della barra hanno anche la copia spenta,
+## in azzurri smorzati, per quando non si e li (R-GEN-566).
 
 ## I poligoni gia costruiti: un glifo ha da 8 a 40 pezzi e a schermo sono decine, quindi i punti si fanno una volta.
 static var _pronti := {}

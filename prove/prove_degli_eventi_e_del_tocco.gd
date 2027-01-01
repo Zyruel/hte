@@ -73,7 +73,7 @@ func prove_degli_eventi() -> void:
 	p.avanza(500.0)
 	controlla(p.eventi.stato == stato_prima, "il tempo della run e l'offline non fanno avanzare gli eventi")
 
-	# Berillio-8: solo con la fusione dell'elio accesa; un istante, piu lungo a ogni occasione mancata.
+	# Berillio-8: solo con la fusione dell'elio accesa; a schermo sempre lo stesso tempo.
 	var b := _partita_di_oggi()
 	b.eventi.caso.seed = 5
 	b.tieni_premuto(50.0)
@@ -86,17 +86,13 @@ func prove_degli_eventi() -> void:
 		_aspetta_evento(b, "Berillio-8", 130.0)
 		durate.append(b.eventi.stato["Berillio-8"]["durata"])
 		_passa_eventi(b, 4.0)
-	controlla(vicini(durate[0], 0.5) and vicini(durate[1], 0.75) and vicini(durate[2], 1.0),
-		"Berillio-8 resta 0,5 s, poi 0,25 s in piu a ogni occasione mancata (R-COS-021): %s" % str(durate))
+	controlla(durate == [3.0, 3.0, 3.0],
+		"Berillio-8 resta 3 secondi, e un'occasione mancata non allunga la dopo (R-GEN-551): %s" % str(durate))
 	controlla(b.album.istruzione_visibile("Berillio-8", 0), "dopo 3 occasioni mancate la sagoma dice come si prende")
 	_aspetta_evento(b, "Berillio-8", 130.0)
 	b.tocca_evento("Berillio-8")
 	controlla(b.album.copie_di("Berillio-8") == 1 and b.album.falliti["Berillio-8"] == 0,
-		"preso, Berillio-8 da la sua voce e la garanzia riparte")
-	controlla(vicini(Eventi.durata_a_schermo("Berillio-8", 30), 3.0), "Berillio-8 non resta piu di 3 secondi")
-	b.album.copie["Berillio-8"] = 3
-	controlla(vicini(Eventi.durata_a_schermo("Berillio-8", 2, b.album.passi_della_garanzia("Berillio-8")), 1.5),
-		"con lo strato 2 della voce ogni occasione mancata vale il doppio (R-GEN-192)")
+		"preso, Berillio-8 da la sua voce e il conto dei mancati riparte")
 
 	# Il Raggio cosmico: dopo la prima supernova; ogni tocco prova una sola voce mancante e porta frammenti.
 	var r := _partita_di_oggi()
@@ -109,6 +105,8 @@ func prove_degli_eventi() -> void:
 	r.tieni_premuto(50.0)
 	var tocchi := 0
 	var voci_per_tocco_ok := true
+	# Con Raggio sicuro ogni Raggio porta una voce rara: senza garanzia il caso puro potrebbe non finire mai.
+	r.albero.livelli["raggio_sicuro"] = 1
 	while tocchi < 500 and not DatiDegliAlbum.VOCI_DEL_RAGGIO.all(func(n): return r.album.copie_di(n) > 0):
 		_aspetta_evento(r, "Raggio cosmico", 130.0)
 		var e := r.tocca_evento("Raggio cosmico")
@@ -117,7 +115,7 @@ func prove_degli_eventi() -> void:
 		if e["voci"].size() > 2 or e["voci"][0] != "Raggio cosmico" or e["frammenti"].is_empty():
 			voci_per_tocco_ok = false
 	controlla(voci_per_tocco_ok, "ogni tocco del Raggio da la sua voce, al massimo una voce rara e almeno un frammento")
-	controlla(tocchi < 500, "con la garanzia tutte e sei le voci rare del Raggio arrivano: in %d tocchi" % tocchi)
+	controlla(tocchi < 500, "con Raggio sicuro tutte le voci rare del Raggio arrivano: in %d tocchi" % tocchi)
 	controlla(r.album.elementi_visti.has("berillio") and r.album.elementi_visti.has("boro"),
 		"il berillio e il boro hanno la loro casella nella Tavola")
 	var copie_be := r.album.copie_dell_elemento("berillio")
@@ -144,11 +142,10 @@ func prove_degli_eventi() -> void:
 	var due := r.tocca_evento("Raggio cosmico")
 	controlla(due["frammenti"].size() >= 2, "con la riga dell'ossigeno al tetto un Raggio porta due frammenti (R-COS-175)")
 
-	# La raccolta automatica: l'evento finito senza tocco da lo stesso la sua ricompensa. Al livello 10 li raccoglie
-	# tutti (R-COS-1008); i livelli sotto, a turno, li guarda prove_della_ritaratura.gd.
+	# La raccolta automatica: con il nodo l'evento finito senza tocco da lo stesso la sua ricompensa (R-COS-2178).
 	var c := _partita_di_oggi()
 	c.eventi.caso.seed = 2
-	c.albero.livelli["grumo_raccolta"] = 10
+	c.albero.livelli["grumo_raccolta"] = 1
 	c.tocca()
 	var raccolti := _passa_eventi(c, 30.0)
 	controlla(raccolti.size() == 1 and raccolti[0]["da_solo"] and c.album.copie_di("Grumo di gas in caduta") == 1
@@ -186,14 +183,28 @@ func _stella_accesa_con(nodi: Dictionary) -> Partita:
 	return p
 
 
+## Il giro non chiuso non scalda, e alzando il dito si ricomincia (R-COS-2324, R-COS-2325). "p" e a freddo.
+func _prove_del_giro_a_meta(p: Partita) -> void:
+	var esito := p.scorri_la_stella(Tocco.ANGOLO_DI_UNO_SWIPE)
+	controlla(esito["swipe"] == 1 and vicini(p.tocco.calore, 1.0), "un giro intero riempie un blocco")
+	esito = p.scorri_la_stella(TAU * 0.98)
+	controlla(esito["swipe"] == 0 and vicini(p.tocco.calore, 1.0) and vicini(p.tocco.parte_del_giro(), 0.98),
+		"finche il giro non si chiude non scalda")
+	p.tocco.lascia_il_bordo()
+	controlla(p.scorri_la_stella(TAU * 0.1)["swipe"] == 0, "e il dito che si alza ricomincia da capo")
+	p.tocco.lascia_il_bordo()
+
+
 func prove_del_tocco() -> void:
 	# Senza nodi il tocco sulla stella accesa non da niente (R-COS-791).
 	var p := _stella_accesa_con({})
 	controlla(p.fase == Partita.Fase.ACCESA, "la stella delle prove del tocco e accesa")
 	var idrogeno_prima := p.quantita_prodotta("idrogeno").a_float()
 	var esito := p.tocca_stella_accesa()
-	controlla(esito["secondi_di_gas"] == 0.0 and esito["pulsazione"] == "" and esito["fusioni"].is_empty()
-		and p.quantita_prodotta("idrogeno").a_float() == idrogeno_prima, "senza nodi il tocco sulla stella accesa non da niente")
+	controlla(esito["secondi_di_gas"] == 0.0 and p.quantita_prodotta("idrogeno").a_float() == idrogeno_prima,
+		"senza nodi il tocco sulla stella accesa non da niente")
+	_swipe(p, 3)
+	controlla(p.tocco.calore == 0.0, "senza la Compressione del nucleo lo swipe non scalda")
 	p.tocca()
 	controlla(p.quantita_prodotta("idrogeno").a_float() == idrogeno_prima, "anche tocca() sulla stella accesa, senza nodi, non da niente")
 
@@ -233,99 +244,30 @@ func prove_del_tocco() -> void:
 	p = _stella_accesa_con({})
 	controlla(Tocco.secondi_di_gas_a_tocco(p.albero) == 0.0, "senza il nodo il gas di un tocco e zero")
 
-	# Due zone: il gas si tocca attorno alla stella, il calore e la pulsazione sulla stella (scelta di design).
-	p = _stella_accesa_con({"tocco_gas": 1, "tocco_calore": 1, "tocco_pulsazione": 1})
+	# Due zone: il gas si tocca attorno alla stella, il calore si scorre sul bordo (scelta di design).
+	p = _stella_accesa_con({"tocco_gas": 1, "tocco_calore": 1})
 	esito = p.tocca_stella_accesa(Tocco.GAS)
-	controlla(esito["secondi_di_gas"] > 0.0 and p.tocco.calore == 0.0 and not p.tocco.pulsazione_usata,
-		"un tocco sul gas da gas, e non scalda ne usa la pulsazione")
+	controlla(esito["secondi_di_gas"] > 0.0 and p.tocco.calore == 0.0, "un tocco sul gas da gas, e non scalda")
 	esito = p.tocca_stella_accesa(Tocco.STELLA)
-	controlla(esito["secondi_di_gas"] == 0.0 and vicini(p.tocco.calore, 6.0),
-		"un tocco sulla stella scalda, e non da gas")
+	controlla(esito["secondi_di_gas"] == 0.0 and p.tocco.calore == 0.0, "un tocco sulla stella non scalda e non da gas")
+	p.tieni_premuto(2.0)
+	controlla(p.tocco.calore == 0.0, "tenere premuto sulla stella non scalda")
+	_prove_del_giro_a_meta(p)
 
-	# Compressione del nucleo: 7 tocchi portano il calore a 42, sopra 40: bonus pieno sulle fusioni.
+	# Compressione del nucleo: nel giallo il bonus cresce, da 5 blocchi e pieno.
 	p = _stella_accesa_con({"tocco_calore": 2})
 	var elio_senza := p.produzione_al_secondo(1).a_float()
 	var gas_senza := p.produzione_al_secondo(0).a_float()
-	for i in 7:
-		p.tocca_stella_accesa()
-	controlla(vicini(p.tocco.calore, 42.0), "sette tocchi danno 42 di calore")
+	_swipe(p, 2)
+	controlla(vicini(p.produzione_al_secondo(1).a_float(), elio_senza * 1.08), "a 2 blocchi su 5 il bonus e due quinti")
+	_swipe(p, 3)
 	controlla(vicini(p.produzione_al_secondo(1).a_float(), elio_senza * 1.2), "al livello 2 il calore pieno da +20% alle fusioni")
 	controlla(vicini(p.produzione_al_secondo(0).a_float(), gas_senza), "il calore non tocca l'accrescimento")
-	# Il fattore medio del calore e esatto: un passo lungo produce quanto tanti passi corti.
-	var q := _stella_accesa_con({"tocco_calore": 3})
-	var r := _stella_accesa_con({"tocco_calore": 3})
-	for i in 15:
-		q.tocca_stella_accesa()
-		r.tocca_stella_accesa()
-	var elio_q := q.quantita_prodotta("elio").a_float()
-	q.avanza(60.0)
-	for passo in 60000:
-		r.avanza(0.001)
-	var con_un_passo := q.quantita_prodotta("elio").a_float() - elio_q
-	var con_tanti := r.quantita_prodotta("elio").a_float() - elio_q
-	controlla(vicini(con_un_passo, con_tanti, 1e-4), "il calore medio di un passo di 60 s fa l'elio di 60.000 passi: %s e %s" % [con_un_passo, con_tanti])
-	# A mano: 90 di calore; 25 s con il bonus pieno (da 90 a 40), 20 s a scendere (bonus medio meta), poi niente.
-	var atteso := q.produzione_al_secondo(1, false).a_float() * (60.0 + 0.3 * 25.0 + 0.3 * 0.5 * 20.0)
-	controlla(vicini(con_un_passo, atteso, 1e-9), "calcolo a mano del calore medio: %s e %s" % [con_un_passo, atteso])
-	# Tenere premuto porta al gonfiore: niente bonus per 10 secondi, e i tocchi non scaldano.
-	p = _stella_accesa_con({"tocco_calore": 1})
-	var gonfiata := false
-	for passo in 60:
-		p.tieni_premuto(0.1)
-		p.avanza(0.1)
-		if p.tocco.gonfiore > 0.0:
-			gonfiata = true
-			break
-	controlla(gonfiata, "tenere premuto gonfia la stella in pochi secondi")
-	controlla(p.tocco.fattore_del_calore(p.albero) == 1.0, "la stella gonfia non ha bonus")
-	p.tocca_stella_accesa()
-	controlla(p.tocco.calore == 0.0, "durante il gonfiore i tocchi non scaldano")
-	p.avanza(10.0)
-	p.tocca_stella_accesa()
-	controlla(vicini(p.tocco.calore, 6.0), "dopo 10 secondi il gonfiore passa")
-
-	# Pulsazione: conta il primo tocco di ogni pulsazione, se arriva a meta pulsazione.
-	p = _stella_accesa_con({"tocco_pulsazione": 1})
-	controlla(p.tocca_stella_accesa()["pulsazione"] == "fuori tempo", "all'inizio della pulsazione il tocco e fuori tempo")
-	p.avanza(2.5)
-	controlla(p.tocca_stella_accesa()["pulsazione"] == "gia usata", "conta solo il primo tocco di una pulsazione")
-	p.avanza(5.0)
-	var elio_al_secondo := p.produzione_al_secondo(1).a_float()
-	var elio_prima := p.quantita_prodotta("elio").a_float()
-	esito = p.tocca_stella_accesa()
-	controlla(esito["pulsazione"] == "in tempo" and vicini(p.quantita_prodotta("elio").a_float() - elio_prima, elio_al_secondo * 0.5),
-		"a meta pulsazione il tocco da mezzo secondo delle fusioni al livello 1")
-	controlla(vicini(p.tocco.compressione(), 1.0), "a meta pulsazione la stella e la piu compressa")
-	controlla(vicini(p.tocco.secondi_al_momento_giusto(), 0.0), "a meta pulsazione non manca niente al momento giusto")
-	# L'anello della Pulsazione (02-cosmo.md) legge quanto manca al momento piu stretto: 2,5 secondi a inizio pulsazione.
-	p.tocco.fase_della_pulsazione = 1.0
-	controlla(vicini(p.tocco.secondi_al_momento_giusto(), 1.5), "un secondo dopo l'inizio mancano 1,5 secondi al momento giusto")
-	p.tocco.fase_della_pulsazione = 2.7
-	controlla(vicini(p.tocco.secondi_al_momento_giusto(), -0.2) and p.tocco.in_tempo(), "0,2 secondi dopo il momento giusto il tocco e ancora in tempo")
-	# Tenere premuto: il primo tocco di ogni pulsazione arriva all'inizio, fuori tempo.
-	p = _stella_accesa_con({"tocco_pulsazione": 3})
-	var in_tempo := [0]
-	var tocchi_contati := [0]
-	p.stella_toccata.connect(func(e):
-		tocchi_contati[0] += 1
-		if e["pulsazione"] == "in tempo":
-			in_tempo[0] += 1)
-	for passo in 1000:
-		p.tieni_premuto(0.1)
-		p.avanza(0.1)
-	controlla(tocchi_contati[0] >= 399 and in_tempo[0] == 0, "tenere premuto 100 s (%d tocchi) non prende la pulsazione in tempo: %d volte" % [tocchi_contati[0], in_tempo[0]])
-
-	# La Pulsazione si compra solo da 94 di metallicita totale.
-	p = _partita_di_oggi()
-	p.al_reset = true
-	p.metallicita_spendibile = NumeroGrande.da(50)
-	p.metallicita_totale = NumeroGrande.da(93)
-	controlla(not p.puo_comprare_nodo("tocco_pulsazione") and p.puo_comprare_nodo("tocco_calore"),
-		"con 93 di metallicita totale la Pulsazione non si compra, la Compressione si")
-	p.metallicita_totale = NumeroGrande.da(94)
-	# Un figlio alla volta (R-COS-1676): prima della Pulsazione i Venti stellari.
-	_apri_i_fratelli_prima(p, "tocco_pulsazione")
-	controlla(p.compra_nodo("tocco_pulsazione"), "da 94 di metallicita totale la Pulsazione si compra")
+	_prove_dello_stesso_giro()
+	_prove_del_rosso()
+	_prove_dei_nodi_del_calore()
+	_prove_del_calore_medio()
+	_prove_della_pulsazione_rimborsata()
 
 	# La scheda del litio conta le copie: con 4 copie e livello 1, con lo strato 2 aperto (R-COS-795).
 	p = _partita_di_oggi()
@@ -338,14 +280,14 @@ func prove_del_tocco() -> void:
 	p = _partita_di_oggi()
 	p.al_reset = true
 	p.metallicita_totale = NumeroGrande.da(63)
-	p.metallicita_spendibile = NumeroGrande.da(14)
+	p.metallicita_spendibile = NumeroGrande.da(8)
 	# La Rotazione si compra con il nodo Azoto, suo genitore (R-COS-1453).
 	p.albero.livelli["cno"] = 1
 	p.compra_nodo("rotazione")
-	controlla(p.metallicita_spendibile.confronta(4) == 0, "14 - 10 di metallicita fa 4 esatto")
+	controlla(p.metallicita_spendibile.confronta(4) == 0, "8 - 4 di metallicita fa 4 esatto")
 	p = _partita_di_oggi()
 	p.al_reset = true
-	p.metallicita_spendibile = NumeroGrande.da(14)
+	p.metallicita_spendibile = NumeroGrande.da(8)
 	# La Rotazione si compra con il nodo Azoto, suo genitore (R-COS-1453).
 	p.albero.livelli["cno"] = 1
 	p.compra_nodo("rotazione")
@@ -358,16 +300,151 @@ func prove_del_tocco() -> void:
 		"un salvataggio con 3,9999999999999996 torna a 4")
 
 	# Il tocco passa dal salvataggio.
-	p = _stella_accesa_con({"tocco_gas": 2, "tocco_calore": 1, "tocco_pulsazione": 1})
-	for i in 4:
-		p.tocca_stella_accesa()
+	p = _stella_accesa_con({"tocco_gas": 2, "tocco_calore": 1})
+	_swipe(p, 4)
 	p.avanza(1.3)
 	var riletta := Partita.da_dizionario(JSON.parse_string(JSON.stringify(p.a_dizionario(), "", false, true)))
-	controlla(vicini(riletta.tocco.calore, p.tocco.calore)
-		and vicini(riletta.tocco.fase_della_pulsazione, p.tocco.fase_della_pulsazione)
-		and riletta.tocco.pulsazione_usata == p.tocco.pulsazione_usata, "calore e pulsazione passano dal salvataggio")
-	controlla(not p.tocco.a_dizionario().has("riserva"), "il salvataggio del tocco non ha piu la riserva")
-	# Un salvataggio di prima, con il campo "riserva", si legge e il campo si ignora (R-COS-1876).
+	controlla(vicini(riletta.tocco.calore, p.tocco.calore) and p.tocco.calore > 0.0, "il calore passa dal salvataggio")
+	# Il calore di prima andava da 0 a 100: non si converte, e il campo "riserva" si ignora (R-COS-1876).
 	var vecchio := Tocco.da_dizionario({"riserva": 3.5, "calore": 12.0, "gonfiore": 0.0})
-	controlla(vicini(vecchio.calore, 12.0) and not vecchio.a_dizionario().has("riserva"), "un salvataggio con la riserva si legge e la riserva sparisce")
+	controlla(vecchio.calore == 0.0 and not vecchio.a_dizionario().has("riserva"), "il calore di un salvataggio di prima parte da freddo")
 	controlla(Partita.da_dizionario({}).tocco.calore == 0.0, "un salvataggio di prima del tocco parte con il nucleo freddo")
+
+
+func _swipe(p: Partita, quanti: int) -> void:
+	for i in quanti:
+		p.scorri_la_stella(Tocco.ANGOLO_DI_UNO_SWIPE)
+
+
+## Lo stesso arco del dito, in un secondo, dato a 30 e a 120 fotogrammi al secondo: conta l'angolo, non i fotogrammi.
+func _prove_dello_stesso_giro() -> void:
+	var calore := []
+	var senza_tempo := []
+	for fps in [30, 120]:
+		var p := _stella_accesa_con({"tocco_calore": 1})
+		var q := _stella_accesa_con({"tocco_calore": 1})
+		for i in fps:
+			p.scorri_la_stella(5.5 * Tocco.ANGOLO_DI_UNO_SWIPE / fps)
+			p.avanza(1.0 / fps)
+			q.scorri_la_stella(5.5 * Tocco.ANGOLO_DI_UNO_SWIPE / fps)
+		calore.append(p.tocco.calore)
+		senza_tempo.append(q.tocco.calore)
+	controlla(senza_tempo[0] == 5.0 and senza_tempo[1] == 5.0, "lo stesso giro a 30 e a 120 fps fa 5 swipe: %s" % str(senza_tempo))
+	# Con il tempo che passa resta solo lo scarto del fotogramma in cui cade lo swipe: meno di 1/30 s di raffreddamento.
+	controlla(absf(calore[0] - calore[1]) <= 1.0 / 30.0 / Tocco.SECONDI_PER_BLOCCO + 1e-9,
+		"lo stesso giro a 30 e a 120 fps lascia lo stesso calore: %s" % str(calore))
+
+
+## Il rosso azzera il bonus fino alla fine dell'attesa, e il bonus torna solo scaldando dopo.
+func _prove_del_rosso() -> void:
+	var p := _stella_accesa_con({"tocco_calore": 1})
+	_swipe(p, 7)
+	controlla(p.tocco.gonfiore == 0.0 and vicini(p.tocco.fattore_del_calore(p.albero), 1.1), "all'ultimo blocco verde il bonus e pieno")
+	_swipe(p, 1)
+	controlla(p.tocco.gonfiore == Tocco.ATTESA_DEL_ROSSO and p.tocco.calore == 0.0 and p.tocco.fattore_del_calore(p.albero) == 1.0,
+		"arrivati al rosso il bonus si perde subito")
+	p.avanza(9.9)
+	_swipe(p, 5)
+	controlla(p.tocco.calore == 0.0 and p.tocco.fattore_del_calore(p.albero) == 1.0, "durante l'attesa lo swipe non scalda")
+	p.avanza(0.2)
+	controlla(p.tocco.fattore_del_calore(p.albero) == 1.0, "finita l'attesa il bonus non torna da solo")
+	_swipe(p, 5)
+	controlla(vicini(p.tocco.fattore_del_calore(p.albero), 1.1), "dopo l'attesa si scalda di nuovo")
+
+
+## I quattro nodi del calore, il nichel e il boro (R-COS-2153).
+func _prove_dei_nodi_del_calore() -> void:
+	var casi := [[{}, 5.0, 7.0, 5.0, 1.0], [{"tocco_innesco": 3}, 2.0, 7.0, 5.0, 1.0], [{"tocco_termostato": 2}, 5.0, 9.0, 5.0, 1.0],
+		[{"tocco_trattenuto": 3}, 5.0, 7.0, 15.0, 1.0], [{"tocco_mano": 3}, 5.0, 7.0, 5.0, 2.5]]
+	for c in casi:
+		var a := Albero.new()
+		a.livelli = c[0].duplicate()
+		var b := Tocco.barra(a)
+		controlla(vicini(b["giallo"], c[1]) and vicini(b["cima"], c[2]) and vicini(b["secondi_per_blocco"], c[3])
+			and vicini(b["swipe"], c[4]), "la barra con %s: %s" % [str(c[0]), str(b)])
+	var con_elementi := Albero.new()
+	con_elementi.effetti_accesi = true
+	con_elementi.livelli = {"nichel": 1, "boro": 1}
+	var barra := Tocco.barra(con_elementi)
+	controlla(vicini(barra["giallo"], 4.0) and vicini(barra["secondi_per_blocco"], 10.0),
+		"il nichel toglie un blocco di giallo e il boro dimezza la perdita: %s" % str(barra))
+	# Mano pesante si compra solo con il Termostato al massimo.
+	var p := _partita_di_oggi()
+	p.al_reset = true
+	p.metallicita_spendibile = NumeroGrande.da(100)
+	p.metallicita_totale = NumeroGrande.da(100)
+	p.albero.livelli["tocco_calore"] = 1
+	_apri_i_fratelli_prima(p, "tocco_mano")
+	p.albero.livelli["tocco_termostato"] = 1
+	controlla(not p.puo_comprare_nodo("tocco_mano"), "con il Termostato a meta Mano pesante non si compra")
+	p.albero.livelli["tocco_termostato"] = 2
+	controlla(p.puo_comprare_nodo("tocco_mano"), "con il Termostato al massimo Mano pesante si compra")
+
+
+## Il fattore medio del calore e esatto: un passo lungo produce quanto tanti passi corti.
+func _prove_del_calore_medio() -> void:
+	var q := _stella_accesa_con({"tocco_calore": 3})
+	var r := _stella_accesa_con({"tocco_calore": 3})
+	_swipe(q, 7)
+	_swipe(r, 7)
+	var elio_q := q.quantita_prodotta("elio").a_float()
+	q.avanza(60.0)
+	for passo in 60000:
+		r.avanza(0.001)
+	var con_un_passo := q.quantita_prodotta("elio").a_float() - elio_q
+	var con_tanti := r.quantita_prodotta("elio").a_float() - elio_q
+	controlla(vicini(con_un_passo, con_tanti, 1e-4), "il calore medio di un passo di 60 s fa l'elio di 60.000 passi: %s e %s" % [con_un_passo, con_tanti])
+	# A mano: 7 blocchi; 10 s con il bonus pieno (da 7 a 5), 25 s a scendere (bonus medio meta), poi niente.
+	var atteso := q.produzione_al_secondo(1, false).a_float() * (60.0 + 0.3 * 10.0 + 0.3 * 0.5 * 25.0)
+	controlla(vicini(con_un_passo, atteso, 1e-9), "calcolo a mano del calore medio: %s e %s" % [con_un_passo, atteso])
+
+
+## La Pulsazione non c'e piu: chi l'aveva comprata riceve indietro la metallicita spesa, una volta sola.
+func _prove_della_pulsazione_rimborsata() -> void:
+	for l in [1, 2, 3]:
+		var p := _partita_di_oggi()
+		p.metallicita_spendibile = NumeroGrande.da(7)
+		p.albero.livelli["tocco_pulsazione"] = l
+		var riletta := Partita.da_dizionario(JSON.parse_string(JSON.stringify(p.a_dizionario(), "", false, true)))
+		var reso: int = [3, 8, 16][l - 1]
+		controlla(riletta.metallicita_spendibile.confronta(7 + reso) == 0 and riletta.albero.livello("tocco_pulsazione") == 0,
+			"la Pulsazione al livello %d rende %d di metallicita: %s" % [l, reso, riletta.metallicita_spendibile.a_float()])
+		var ancora := Partita.da_dizionario(JSON.parse_string(JSON.stringify(riletta.a_dizionario(), "", false, true)))
+		controlla(ancora.metallicita_spendibile.confronta(7 + reso) == 0, "il rimborso e uno solo")
+
+
+## A schermo sta un evento per volta: gli altri pronti aspettano che finisca e la pausa, e comincia chi aspetta da piu
+## tempo. Nessuno si perde.
+func prova_un_evento_per_volta() -> void:
+	var e := Eventi.new()
+	var albero := Albero.new()
+	var possibili := {}
+	for nome in Eventi.NOMI:
+		possibili[nome] = true
+		e.stato[nome]["attesa"] = 100.0
+	for k in 3:
+		e.stato[Eventi.NOMI[k]]["attesa"] = 0.3 - 0.1 * k
+	var visti := []
+	var insieme := 0
+	for i in 300:
+		e.avanza(0.1, possibili, albero)
+		var adesso := Eventi.NOMI.filter(e.visibile)
+		insieme = maxi(insieme, adesso.size())
+		for nome in adesso:
+			if not nome in visti:
+				visti.append(nome)
+	controlla(insieme == 1, "mai piu di uno insieme: %d" % insieme)
+	controlla(visti.slice(0, 3) == [Eventi.NOMI[2], Eventi.NOMI[1], Eventi.NOMI[0]],
+		"in fila, prima chi aspetta da piu tempo: %s" % [visti])
+	# Preso col dito, il prossimo aspetta la pausa.
+	e = Eventi.new()
+	for nome in Eventi.NOMI:
+		e.stato[nome]["attesa"] = 100.0
+	e.stato[Eventi.NOMI[0]]["attesa"] = 0.0
+	e.avanza(0.1, possibili, albero)
+	e.stato[Eventi.NOMI[1]]["attesa"] = 0.0
+	controlla(e.prendi(Eventi.NOMI[0], albero), "il primo si prende")
+	e.avanza(Eventi.CODA_DEL_GRUMO_PRESO, possibili, albero)
+	controlla(not e.visibile(Eventi.NOMI[1]), "finche il moto del primo non e finito non ne arriva un altro")
+	e.avanza(Eventi.PAUSA_TRA_DUE_EVENTI * 1.1, possibili, albero)
+	controlla(e.visibile(Eventi.NOMI[1]), "dopo la pausa si")

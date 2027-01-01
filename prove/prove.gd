@@ -24,6 +24,7 @@ const FILE_DELLE_PROVE := [
 	"res://prove/prove_della_tavola_e_degli_album.gd",
 	"res://prove/prove_della_strada_della_tavola.gd",
 	"res://prove/prove_delle_schede.gd",
+	"res://prove/prove_dei_moti_delle_voci.gd",
 	"res://prove/prove_dello_schermo.gd",
 	"res://prove/prove_della_run_3d.gd",
 	"res://prove/prove_della_run_a_due_viste.gd",
@@ -58,10 +59,12 @@ const FILE_DELLE_PROVE := [
 	"res://prove/prove_della_progressione_dell_albero.gd",
 	"res://prove/prove_dei_nodi_nuovi.gd",
 	"res://prove/prove_delle_schermate_impaginate.gd",
+	"res://prove/prove_dei_fotogrammi.gd",
 	"res://prove/prove_del_salvataggio.gd",
 	"res://prove/prove_dei_colori_degli_oggetti.gd",
 	"res://prove/prove_della_stella_che_invecchia.gd",
 	"res://prove/prove_delle_finestre.gd",
+	"res://prove/prove_degli_automatismi.gd",
 ]
 
 var riuscite := 0

@@ -1,6 +1,6 @@
 extends "res://prove/base_delle_prove.gd"
-## Le prove della Tavola come strada (prompt 142, tappa 2): lo stato di ogni pietra, cio che si dice in alto, l'elemento
-## scelto quando la si apre (R-COS-2062, R-COS-2063, R-COS-2065), e la schermata montata in una finestra: il tocco, il
+## Le prove della Tavola come campo di pietre (prompt 142, tappa 2): lo stato di ogni pietra, cio che si dice in alto, l'elemento
+## scelto quando la si apre (R-COS-2355, R-COS-2356, R-COS-2358), e la schermata montata in una finestra: il tocco, il
 ## ritorno dalla scheda nello stesso punto, il gesto indietro (R-GEN-354), i bersagli (R-GEN-351) e l'altezza ferma della
 ## parte in alto, al 100 e al 130 per cento (la scala, nascosta ma nel codice: R-GEN-495).
 
@@ -18,14 +18,13 @@ func prove_dello_stato_di_ogni_pietra() -> void:
 		if c["stato"] != attesa or (attesa == Tavola.Stato.CHIUSA) != (_capitolo_di(c["elemento"]) > p.capitolo()):
 			giuste = false
 	controlla(Tavola.caselle(p).size() == 94 and giuste,
-		"la strada ha 94 pietre: tre arrivate, quelle del capitolo aperto che mancano, le altre chiuse (R-COS-2063)")
-	controlla(Tavola.senza_mancanze(p) == 3, "il filo chiaro arriva fino al litio, il terzo")
+		"la strada ha 94 pietre: tre arrivate, quelle del capitolo aperto che mancano, le altre chiuse (R-COS-2356)")
 
 
 func prove_di_cio_che_si_dice_in_alto() -> void:
 	var p := Partita.new()
 	var idrogeno := Tavola.in_alto(p, "idrogeno")
-	controlla(idrogeno["titolo"] == "Il primo combustibile" and idrogeno["riga"] == "Livello 0" and idrogeno["ha_la_scheda"]
+	controlla(idrogeno["titolo"] == "il primo combustibile" and idrogeno["riga"] == "livello 0" and idrogeno["ha_la_scheda"]
 		and idrogeno["quota"] >= 0.0, "di un elemento arrivato: il soprannome, il livello, la barra, la scheda")
 	controlla(Tavola.in_alto(p, "litio")["riga"] == "1 copia", "il litio conta le copie al posto del livello")
 	var carbonio := Tavola.in_alto(p, "carbonio")
@@ -41,7 +40,7 @@ func prove_di_cio_che_si_dice_in_alto() -> void:
 func prove_dell_elemento_scelto_all_apertura() -> void:
 	var p := Partita.new()
 	Tavola.segna_i_cambiamenti(p)
-	controlla(p.tavola_ultimo == "idrogeno", "all'inizio e scelto l'idrogeno (R-COS-2065)")
+	controlla(p.tavola_ultimo == "idrogeno", "all'inizio e scelto l'idrogeno (R-COS-2358)")
 	p.tieni_premuto(50.0)
 	p.prodotto["carbonio"] = NumeroGrande.da(1.0)
 	p.avanza(0.001)
@@ -128,25 +127,20 @@ func _il_tocco_la_scheda_e_il_ritorno(quanto: float) -> void:
 	s.torna_in_cima()
 	await _aspetta()
 	controlla(s.scelto == "carbonio" and s.in_scheda == "", "aperta, e scelto l'ultimo cambiato (%s)" % quanto)
-	var tocco: Button = s._nucleo.get_child(0)
-	tocco.pressed.emit()
-	controlla((tocco.get_child(0) as ImmagineDellaVoce)._resta_del_giro > 0.0, "il nucleo in alto, toccato, fa un giro (R-GEN-461)")
-	# Aperta su un elemento in fondo, la strada e li.
+	# Le pietre stanno tutte in uno schermo: aperta su un elemento in fondo, si vede senza scorrere.
 	p.tavola_ultimo = "ferro"
 	s.torna_in_cima()
 	await _aspetta()
-	var y := StradaDellaTavola.posizione(25, s._strada.size.x).y - s._scorri.scroll_vertical
-	controlla(s._scorri.scroll_vertical > 0 and y > 0.0 and y < s._scorri.size.y,
-		"la strada si apre sull'elemento scelto (%s): a %d di %d" % [quanto, y, s._scorri.size.y])
-	s._scorri.scroll_vertical = 300
-	await _aspetta()
+	var pietra: Rect2 = s._griglia._bottoni[25].get_global_rect()
+	controlla(s.scelto == "ferro" and s._scorri.get_global_rect().encloses(pietra),
+		"la Tavola si apre sull'elemento scelto, che si vede (%s): %s" % [quanto, pietra])
 	var punto := s._scorri.scroll_vertical
 	# Il tocco di una pietra cambia solo la parte in alto; il secondo apre la scheda.
-	s._strada._bottoni[7].pressed.emit()
+	s._griglia._bottoni[7].pressed.emit()
 	await _aspetta()
 	controlla(s.scelto == "ossigeno" and s.in_scheda == "" and s._scorri.scroll_vertical == punto,
 		"il primo tocco sceglie e non sposta la strada (%s)" % quanto)
-	s._strada._bottoni[7].pressed.emit()
+	s._griglia._bottoni[7].pressed.emit()
 	await _aspetta()
 	controlla(s.in_scheda == "ossigeno" and s._scorri_scheda.visible and not s._scorri.visible,
 		"il secondo tocco apre la scheda (%s)" % quanto)
@@ -157,11 +151,11 @@ func _il_tocco_la_scheda_e_il_ritorno(quanto: float) -> void:
 	controlla(not s.indietro(), "sulla strada il gesto indietro non e della Tavola")
 	s._apri.pressed.emit()
 	await _aspetta()
-	controlla(s.in_scheda == "ossigeno", "Apri la scheda apre la scheda")
+	controlla(s.in_scheda == "ossigeno", "la parte in alto, toccata, apre la scheda")
 	s.chiudi_la_scheda()
 	# Un elemento di un capitolo non aperto non ha la scheda, nemmeno al secondo tocco.
-	s._strada._bottoni[92].pressed.emit()
-	s._strada._bottoni[92].pressed.emit()
+	s._griglia._bottoni[92].pressed.emit()
+	s._griglia._bottoni[92].pressed.emit()
 	await _aspetta()
 	controlla(s.scelto == "nettunio" and s.in_scheda == "" and s._apri.disabled,
 		"il nettunio si sceglie e non ha la scheda (%s)" % quanto)
@@ -196,7 +190,7 @@ func _il_tocco_la_scheda_e_il_ritorno(quanto: float) -> void:
 	s.free()
 
 
-## L'immagine del nucleo in alto si disegna una volta sola (R-GEN-461), anche dopo che la Tavola e stata nascosta e
+## L'immagine del nucleo in alto si disegna una volta sola (R-GEN-582), anche dopo che la Tavola e stata nascosta e
 ## rimostrata: un SubViewportContainer, a tornare visibile, rimette la sua finestra a disegnare a ogni fotogramma.
 func _il_nucleo_resta_fermo(quanto: float) -> void:
 	var p := Partita.new()
@@ -204,7 +198,7 @@ func _il_nucleo_resta_fermo(quanto: float) -> void:
 	prove.root.add_child(s)
 	s.torna_in_cima()
 	await _aspetta()
-	var immagine := s._nucleo.get_child(0).get_child(0) as ImmagineDellaVoce
+	var immagine := s._nucleo.get_child(0) as ImmagineDellaVoce
 	var ferme := [SubViewport.UPDATE_ONCE, SubViewport.UPDATE_DISABLED]
 	controlla(immagine._finestra.render_target_update_mode in ferme, "il nucleo in alto e fermo (%s)" % quanto)
 	s.visible = false
@@ -232,10 +226,10 @@ func _lo_scorrimento_da_una_pietra(quanto: float) -> void:
 	prove.root.add_child(s)
 	s.torna_in_cima()
 	await _aspetta()
-	var pietra: Button = s._strada._bottoni[11]
+	var pietra: Button = s._griglia._bottoni[11]
 	var da := pietra.get_global_rect().get_center()
 	await _trascina(da, da + Vector2(0, -300))
-	controlla(s._scorri.scroll_vertical > 100 and s.scelto == "idrogeno" and s.in_scheda == "",
+	controlla((quanto == 1.0 or s._scorri.scroll_vertical > 100) and s.scelto == "idrogeno" and s.in_scheda == "",
 		"trascinando da una pietra la strada scorre e la pietra non si sceglie (%s): scorsa %d, scelto %s"
 		% [quanto, s._scorri.scroll_vertical, s.scelto])
 	# Lasciata, la lista scorre ancora da sola: si aspetta che si fermi, e si torna in cima, dove la pietra si vede.
@@ -307,38 +301,20 @@ func _i_bersagli_e_la_parte_in_alto(quanto: float) -> void:
 	# La finestra ha davvero la misura del telefono: senza, "al 130 per cento" non provava niente.
 	var larga := 720.0 / quanto
 	controlla(absf(s.size.x - larga) < 1.0, "la Tavola e larga come sul telefono (%s): %d, non %d" % [quanto, s.size.x, larga])
-	var piccoli := 0
-	for b: Button in s._strada._bottoni:
-		if b.size.x < Stile.MISURA_DEL_TOCCO or b.size.y < Stile.MISURA_DEL_TOCCO:
-			piccoli += 1
-	controlla(piccoli == 0, "ogni pietra ha un bersaglio di almeno 80 punti (%s): %d piccoli" % [quanto, piccoli])
-	# Sotto il soprannome "Apri la scheda" resta alla stessa distanza, con la barra e senza, con la scritta su una riga.
-	s.scelto = "idrogeno"
-	s.aggiorna()
-	await _aspetta()
-	var con_la_barra := s._apri.global_position.y - s._riga.global_position.y
-	s.scelto = "ossigeno"
-	s.aggiorna()
-	await _aspetta()
-	var senza := s._apri.global_position.y - s._riga.global_position.y
-	controlla(absf(senza - con_la_barra) <= 3.0,
-		"Apri la scheda non salta da una pietra all'altra (%s): %d e %d" % [quanto, con_la_barra, senza])
-	# La scritta del ferro non copre la strada che scende dal 25 al 26, ne le pietre sopra e sotto.
-	var ferro: Control = s._strada._ferro
-	var largo := s._strada.size.x
-	var lato_della_strada := StradaDellaTavola.posizione(24, largo).x - Stile.SPESSORE_DELLA_STRADA / 2.0
-	controlla(ferro.position.x + ferro.size.x <= lato_della_strada,
-		"la scritta del ferro finisce prima della strada (%s): %d, strada a %d"
-		% [quanto, ferro.position.x + ferro.size.x, lato_della_strada])
-	var sopra := 0.0
-	var sotto := INF
-	for i in Stile.PIETRE_PER_RIGA:
-		sopra = maxf(sopra, StradaDellaTavola.posizione(20 + i, largo).y + Stile.DISCESA_DELLA_BARRA
-			+ Stile.BARRA_DELLA_PIETRA.y)
-		sotto = minf(sotto, StradaDellaTavola.posizione(25 + i, largo).y - Stile.RAGGIO_DELL_ANELLO)
-	controlla(ferro.position.y >= sopra and ferro.position.y + ferro.size.y <= sotto,
-		"e sta tra le due righe di pietre (%s): da %d a %d, tra %d e %d"
-		% [quanto, ferro.position.y, ferro.position.y + ferro.size.y, sopra, sotto])
+	# Novantaquattro pietre in uno schermo stanno poco sotto gli 80 punti di R-GEN-351 (R-COS-2357): un bersaglio e largo
+	# quanto dista la colonna dopo e alto quanto dista la riga dopo, e due vicini si toccano senza coprirsi.
+	var bersagli: Array = s._griglia._bottoni.map(func(b: Button) -> Rect2: return Rect2(b.position, b.size))
+	controlla(bersagli.all(func(r: Rect2): return r.size.is_equal_approx(Vector2(74.0 * s._griglia.size.x / 720.0, 83.0))),
+		"ogni pietra ha il suo bersaglio (%s): %s" % [quanto, bersagli[0]])
+	var coperti := 0
+	for i in bersagli.size():
+		for j in range(i + 1, bersagli.size()):
+			coperti += int((bersagli[i] as Rect2).grow(-0.1).intersects(bersagli[j].grow(-0.1)))
+	controlla(coperti == 0, "nessun bersaglio ne copre un altro (%s): %d" % [quanto, coperti])
+	# Tutte e novantaquattro stanno in uno schermo, senza scorrere, e non si toccano (R-COS-2355).
+	controlla(quanto > 1.0 or s._griglia.global_position.y + s._griglia.size.y <= s.get_global_rect().end.y + 0.5,
+		"le pietre stanno tutte nello schermo (%s): fino a %d su %d" % [quanto, s._griglia.global_position.y + s._griglia.size.y,
+		s.get_global_rect().end.y])
 	# La parte in alto non cambia altezza, con la scritta piu lunga di ogni elemento, arrivato o no: "capitolo-2" ha
 	# il nodo del sodio comprato, la riga piu lunga.
 	var alte := []

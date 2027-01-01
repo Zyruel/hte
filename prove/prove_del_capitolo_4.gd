@@ -109,12 +109,12 @@ func _al_capitolo_3(totale: float, kilonove: int) -> Partita:
 
 func prova_dell_apertura() -> void:
 	# Con la kilonova e la soglia, il reset apre il capitolo 4 e lo annuncia (R-COS-744, R-COS-1304).
-	var p := _al_capitolo_3(570.0, 1)
+	var p := _al_capitolo_3(Classi.SOGLIA_DEL_CAPITOLO_4, 1)
 	controlla(p.capitolo() == 3, "prima del reset il capitolo e il 3")
 	controlla(not p.album.aperto("Galassia"), "prima del capitolo 4 l'album Galassia e chiuso (R-COS-755)")
 	_gioca_fino_all_avviso(p)
 	var r := p.fai_reset()
-	controlla(p.capitolo() == 4 and r["capitolo_nuovo"] == 4, "il reset con la kilonova a 570 apre il capitolo 4")
+	controlla(p.capitolo() == 4 and r["capitolo_nuovo"] == 4, "il reset con la kilonova e la soglia apre il capitolo 4")
 	controlla(p.album.copie_di("Nube molecolare") == 1 and p.album.copie_di("Stelle di Popolazione III") == 1,
 		"l'apertura da la nube molecolare e la Popolazione III (R-COS-277)")
 	controlla(p.album.aperto("Galassia"), "con il capitolo 4 l'album Galassia si apre")
@@ -223,7 +223,10 @@ func prova_dei_nodi_del_capitolo_4() -> void:
 	for livello in 2:
 		var a := Albero.new()
 		a.livelli["spinta_lunga"] = livello
-		controlla(a.run_della_spinta() == int(dati["run_della_spinta"][livello]), "Spinta lunga al livello %d (R-COS-977)" % livello)
+		var fatte := [0, 1, 3, 30]
+		for i in fatte.size():
+			controlla(vicini(Banco.bonus_delle_fusioni(livello > 0, fatte[i]), float(dati["bonus_delle_fusioni"][livello][i])),
+				"%d Fusioni con Spinta lunga al livello %d: il bonus del simulatore (R-COS-2310)" % [fatte[i], livello])
 	# I nodi ci sono dal capitolo 4 (R-COS-895, R-COS-1319).
 	var al_3 := _al_capitolo_3(700.0, 1)
 	var al_4 := _al_capitolo_4()
@@ -239,10 +242,11 @@ func prova_dell_evento_del_capitolo_4() -> void:
 	var g: Dictionary = caso("capitolo_4/banco_e_evento/galassia_nana")
 	var d: Dictionary = Eventi.DATI["Galassia nana in arrivo"]
 	controlla(vicini(d["intervallo"][0], g["attesa"][0]) and vicini(d["intervallo"][1], g["attesa"][1])
-		and vicini(d["a_schermo"], g["a_schermo"]) and vicini(d["allungo"], g["allungo"])
-		and vicini(d["a_schermo_massimo"], g["a_schermo_massimo"]), "i numeri della Galassia nana in arrivo sono quelli del simulatore (R-COS-917)")
-	controlla(vicini(Banco.SPINTA, g["spinta"]) and Banco.COPIE_PER_LA_FUSIONE == int(g["copie_per_la_fusione"]),
-		"la spinta e le copie della Fusione sono quelle del simulatore")
+		and vicini(d["a_schermo"], g["a_schermo"]), "i numeri della Galassia nana in arrivo sono quelli del simulatore (R-COS-917)")
+	controlla(vicini(Banco.BONUS_PER_FUSIONE, g["bonus_per_fusione"])
+		and vicini(Banco.BONUS_CON_SPINTA_LUNGA, g["bonus_con_spinta_lunga"]) and vicini(Banco.TETTO_DELLE_FUSIONI, g["tetto"])
+		and Banco.COPIE_PER_LA_FUSIONE == int(g["copie_per_la_fusione"]),
+		"i numeri e le copie della Fusione sono quelli del simulatore")
 	# Compare a capitolo 4 aperto con la stella accesa (R-COS-1318); prima no.
 	var p := _al_capitolo_3(700.0, 1)
 	_gioca_fino_all_avviso(p)
@@ -254,8 +258,8 @@ func prova_dell_evento_del_capitolo_4() -> void:
 	var esito := p.tocca_evento("Galassia nana in arrivo")
 	controlla(p.album.copie_di("Galassia nana in arrivo") == 1 and p.album.copie_di("Galassia nana satellite") == 1
 		and "Galassia nana satellite" in esito["voci"], "il tocco da la voce dell'evento e una Galassia nana satellite")
-	# Raccolta con il nodo al livello 10: anche una non toccata da le due voci.
-	p.albero.livelli["galassia_nana_raccolta"] = 10
+	# Raccolta con il nodo: anche una non toccata da le due voci.
+	p.albero.livelli["galassia_nana_raccolta"] = 1
 	p.eventi.stato["Galassia nana in arrivo"]["visibile"] = true
 	p.eventi.stato["Galassia nana in arrivo"]["trascorso"] = 100.0
 	p.avanza_eventi(0.1)
@@ -290,7 +294,8 @@ func prova_delle_ricette_del_capitolo_4() -> void:
 	controlla(fatta["consumate"] == {"Galassia nana satellite": 2} and f.album.copie_di(Banco.FUSIONE) == 1
 		and f.album.copie_di(Banco.ALONE_STELLARE) == 1 and Banco.ALONE_STELLARE in fatta["voci"],
 		"la Fusione consuma due galassie nane satellite e da la sua voce e l'Alone stellare (R-COS-916)")
-	controlla(f.banco.spinta_in_attesa == 1 and fatta["spinta_da_questa_run"], "fatta prima che la run parta, la spinta aspetta quella run")
+	controlla(vicini(fatta["bonus"], 0.05) and vicini(fatta["bonus_aggiunto"], 0.05) and fatta["da_questa_run"],
+		"fatta prima che la run parta, il bonus vale per quella run")
 	# Offline il banco non fa le ricette del capitolo 4 (R-COS-1316).
 	var o := _al_capitolo_4()
 	_copie(o, "Galassia nana satellite", 2)
@@ -298,53 +303,48 @@ func prova_delle_ricette_del_capitolo_4() -> void:
 	controlla(o.banco.fai_da_solo(o).is_empty(), "offline il banco non fa il buco nero centrale ne la Fusione")
 
 
-## La produzione al secondo della fusione dell'idrogeno, per la spinta.
+## La produzione al secondo della fusione dell'idrogeno, per il bonus delle Fusioni.
 func _fusione(p: Partita) -> float:
 	return p.produzione_al_secondo(1).a_float()
 
 
-func prova_della_spinta() -> void:
-	# Fatta dal riepilogo, prima del primo tocco: vale per la run che parte (R-COS-1317).
+func prova_del_bonus_delle_fusioni() -> void:
+	# Fatta dal riepilogo, prima del primo tocco: vale per la run che parte, e per tutte quelle dopo (R-COS-2310).
 	var p := _al_capitolo_4()
 	_copie(p, "Galassia nana satellite", 2)
 	p.fai_la_ricetta(Banco.FUSIONE)
-	controlla(not p.banco.spinta_della_run, "prima del primo tocco la spinta aspetta")
 	p.tocca()
-	controlla(p.banco.spinta_della_run and p.banco.spinta_in_attesa == 0, "il primo tocco fa partire la run con la spinta")
 	_gioca_fino_all_avviso(p)
 	var con := _fusione(p)
-	p.banco.spinta_della_run = false
+	p.banco.bonus_delle_fusioni_della_run = 0.0
 	var senza := _fusione(p)
-	p.banco.spinta_della_run = true
-	controlla(vicini(con, senza * Banco.SPINTA), "la spinta moltiplica per 1,5 la produzione dei generatori della stella")
-	# Al reset la spinta finisce: la run dopo non ce l'ha.
+	controlla(vicini(con, senza * 1.05), "una Fusione moltiplica per 1,05 la produzione dei generatori della stella")
 	var r := p.fai_reset()
-	controlla(not p.banco.spinta_della_run and r["spinta_in_attesa"] == 0, "dopo il reset la spinta di una run e finita")
+	controlla(r["bonus_delle_fusioni"] == 0.05, "la run chiusa non aveva il bonus: il riepilogo lo dice")
 	p.tocca()
-	controlla(not p.banco.spinta_della_run, "la run dopo parte senza spinta")
+	controlla(vicini(p.banco.bonus_delle_fusioni_della_run, 0.05), "il bonus resta per le run dopo")
 	# Fatta durante la run: vale dalla run dopo.
 	var d := _al_capitolo_4()
 	d.tocca()
 	_copie(d, "Galassia nana satellite", 2)
 	var esito := d.fai_la_ricetta(Banco.FUSIONE)
-	controlla(not esito["spinta_da_questa_run"] and not d.banco.spinta_della_run, "fatta a run partita, la spinta non vale per questa run")
+	controlla(not esito["da_questa_run"] and d.banco.bonus_delle_fusioni_della_run == 0.0,
+		"fatta a run partita, il bonus non vale per questa run")
 	_gioca_fino_all_avviso(d)
 	var rd := d.fai_reset()
-	controlla(rd["spinta_in_attesa"] == 1, "il riepilogo dice la spinta della run dopo")
+	controlla(rd["bonus_delle_fusioni"] == 0.05, "il riepilogo dice il bonus preso")
 	d.tocca()
-	controlla(d.banco.spinta_della_run, "la run dopo ha la spinta")
-	# Con Spinta lunga due run, e una Fusione durante la spinta la fa ripartire da capo (R-COS-977, R-COS-1007).
+	controlla(vicini(d.banco.bonus_delle_fusioni_della_run, 0.05), "la run dopo ha il bonus")
+	_gioca_fino_all_avviso(d)
+	controlla(d.fai_reset()["bonus_delle_fusioni"] == 0.0, "un bonus gia preso non si ridice")
+	# Con Spinta lunga ogni Fusione vale di più, e la somma si ferma al tetto (R-COS-2300).
 	var l := _al_capitolo_4()
 	l.albero.livelli["spinta_lunga"] = 1
-	_copie(l, "Galassia nana satellite", 4)
-	l.fai_la_ricetta(Banco.FUSIONE)
-	l.tocca()
-	controlla(l.banco.spinta_della_run and l.banco.spinta_in_attesa == 1, "con Spinta lunga dopo la prima run ne resta una")
-	_gioca_fino_all_avviso(l)
-	l.fai_reset()
-	l.fai_la_ricetta(Banco.FUSIONE)
-	l.tocca()
-	controlla(l.banco.spinta_della_run and l.banco.spinta_in_attesa == 1, "una Fusione durante la spinta la fa ripartire da due run, senza sommare")
+	_copie(l, Banco.FUSIONE, 6)
+	_copie(l, "Galassia nana satellite", 2)
+	var al_tetto := l.fai_la_ricetta(Banco.FUSIONE)
+	controlla(vicini(al_tetto["bonus"], 0.5) and vicini(al_tetto["bonus_aggiunto"], 0.05),
+		"la settima Fusione porta solo quanto manca al tetto")
 
 
 func prova_delle_stelle_in_ammassi() -> void:
@@ -365,16 +365,17 @@ func prova_del_salvataggio_del_banco_del_capitolo_4() -> void:
 	var p := _al_capitolo_4()
 	p.banco.buchi_neri_centrali_totali = 2
 	p.banco.fusioni_totali = 3
-	p.banco.spinta_in_attesa = 1
-	p.banco.spinta_della_run = true
+	p.banco.bonus_delle_fusioni_della_run = 0.1
 	var di_nuovo := Partita.da_dizionario(p.a_dizionario())
 	controlla(di_nuovo.banco.buchi_neri_centrali_totali == 2 and di_nuovo.banco.fusioni_totali == 3
-		and di_nuovo.banco.spinta_in_attesa == 1 and di_nuovo.banco.spinta_della_run, "il banco del capitolo 4 e la spinta si salvano")
-	var vecchio: Dictionary = p.banco.a_dizionario()
-	for chiave in ["buchi_neri_centrali_totali", "fusioni_totali", "spinta_in_attesa", "spinta_della_run"]:
-		vecchio.erase(chiave)
-	var b := Banco.da_dizionario(vecchio)
-	controlla(b.spinta_in_attesa == 0 and not b.spinta_della_run, "un salvataggio di prima non ha spinta")
+		and vicini(di_nuovo.banco.bonus_delle_fusioni_della_run, 0.1), "il banco del capitolo 4 e il bonus si salvano")
+	# Un salvataggio di prima aveva la spinta che aspettava: le sue Fusioni sono nell'album, e il bonus arriva.
+	_copie(p, Banco.FUSIONE, 2)
+	var vecchio: Dictionary = p.a_dizionario()
+	vecchio["banco"].erase("bonus_delle_fusioni_della_run")
+	vecchio["banco"]["spinta_in_attesa"] = 1
+	controlla(vicini(Partita.da_dizionario(vecchio).banco.bonus_delle_fusioni_della_run, 0.1),
+		"un salvataggio di prima prende il bonus delle Fusioni che ha gia fatto")
 
 
 ## La riga della galassia nel riepilogo (R-COS-1312): quando la sua cattura lenta non da niente, perche i suoi elementi

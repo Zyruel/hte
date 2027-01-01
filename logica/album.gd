@@ -1,6 +1,6 @@
 class_name Album
 extends RefCounted
-## Gli album del Cosmo nel prototipo: le copie di ogni voce, la garanzia delle voci rare e i bonus.
+## Gli album del Cosmo nel prototipo: le copie di ogni voce, la garanzia delle voci rare del reset e i bonus.
 ## E logica, non schermo. La partita lo chiama quando produce e al reset; la vista
 ## (vista/schermata_album.gd) legge lo stato.
 ##
@@ -47,9 +47,6 @@ var mostrate_nella_run := 0
 var prima_run := true
 ## Gli elementi che hanno gia la loro casella nella Tavola, mostrata o in coda.
 var elementi_visti: Array = ["idrogeno", "elio", "litio"]
-## I passi in piu sulla garanzia degli eventi che danno gli achievement dei tocchi: {evento: passi}. Li
-## scrive la partita da Achievement.passi_in_piu(), che li salva: qui non si salvano.
-var passi_degli_achievement: Dictionary = {}
 ## Il caso: un generatore di numeri a caso. Le prove gli danno un seme fisso, cosi danno sempre lo
 ## stesso risultato.
 var caso := RandomNumberGenerator.new()
@@ -107,6 +104,22 @@ func voci_dell_album(album: String) -> Array:
 	return D.VOCI.filter(func(v): return v["album"] == album)
 
 
+## Le voci di un album dei capitoli aperti fino a "capitolo": le sole che l'album mostra e conta (R-COS-2349,
+## R-COS-2347). Una voce di un capitolo dopo puo arrivare prima (la Nana rossa alla sua soglia di metallicita).
+func voci_dei_capitoli_aperti(album: String, capitolo: int) -> Array:
+	return voci_dell_album(album).filter(func(v): return v["capitolo"] <= capitolo)
+
+
+## Quante di quelle voci si vedono.
+func ottenute(album: String, capitolo: int) -> int:
+	return voci_dei_capitoli_aperti(album, capitolo).filter(func(v): return visibile(v["nome"])).size()
+
+
+## Quante sono quelle voci, ottenute o no.
+func tutte(album: String, capitolo: int) -> int:
+	return voci_dei_capitoli_aperti(album, capitolo).size()
+
+
 func dati_della_voce(nome: String) -> Dictionary:
 	for v in D.VOCI:
 		if v["nome"] == nome:
@@ -158,8 +171,8 @@ func elemento_nuovo(elemento: String) -> void:
 
 ## Le occasioni andate a vuoto di una voce, per la sua sagoma (R-GEN-160): per le voci rare per caso
 ## i tentativi falliti; per le altre i reset da quando la casella si e aperta, cioe dall'inizio del
-## capitolo 1 ("reset_fatti"). Per le voci degli eventi le occasioni mancate: gli eventi finiti senza un
-## tocco, e per le voci rare del Raggio cosmico i tentativi falliti.
+## capitolo 1 ("reset_fatti"). Per le voci degli eventi le occasioni mancate, che aprono l'istruzione:
+## gli eventi finiti senza un tocco, e per le voci rare del Raggio cosmico i tentativi falliti.
 func tentativi_a_vuoto(nome: String, reset_fatti: int) -> int:
 	var v := dati_della_voce(nome)
 	match v.get("via", ""):
@@ -208,19 +221,19 @@ func istruzione(nome: String) -> String:
 				"Grumo di gas in caduta":
 					return "Tocca il grumo di gas che cade verso la stella, prima che arrivi."
 				"Berillio-8":
-					return "Con la fusione dell'elio accesa, tocca il lampo nel nucleo della stella: dura un istante, e ogni volta che lo manchi dura un po' di più."
+					return "Quando la stella fonde elio, tocca il lampo nel suo nucleo."
 				"Raggio cosmico":
 					return "Dopo la prima supernova, tocca il raggio che attraversa la stella dritto e veloce."
 				"Brillamento di nana rossa":
-					return "Con la nana rossa nell'album, tocca il lampo di una piccola stella rossa lontana: dura un istante, e ogni volta che lo manchi dura un po' di più."
+					return "Con la nana rossa nell'album, tocca il lampo di una piccola stella rossa lontana."
 				"Lampo gamma e onda gravitazionale":
-					return "Dopo ogni kilonova del banco, tocca il lampo dello scontro lontano: dura un istante, e ogni volta che lo manchi dura un po' di più."
+					return "Dopo ogni kilonova del banco, tocca il lampo dello scontro lontano."
 				"Galassia nana in arrivo":
-					return "Dal capitolo 4, con la stella accesa, tocca la piccola galassia che passa lontano, poco sotto la fascia della galassia, vicino al centro: dura un istante, e ogni volta che la manchi dura un po' di più."
+					return "Dal capitolo 4, con la stella accesa, tocca la piccola galassia che passa lontano, poco sotto la fascia della galassia, vicino al centro."
 				"Collisione nel disco di detriti":
-					return "Dal capitolo 5, quando il gas del disco è finito, tocca la nube di polvere che si accende sul disco: dura un istante, e ogni volta che la manchi dura un po' di più."
+					return "Dal capitolo 5, quando il gas del disco è finito, tocca la nube di polvere che si accende sul disco."
 				"Sciame di meteore":
-					return "Dopo la run del Sole, con la stella accesa, tocca le stelle cadenti che partono da un punto del cielo, nello sfondo: durano un istante, e ogni volta che le manchi durano un po' di più."
+					return "Dopo la run del Sole, con la stella accesa, tocca le stelle cadenti che partono da un punto del cielo, nello sfondo."
 	return ""
 
 
@@ -229,12 +242,12 @@ static func _nome_della_classe(v: Dictionary) -> String:
 	return String(Classi.profilo(v.get("classe", Classi.MASSICCIA))["nome"]).to_lower()
 
 
-## La probabilita di una voce rara al prossimo tentativo: partenza piu un passo per ogni fallimento.
-## Le voci rare del Raggio cosmico hanno il passo doppio quando la voce dell'evento ha lo strato 2: la
-## scheda dell'evento agisce solo sulla garanzia (R-GEN-192; il raddoppio e una Proposta).
+## La probabilita di una voce rara del reset o del disco al prossimo tentativo: partenza piu un passo per ogni
+## fallimento. Le voci del Raggio cosmico non hanno garanzia: la loro probabilita la dicono i nodi dell'albero
+## (Albero.probabilita_del_raggio).
 func probabilita(nome: String) -> float:
 	var v := dati_della_voce(nome)
-	var p: float = v["partenza"] + passo_della_garanzia(v) * passi_della_garanzia(nome) * falliti.get(nome, 0)
+	var p: float = v["partenza"] + passo_della_garanzia(v) * falliti.get(nome, 0)
 	# Con il passo calcolato, (1 - partenza) / 19 x 19 puo dare 0,9999999999999999 invece di 1: un soffio sotto 1
 	# vale 1, perche la voce arrivi davvero per certa.
 	return 1.0 if p >= 1.0 - 1e-12 else p
@@ -242,27 +255,12 @@ func probabilita(nome: String) -> float:
 
 ## Il passo della garanzia di una voce: quanto sale la probabilita a ogni tentativo a vuoto. Le voci rare del reset (la
 ## via "rara") lo hanno dalla partenza, perche arrivino per certo al tentativo D.TENTATIVI_DELLA_CERTEZZA (A-COS-054):
-## al tentativo 20 ci sono stati 19 tentativi a vuoto, e partenza + passo x 19 deve fare 1. Le voci del Raggio cosmico
-## e degli elementi hanno il passo scritto nei dati. "static" perche non legge niente dell'album: solo la voce.
+## al tentativo 20 ci sono stati 19 tentativi a vuoto, e partenza + passo x 19 deve fare 1. "static" perche non legge niente dell'album: solo la voce.
 static func passo_della_garanzia(v: Dictionary) -> float:
 	# Anche le voci rare per caso del disco del capitolo 5, il pianeta di lava e il pianeta errante (R-COS-600, R-COS-601).
 	if v.get("via", "") in ["rara", "disco_raro"]:
 		return (1.0 - float(v["partenza"])) / (D.TENTATIVI_DELLA_CERTEZZA - 1)
-	return v["passo"]
-
-
-## Quanti passi vale un'occasione mancata per la garanzia di una voce. Per una voce di un evento (o una
-## voce rara che un evento fa cadere): uno, piu uno se la scheda dell'evento ha lo strato 2 (R-COS-797),
-## piu uno per ogni achievement dei tocchi dell'evento (R-GEN-180). Per le altre voci 1.
-func passi_della_garanzia(nome: String) -> int:
-	var evento := ""
-	if nome in D.VOCI_DEL_RAGGIO:
-		evento = "Raggio cosmico"
-	else:
-		evento = dati_della_voce(nome).get("evento", "")
-	if evento == "":
-		return 1
-	return 1 + (1 if strati_di(evento) >= 2 else 0) + int(passi_degli_achievement.get(evento, 0))
+	return 0.0
 
 
 # ---------- quando le vie scattano ----------
@@ -393,20 +391,25 @@ func evento_preso(evento: String) -> Array:
 	return [evento]
 
 
-## Un evento finito senza tocco: un'occasione mancata per la sua voce. Serve alla sagoma (R-GEN-159) e,
-## per Berillio-8, alla sua garanzia: resta a schermo piu a lungo (R-COS-021).
+## Un evento finito senza tocco: un'occasione mancata per la sua voce. Serve alla sagoma (R-GEN-159).
 func evento_mancato(evento: String) -> void:
 	falliti[evento] = falliti.get(evento, 0) + 1
 
 
-## Il tentativo di un tocco del Raggio cosmico: una sola voce rara, a caso tra quelle che mancano, con
-## la sua garanzia (R-COS-349, R-GEN-192). Restituisce la voce arrivata, o "" se non e arrivata niente.
-func tentativo_del_raggio() -> String:
+## Il tentativo di un Raggio cosmico: una sola voce rara, a caso tra quelle che mancano, con la probabilita dei nodi
+## (R-COS-349, R-COS-2186), senza garanzia. Restituisce la voce arrivata, o "" se non e arrivata niente.
+func tentativo_del_raggio(probabilita_del_raggio: float) -> String:
 	var mancanti: Array = D.VOCI_DEL_RAGGIO.filter(func(n): return copie_di(n) == 0)
 	if mancanti.is_empty():
 		return ""
 	var nome: String = mancanti[caso.randi_range(0, mancanti.size() - 1)]
-	return nome if tenta(nome) else ""
+	# randf() puo dare 1: con la probabilita piena il caso non si chiede.
+	if probabilita_del_raggio < 1.0 and caso.randf() >= probabilita_del_raggio:
+		falliti[nome] = falliti.get(nome, 0) + 1
+		return ""
+	falliti[nome] = 0
+	_dai_copia(nome)
+	return nome
 
 
 ## Una copia di un elemento raro, che arriva con i frammenti del Raggio cosmico (R-COS-165). Un elemento
@@ -479,7 +482,7 @@ func bonus_destini() -> float:
 		1.0 + (D.TETTO_DESTINI - 1.0) / D.STRATI_DESTINI * strati_dell_album("Destini stellari"))
 
 
-## Il fattore del guadagno offline, il bonus di Isotopi (R-COS-551, R-COS-1020).
+## Il fattore del guadagno offline, il bonus di Isotopi (R-COS-2286, R-COS-1020).
 func fattore_offline() -> float:
 	return minf(D.TETTO_OFFLINE, D.PASSO_OFFLINE * strati_dell_album("Isotopi"))
 
@@ -542,7 +545,7 @@ static func dati_dello_strato_2(voce: Dictionary) -> Array:
 	return risultato
 
 
-## Il numero che un dato di una voce scrive in grande (R-GEN-493), l'inizio del suo valore; "" se il dato e una frase.
+## Il numero che un dato di una voce scrive in grande (R-GEN-569), l'inizio del suo valore; "" se il dato e una frase.
 static func numero_del_dato(voce: String, campo: String) -> String:
 	return S2.NUMERI.get(voce, {}).get(campo, "")
 

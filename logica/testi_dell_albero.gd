@@ -1,8 +1,9 @@
 class_name TestiDellAlbero
 extends RefCounted
 ## I testi delle schede dei nodi dell'albero degli elementi: il perche (la prima riga), l'effetto, e che cosa da un elemento
-## alla stella dopo (R-COS-1443, prompt 92; riscritti asciutti al prompt 131). Solo dati e scelta del testo, come
-## testi_degli_album.gd: la vista li fa passare da Nomi.nel_testo, che mette i nomi del Cosmo al posto dei nomi umani.
+## alla stella dopo (R-COS-1443; testi asciutti). Dati, scelta del testo e, in fondo, i testi degli effetti con i numeri,
+## calcolati dalle funzioni di albero.gd. La vista li fa passare da Nomi.nel_testo, che mette i nomi del Cosmo al posto
+## dei nomi umani.
 ##
 ## La regola di scrittura dei testi del gioco (docs/interfaccia/01-comune.md): che cosa ottiene il giocatore, quando e dove, e
 ## che cosa gli serve, una frase per sezione, senza formule, senza isotopi e senza parole di lavoro. Il perche e una frase di
@@ -23,6 +24,9 @@ const PERCHE := {
 	"stelle_di_popolazione_iii": "Le prime stelle erano grandi, senza metalli, e vivevano pochi milioni di anni.",
 	"elio": "La fusione dell'idrogeno fa elio.",
 	"tocco_calore": "Il nucleo di elio si scalda contraendosi.",
+	"tocco_innesco": "Le fusioni accelerano molto con la temperatura.",
+	"tocco_termostato": "La stella scaldata si espande e si raffredda.",
+	"tocco_mano": "Ogni swipe riempie di più.",
 	"berillio_8": "Due nuclei di elio si uniscono per un attimo.",
 	"carbonio": "Il carbonio, con l'ossigeno, raffredda il gas delle prime supernove.",
 	"ossigeno": "L'ossigeno, con il carbonio, raffredda il gas delle prime supernove.",
@@ -49,7 +53,7 @@ const PERCHE := {
 	"calcio": "L'argon cattura un nucleo di elio e diventa calcio.",
 	"polvere": "La polvere è fatta di silicati e di carbonio.",
 	"ferro": "Il ferro spinge i venti delle stelle calde, sta nella polvere e dà elettroni alle stelle fredde.",
-	"tocco_pulsazione": "Nelle stelle calde il ferro trattiene la luce e le fa pulsare.",
+	"tocco_trattenuto": "Il ferro rende opaco il gas e trattiene il calore.",
 	"supernova_da_collasso": "Il nucleo di ferro non fonde più e collassa.",
 	"stella_di_massa_intermedia": "Con il gas raffreddato nascono stelle sotto circa 8 masse solari.",
 	"fluoro": "Nasce dall'azoto che cattura elio nelle stelle giganti.",
@@ -227,7 +231,7 @@ static func perche(id: String) -> String:
 
 
 ## Gli effetti dei nodi nuovi dell'albero degli elementi, che la scheda dice sotto il perche (prompt 92). I 42 nodi di oggi
-## hanno il loro effetto in Albero.effetto_del_nodo. Un nodo Elemento che non e qui dice dove arriva, con il testo breve
+## hanno il loro effetto in effetto_del_nodo, piu sotto. Un nodo Elemento che non e qui dice dove arriva, con il testo breve
 ## della Tavola (effetto, sotto). Un evento o una voce scritti "[voce:nome umano]" prendono il nome a schermo
 ## (Nomi.effetto_del_nodo); i nomi dei generatori e degli elementi li cambia Nomi.nel_testo.
 const EFFETTI := {
@@ -254,7 +258,7 @@ const EFFETTI := {
 	"stelle_di_popolazione_iii": "Quattro run di stelle senza metalli: ognuna apre altri elementi, e la quarta esplode.",
 	"nube_troppo_piccola": "Puoi scegliere la nube troppo piccola, che lascia una nana bruna.",
 	"stella_di_massa_intermedia": "Puoi scegliere la stella di massa intermedia: run lenta, con la cattura lenta di neutroni dopo l'avviso.",
-	"stella_molto_massiccia": "Puoi scegliere la stella molto massiccia: produce il doppio e si ferma all'avviso; apre il capitolo 2.",
+	"stella_molto_massiccia": "Puoi scegliere la stella molto massiccia: produce il doppio e si ferma all'avviso.",
 	"riga_del_neon": "Apre la riga del neon nella Tavola: accesa, al reset della stella massiccia porta rame, zinco, gallio, germanio, arsenico, rubidio e stronzio, se aperti.",
 	"supernova_da_collasso": "Dalla run dopo la stella è massiccia, butta fuori il ferro e si aprono i rami dell'esplosione.",
 	"nana_bianca_di_carbonio_e_ossigeno": "La stella di massa intermedia lascia una nana bianca nell'album.",
@@ -269,7 +273,7 @@ const EFFETTI := {
 	"supernova_di_tipo_ia": "Al banco due nane bianche fanno una supernova di tipo Ia.",
 	"kilonova": "Al banco due stelle di neutroni fanno una kilonova.",
 	"buco_nero_supermassiccio_centrale": "Al banco tanti buchi neri stellari fanno il buco nero centrale.",
-	"fusione_con_una_galassia_nana": "Al banco le piccole galassie si fondono con la nostra: la run dopo produce di più.",
+	"fusione_con_una_galassia_nana": "Al banco le piccole galassie si fondono con la nostra: la stella produce di più, per sempre.",
 	"galassia_ellittica": "Al banco due galassie a disco del nodo di casa fanno una galassia ellittica.",
 	"cattura_rapida_di_neutroni": "La kilonova dà anche gli elementi pesanti che hai aperto.",
 	"censimento_galattico": "Dà le voci delle parti dell'album Galassia.",
@@ -291,3 +295,124 @@ static func effetto(id: String) -> String:
 	if Albero.nodo_dell_albero(id).get("tipo", "") == "Elemento":
 		return Tavola.come_si_ottiene(id, true)
 	return ""
+
+
+# --- gli effetti dei 42 nodi di oggi, con i loro numeri ---
+
+## Il testo dell'effetto di un nodo al livello dato, come lo legge il giocatore prima dei nomi a schermo
+## (Nomi.effetto_del_nodo). In un nodo con piu livelli ogni numero e scritto "{chiave}" e diventa il valore di adesso e,
+## subito dopo, il valore al livello dopo, segnato per la vista che lo scrive tra parentesi e in celeste (R-COS-1667;
+## scelta di design "Solo i numeri"): "produce ×3,38 (×5,06)". Al livello massimo resta il solo valore di adesso.
+## String.format sostituisce ogni "{chiave}" del testo con il valore della chiave nel dizionario; i segni "{1}" dei
+## nomi degli elementi non sono chiavi del dizionario, e restano per Nomi.
+## "base" e l'albero della partita: i numeri si calcolano con gli elementi gia comprati, che li cambiano (lo zolfo
+## l'innesco, il fluoro il gas dei tocchi, il fosforo i venti). Senza, si calcolano sul solo nodo.
+static func effetto_del_nodo(id: String, livello_: int = 0, base: Albero = null) -> String:
+	var valori := {
+		"tocchi_al_secondo": _cifra(RegoleCapitolo1.TAP_AL_SECONDO),
+		"secondi_di_gonfiore": _cifra(Tocco.ATTESA_DEL_ROSSO),
+	}
+	var adesso := numeri_dell_effetto(id, livello_, base)
+	var dopo := numeri_dell_effetto(id, livello_ + 1, base) if livello_ < Albero.livello_massimo(id) else {}
+	for chiave in adesso:
+		valori[chiave] = adesso[chiave] + (" " + Nomi.livello_dopo(dopo[chiave]) if dopo.has(chiave) else "")
+	return String(Albero.dati_del_nodo(id)["effetto"]).format(valori)
+
+
+## I numeri dell'effetto di un nodo con piu livelli a un livello, per chiave, scritti come li legge il giocatore. Li
+## calcolano le stesse funzioni che usa la partita, su un albero con il solo nodo a quel livello: cosi il testo non
+## ripete i conti e non resta indietro quando cambiano. Al livello 0 il valore e quello senza il nodo (per esempio ×1).
+## Un nodo a un livello solo non ha numeri: il suo testo dice che cosa apre.
+## Con "base", l'albero della partita, il conto parte da una copia di lui con il solo nodo cambiato al livello dato: cosi
+## gli elementi comprati, che cambiano questi numeri, ci sono. Senza, l'albero e vuoto.
+static func numeri_dell_effetto(id: String, l: int, base: Albero = null) -> Dictionary:
+	var a := Albero.new()
+	if base != null:
+		a = Albero.da_dizionario(base.a_dizionario())
+		a.effetti_accesi = base.effetti_accesi
+	a.livelli[id] = l
+	var n := Albero.dati_del_nodo(id)
+	if n.has("evento"):
+		match String(n["scala"]):
+			"frequenza":
+				if id == "grumo_ricompensa":
+					return {"ora": NumeroGrande.fattore(a.fattore_grumo())}
+				return {"ora": NumeroGrande.fattore(a.fattore_frequenza(String(n["evento"])))}
+			"fortuna":
+				return {"ora": "%d%%" % roundi(a.probabilita_del_raggio() * 100.0)}
+	var disco := a.effetti_del_disco()
+	match id:
+		"rotazione":
+			return {"ora": str(l)}
+		"cno":
+			return {"ora": NumeroGrande.fattore(a.fattore_cno())}
+		"arricchimento":
+			var somma := 0
+			for x in a.livelli_di_partenza():
+				somma += int(x)
+			return {"ora": str(somma)}
+		"innesco":
+			var per_tap := a.idrogeno_per_tap(RegoleCapitolo1.IDROGENO_PER_TAP)
+			return {"ora": NumeroGrande.fattore(per_tap / RegoleCapitolo1.IDROGENO_PER_TAP),
+				"secondi": _cifra(RegoleCapitolo1.SOGLIA_DI_INNESCO * EffettiDegliElementi.fattore_dell_innesco(a)
+					/ (RegoleCapitolo1.TAP_AL_SECONDO * per_tap))}
+		"venti":
+			# Un minuto di venti con metallicita totale 0 e senza il tetto, che qui non conta: il numero del nodo da solo,
+			# senza il fattore di Esplosioni ricche, che vale in un tratto di metallicita.
+			return {"ora": _cifra(a.venti(1.0, 0.0, INF) / a.fattore_della_resa_dei_nodi(0.0))}
+		"tocco_gas":
+			return {"ora": _cifra(Tocco.SECONDI_DI_GAS[l - 1] * EffettiDegliElementi.fattore_del_gas(a)) if l > 0 else "0"}
+		"tocco_calore":
+			return {"ora": "+%s%%" % _cifra(Tocco.BONUS_DEL_CALORE[l - 1] * 100.0) if l > 0 else "+0%"}
+		"tocco_innesco":
+			return {"ora": _cifra(Tocco.barra(a)["giallo"])}
+		"tocco_termostato":
+			return {"ora": _cifra(Tocco.BLOCCHI_DEL_CALORE - float(Tocco.barra(a)["cima"]))}
+		"tocco_trattenuto":
+			return {"ora": _cifra(Tocco.barra(a)["secondi_per_blocco"])}
+		"tocco_mano":
+			return {"ora": _cifra(Tocco.barra(a)["swipe"])}
+		"accensione_precoce":
+			return {"ora": _cifra(a.soglia_della_nova(Compagno.IDROGENO_PER_NOVA))}
+		"trasferimento_di_massa":
+			return {"ora": NumeroGrande.fattore(a.fattore_del_trasferimento())}
+		"stelle_in_ammassi":
+			return {"ora": NumeroGrande.fattore(a.fattore_delle_stelle_in_ammassi())}
+		"crescita_per_accrescimento":
+			return {"ora": str(a.copie_del_buco_nero_centrale(Banco.COPIE_DEL_BUCO_NERO_CENTRALE))}
+		"esplosioni_ricche":
+			return {"ora": NumeroGrande.fattore(pow(Albero.PASSO_DEI_NODI_DI_CAPITOLO, l))}
+		"gas_riciclato":
+			return {"ora": NumeroGrande.fattore(pow(Albero.PASSO_DEI_NODI_DI_CAPITOLO, l))}
+		"disco_massiccio":
+			return {"ora": NumeroGrande.fattore(disco.get("disco", 1.0))}
+		"polvere_della_zona_fredda":
+			return {"ora": NumeroGrande.fattore(disco.get("zona_fredda", 1.0))}
+		"linea_della_neve":
+			return {"ora": NumeroGrande.fattore(disco.get("fredda", 1.0))}
+		"accrescimento_di_ciottoli":
+			return {"ora": NumeroGrande.fattore(disco.get("calda", 1.0))}
+		"ambiente_tranquillo":
+			return {"ora": NumeroGrande.fattore(disco.get("gas", 1.0))}
+		"compagna_larga":
+			return {"ora": _cifra(disco.get("compagno", Disco.POLVERE_CON_COMPAGNO) * 100.0) + "%"}
+		"nebulosa_massiccia":
+			return {"ora": NumeroGrande.fattore(disco.get("sole", 1.0))}
+		"giove_che_migra":
+			return {"ora": NumeroGrande.fattore(disco.get("giove", 1.0))}
+		"flusso_guidato":
+			return {"ora": _cifra(Ragnatela.quota_del_filamento(a.livelli) * 100.0) + "%"}
+		"pozzi_di_materia_oscura", "galassie_che_cadono":
+			return {"ora": NumeroGrande.fattore(Ragnatela.cala(l))}
+		"alone_in_crescita":
+			return {"ora": NumeroGrande.fattore(Ragnatela.attrazione_per_i_livelli(a.livelli))}
+	return {}
+
+
+## Un numero come lo scrive un testo: senza decimali se e intero, con la virgola se no (1,5). snappedf arrotonda al
+## centesimo, perche 0,1 x 100 da 10,000000000000002.
+static func _cifra(x: float) -> String:
+	var arrotondato := snappedf(x, 0.01)
+	if arrotondato == floorf(arrotondato):
+		return str(int(arrotondato))
+	return String.num(arrotondato).replace(".", ",")

@@ -1,5 +1,5 @@
 extends "res://prove/base_delle_prove.gd"
-## Nessuna schermata tiene l'aspetto di prima (R-GEN-548): un riquadro piatto, pieno o con il bordo, non sta ne nel
+## Nessuna schermata tiene l'aspetto di prima (R-GEN-562): un riquadro piatto, pieno o con il bordo, non sta ne nel
 ## tema ne su un controllo di una schermata aperta, e nessuno ne disegna uno a mano. Le prove guardano per categoria,
 ## cosi fermano anche un pezzo nuovo.
 ##
@@ -20,18 +20,24 @@ const PIATTI_A_MANO := ["StyleBoxFlat.new", "ColorRect.new", "extends ColorRect"
 const AMMESSI := {
 	"stile.gd": [1, "il cielo di una schermata intera"],
 	"albero_disegnato.gd": [1, "il cielo della discesa"],
+	"barra_della_vita.gd": [2, "la linea di quanto la stella e fatta"],
+	"livello_dello_strato.gd": [2, "la linea verso il prossimo raddoppio"],
 	"casella_con_anello.gd": [1, "il trattino di \"Nessuno\""],
-	"finestre.gd": [2, "il velo dietro una finestra; il cielo di una pagina"],
+	"finestre.gd": [1, "il cielo di una pagina"],
+	"tocco_fuori.gd": [1, "il velo sotto una scheda aperta"],
+	"eventi_a_schermo.gd": [1, "il cielo che si scurisce con il Berillio-8"],
 	"fine_della_run.gd": [2, "il buio che scende sulla stella; il velo della pagina di un capitolo"],
 	"grande_freddo_a_schermo.gd": [1, "la scena si spegne"],
-	"intestazione_della_run.gd": [2, "la linea della massa e il suo segno"],
 	"linea_del_censimento.gd": [3, "una linea a tacche"],
 	"linea_del_nucleo.gd": [3, "una linea a tacche"],
 	"linea_della_fila.gd": [3, "una linea a tacche"],
 	"linea_delle_decadi.gd": [2, "la linea delle ere"],
 	"pagina_dell_orologio.gd": [1, "il velo a tutto schermo"],
 	"principale.gd": [1, "la fascia nera in alto (R-GEN-337)"],
+	"premio_dell_evento.gd": [1, "l'ombra sotto il riquadro del premio, sopra la barra"],
 	"prologo_a_schermo.gd": [1, "il velo sotto il testo, che sfuma"],
+	"scheda_del_nodo.gd": [1, "le tacche dei livelli"],
+	"schermata_albero.gd": [2, "il buio dietro la testa e i bottoni, che sfuma"],
 	"sfondo_galassia.gd": [3, "il cielo"],
 }
 
@@ -91,6 +97,7 @@ func prova_nessuna_schermata_ha_un_riquadro_piatto() -> void:
 		if s is Interfaccia:
 			guardati.append_array(_tutti(s.finestre))
 		_controlla_i_controlli(nome, guardati)
+		_controlla_i_nomi(nome, guardati)
 		await aiuti._chiudi(s)
 	# Le schermate che non vengono dalla barra: la barra, il prologo, la fine della run e la pagina dell'orologio.
 	var p: Partita = aiuti._partita_ricca(3)
@@ -107,9 +114,10 @@ func prova_nessuna_schermata_ha_un_riquadro_piatto() -> void:
 	fine.mostra(PaginaDellaFine.dalla_nube(p), false)
 	fine.apri_il_foglio()
 	await aiuti._aspetta(5)
-	controlla(fine._foglio != null, "Tutta la run si e aperta")
+	controlla(finestre.aperta(), "Tutta la run si e aperta")
 	for coppia in [["Barra", barra], ["Prologo", prologo], ["Orologio", orologio], ["Fine della run", fine]]:
 		_controlla_i_controlli(coppia[0], _tutti(coppia[1]))
+		_controlla_i_nomi(coppia[0], _tutti(coppia[1]))
 	for pezzo in [fine, sfondo, ui, finestre, orologio, prologo, barra]:
 		pezzo.free()
 	aiuti._rimetti_la_finestra(prima)
@@ -194,3 +202,17 @@ func _disegna_piatto(stile: StyleBox) -> bool:
 ## barra, un foglio), anche largo quanto lei, e un riquadro di prima.
 func _e_il_cielo(stile: StyleBox, c: Control) -> bool:
 	return stile.has_meta("cielo") and c is Schermata
+
+
+## Nel Cosmo un elemento si chiama con il suo numero nella pietra e con il soprannome, mai con il nome degli umani
+## (R-GEN-085): si guardano le scritte di ogni pezzo, visibile o no.
+func _controlla_i_nomi(dove: String, nodi: Array) -> void:
+	var umani := RegEx.create_from_string("(?i)(?<![\\p{L}])(%s)(?![\\p{L}])" % "|".join(Nomi.D.FILA.map(func(c: Dictionary) -> String: return c["elemento"]) + ["deuterio"]))
+	var trovati := []
+	for nodo in nodi:
+		for proprieta in ["text", "testo_corto"]:
+			var testo = nodo.get(proprieta)
+			var nome := umani.search(testo) if testo is String else null
+			if nome != null and not (nodo is TextEdit) and not testo in trovati:
+				trovati.append(testo)
+	controlla(trovati.is_empty(), "\"%s\" non dice i nomi degli umani: %s" % [dove, trovati])

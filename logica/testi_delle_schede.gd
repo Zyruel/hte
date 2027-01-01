@@ -1,19 +1,13 @@
 class_name TestiDelleSchede
 extends RefCounted
 ## Cio che gli album e la scheda di una voce dicono e che non sta nei dati di una voce: l'ordine degli album dal piu
-## piccolo al piu grande con la grandezza che ognuno guarda (R-COS-2054, R-COS-2056), il bonus di un album in una riga
-## (R-COS-2057), come e arrivata una voce, da dove viene una che manca (R-COS-2061). La vista li scrive com'escono da qui.
+## piccolo al piu grande (R-COS-2346, R-COS-2349), il bonus di un album in una riga
+## (R-COS-2350), come e arrivata una voce, da dove viene una che manca (R-COS-2354). La vista li scrive com'escono da qui.
 
-## Gli album nell'ordine dell'elenco, ognuno con la grandezza di cio che raccoglie.
-const DAL_PIU_PICCOLO := [["Isotopi", "un nucleo"], ["Destini stellari", "una stella di neutroni, 25 km"],
-	["Pianeti", "la Terra"], ["Sistema Solare", "fino a Nettuno"], ["Galassia", "centomila anni luce"],
-	["Ragnatela cosmica", "centinaia di milioni di anni luce"]]
-## Che cosa fa il bonus di un album, detto nella scheda di una sua voce.
-const SPIEGA_IL_BONUS := {"Isotopi": "Ogni strato aperto alza il guadagno offline.",
-	"Destini stellari": "Ogni strato aperto fa crescere più in fretta l'accrescimento.",
-	"Galassia": "Ogni strato aperto trattiene più metalli: il reset dà più metallicità.",
-	"Pianeti": "Ogni strato aperto fa pesare di più quattro elementi nella Tavola, anche quelli prodotti prima.",
-	"Ragnatela cosmica": "Ogni strato aperto fa pesare di più ogni stella nel censimento galattico, e sulla mappa scorre più materia."}
+## Gli album nell'ordine dell'elenco: da cio che e piu piccolo, un nucleo, a cio che e piu grande.
+const DAL_PIU_PICCOLO := ["Isotopi", "Destini stellari", "Pianeti", "Sistema Solare", "Galassia", "Ragnatela cosmica"]
+## Quante lettere stanno accanto a un oggetto senza andare a capo o uscire.
+const PAROLE_ACCANTO_ALL_OGGETTO := 28
 ## Le poche parole sotto la sagoma di una voce che manca: da dove viene, per la sua via.
 const DA_DOVE_VIENE := {"prologo": "il prologo", "elemento": "la produzione", "produzione": "la produzione",
 	"reset": "fine di una stella", "condizione": "fine di una stella", "rara": "rara", "disco_raro": "rara",
@@ -22,16 +16,12 @@ const DA_DOVE_VIENE := {"prologo": "il prologo", "elemento": "la produzione", "p
 	"ragnatela": "la ragnatela", "finale": "il finale", "non_esiste": "non esiste ancora"}
 
 
-static func quanti_strati(n: int) -> String:
-	return "1 strato" if n == 1 else "%d strati" % n
-
-
 ## Il valore del bonus di un album adesso, in tempo di gioco (R-COS-842); "" se l'album non ne ha uno da dire. I numeri
 ## li da la logica.
 static func bonus_in_breve(partita: Partita, album: String) -> String:
 	match album:
 		"Isotopi":
-			return "offline: un'ora via vale %s di run" % durata(partita.album.secondi_di_run_per_ora_via())
+			return "un'ora via vale %s di run" % durata(partita.album.secondi_di_run_per_ora_via())
 		"Destini stellari":
 			return "accrescimento ×%s dalla run dopo" % _fattore(partita.album.bonus_destini())
 		"Galassia":
@@ -51,6 +41,28 @@ static func bonus_in_breve(partita: Partita, album: String) -> String:
 	return ""
 
 
+## Cio che si scrive accanto all'oggetto della scheda (R-GEN-567): la massa e quanto e largo, con "circa" se lo sono; "" se
+## la voce non lo dice o lo dice con una frase lunga. "dati" e l'elenco [campo, valore, numero] della voce.
+static func accanto_all_oggetto(dati: Array) -> Dictionary:
+	var detto := {"massa": "", "quanto_e_largo": ""}
+	for d in dati:
+		var diviso := Album.spezza_il_numero(d[1], d[2])
+		if diviso.is_empty():
+			continue
+		var numero := String(diviso[0]).replace("Circa ", "circa ")
+		if d[0] == "Massa":
+			# Dopo il numero c'e l'unita, e poi una spiegazione che qui non serve.
+			var unita := String(diviso[1])
+			for segno in [";", ",", ":"]:
+				unita = unita.get_slice(segno, 0)
+			if numero.length() + unita.length() < PAROLE_ACCANTO_ALL_OGGETTO:
+				detto["massa"] = Nomi.nel_testo("%s %s" % [numero, unita]).strip_edges()
+		elif d[0] == "Dimensione" and (numero.ends_with("km") or numero.ends_with("anni luce")) \
+				and numero.length() < PAROLE_ACCANTO_ALL_OGGETTO:
+			detto["quanto_e_largo"] = numero
+	return detto
+
+
 ## Un moltiplicatore con due cifre e la virgola, "1,15".
 static func _fattore(f: float) -> String:
 	return ("%.2f" % f).replace(".", ",")
@@ -62,12 +74,6 @@ static func durata(secondi: float) -> String:
 	if s < 60:
 		return "%d s" % s
 	return "%d min %d s" % [s / 60, s % 60] if s % 60 != 0 else "%d min" % (s / 60)
-
-
-static func nome_del_capitolo(capitolo: int) -> String:
-	if capitolo == Finale.CAPITOLO:
-		return "Finale"
-	return "Prologo" if capitolo == 0 else "Capitolo %d" % capitolo
 
 
 ## Come e arrivata una voce, nello strato 1 della sua scheda.
@@ -96,7 +102,7 @@ static func come_e_arrivata(v: Dictionary) -> String:
 
 
 ## Le voci dei capitoli che un album ha e non mostra: quelle dei capitoli non ancora aperti, tutte insieme
-## (R-COS-2075), e per ogni capitolo aperto quelle che il gioco non ha ancora, [capitolo, quante] (R-COS-2059).
+## (R-COS-2351), e per ogni capitolo aperto quelle che il gioco non ha ancora, [capitolo, quante] (R-COS-2351).
 static func voci_che_arrivano(partita: Partita, album: String) -> Dictionary:
 	var chiuse := 0
 	var dopo := {}

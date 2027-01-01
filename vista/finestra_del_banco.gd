@@ -28,9 +28,7 @@ static func sotto_il_titolo(partita: Partita) -> String:
 		return "Fatta in questa run: %s. La prossima nella run dopo." % Nomi.voce(banco.ultima_ricetta)
 	var per_run := "una ricetta per run" if banco.ricette_per_run(partita) == 1 \
 		else "%d ricette per run" % banco.ricette_per_run(partita)
-	if partita.aperto_il_capitolo(4):
-		return "Le copie dell'album diventano un'esplosione, un buco nero centrale o una fusione: %s." % per_run
-	return "Due resti dell'album diventano un'esplosione: %s." % per_run
+	return "Si fa con le copie dell'album: %s." % per_run
 
 
 ## Le voci dei due corpi che la ricetta mette sull'orbita: quelle che consumerebbe, nell'ordine in cui le usa. Se ne
@@ -101,7 +99,7 @@ static func consuma(partita: Partita, ricetta: String) -> String:
 	for v in resti:
 		parti.append("%s ×%d" % [Nomi.voce(v), partita.album.disponibili(v)])
 	if ricetta == Banco.IA:
-		return "Consuma: %d nane bianche, prima quelle di carbonio e ossigeno. Ne hai: %s." % [Banco.COPIE_PER_RICETTA,
+		return Nomi.nel_testo("Consuma: %d nane bianche, prima quelle di carbonio e ossigeno. Ne hai: %s.") % [Banco.COPIE_PER_RICETTA,
 			"; ".join(parti)]
 	if ricetta == Banco.ELLITTICA:
 		# Solo le galassie a disco del nodo di casa vanno al banco (R-COS-483).
@@ -117,9 +115,14 @@ static func da(partita: Partita, ricetta: String) -> String:
 	if ricetta == Banco.BUCO_NERO_CENTRALE or ricetta == Banco.ELLITTICA:
 		return "%s nell'album." % Nomi.voce(ricetta)
 	if ricetta == Banco.FUSIONE:
-		var run := "della run dopo" if partita.albero.run_della_spinta() == 1 else "delle due run dopo"
-		return "%s e %s nell'album; la spinta, ×%s alla produzione %s." % [Nomi.voce(Banco.FUSIONE),
-			Nomi.voce(Banco.ALONE_STELLARE), Stile.decimale(Banco.SPINTA), run]
+		var con_spinta_lunga := partita.albero.livello("spinta_lunga") > 0
+		var fatte := partita.album.copie_di(Banco.FUSIONE)
+		var adesso := Banco.bonus_delle_fusioni(con_spinta_lunga, fatte)
+		var aggiunge := Banco.bonus_delle_fusioni(con_spinta_lunga, fatte + 1) - adesso
+		var sul_bonus := "il bonus sulla stella è già al massimo, +%s" % percento(adesso)
+		if aggiunge > 0.0:
+			sul_bonus = "+%s alla produzione della stella, per sempre" % percento(aggiunge)
+		return "%s e %s nell'album; %s." % [Nomi.voce(Banco.FUSIONE), Nomi.voce(Banco.ALONE_STELLARE), sul_bonus]
 	var prossima := partita.banco.kilonove_totali + 1
 	var testo := "%s di materia della cattura rapida, divisa tra gli elementi aperti" % \
 		NumeroGrande.da(Banco.MATERIA_DELLA_KILONOVA).testo()
@@ -150,13 +153,13 @@ static func risultato(esito: Dictionary) -> Array:
 		pacchetto += ", al reset di questa run." if esito["pacchetto_al_reset"] else "."
 		pezzi.append(Stile.testo_centrato(pacchetto, "NomeDelGuadagno"))
 	elif ricetta == Banco.FUSIONE:
-		pezzi.append(Stile.testo_centrato(testo_della_spinta(esito), "NomeDelGuadagno"))
+		pezzi.append(Stile.testo_centrato(testo_del_bonus(esito), "NomeDelGuadagno"))
 	elif ricetta == Banco.KILONOVA:
 		if not esito["gruppo"].is_empty():
 			pezzi.append(Stile.testo_centrato("Elementi nuovi: %s." % ", ".join(esito["gruppo"].map(func(e): return Nomi.elemento(e))),
 				"NomeDelGuadagno"))
-		# Il Lampo gamma e onda gravitazionale della kilonova compare dopo, nella run (R-COS-340, R-COS-911).
-		pezzi.append(Stile.testo_centrato("Nella run arriva il suo lampo gamma, con l'onda gravitazionale: dura un istante, toccalo.",
+		# Il Lampo gamma e onda gravitazionale della kilonova compare dopo, nella run (R-COS-340, R-COS-2284).
+		pezzi.append(Stile.testo_centrato("Nella run arriva il suo lampo gamma, con l'onda gravitazionale: toccalo.",
 			"RigaDellaFine"))
 	pezzi.append(Stile.testo_centrato("Negli album: " + "; ".join(esito["voci"].map(func(v): return Nomi.voce(v))) + ".",
 		"SottoLaFine"))
@@ -167,11 +170,16 @@ static func risultato(esito: Dictionary) -> Array:
 	return pezzi
 
 
-## Da quale run vale la spinta della Fusione appena fatta (R-COS-1317, R-COS-2130): fatta prima che la run parta, vale
-## gia per lei.
-static func testo_della_spinta(esito: Dictionary) -> String:
-	var x := "×" + Stile.decimale(float(esito["spinta"]))
-	var da_quando := "dalla run che sta per partire" if esito["spinta_da_questa_run"] else "dalla run dopo"
-	if int(esito["run_della_spinta"]) > 1:
-		return "La spinta: tutti i generatori della stella producono %s per due run, %s." % [x, da_quando]
-	return "La spinta: tutti i generatori della stella producono %s per una run, %s." % [x, da_quando]
+## Il bonus dopo la Fusione appena fatta, e da quale run vale (R-COS-2310): fatta prima che la run parta, vale gia per
+## lei.
+static func testo_del_bonus(esito: Dictionary) -> String:
+	if float(esito["bonus_aggiunto"]) <= 0.0:
+		return "Il bonus sulla stella è già al massimo: +%s." % percento(esito["bonus"])
+	var da_quando := "dalla run che sta per partire" if esito["da_questa_run"] else "dalla run dopo"
+	return "Tutti i generatori della stella producono il %s in più, %s e per sempre." % [percento(esito["bonus"]),
+		da_quando]
+
+
+## 0,075 diventa "7,5%", 0,1 diventa "10%".
+static func percento(quota: float) -> String:
+	return Stile.decimale(quota * 100.0).trim_suffix(",0") + "%"

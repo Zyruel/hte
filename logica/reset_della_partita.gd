@@ -62,8 +62,9 @@ static func metallicita_della_formula(p: Partita) -> NumeroGrande:
 
 
 ## La metallicita dei venti di questa run, con i decimali (nodo Venti stellari, R-COS-312). Solo
-## da stella accesa: i minuti si contano dall'accensione.
-static func venti_della_run(p: Partita) -> float:
+## da stella accesa: i minuti si contano dall'accensione. "formula" e metallicita_della_formula(p), per chi l'ha gia
+## contata: e il conto piu lungo, e la barra della Run lo chiede quattro volte al secondo.
+static func venti_della_run(p: Partita, formula: NumeroGrande = null) -> float:
 	# L'intermedia non ha i venti del nodo (R-COS-363, colonna "Venti e rotazione").
 	if p.fase != Partita.Fase.ACCESA or not Classi.profilo(p.classe)["venti"]:
 		return 0.0
@@ -71,16 +72,18 @@ static func venti_della_run(p: Partita) -> float:
 	var fino := p.secondi_all_avviso if p.stella_ferma() else p.secondi_di_run
 	# Il cloro della stella dopo (R-COS-1716): i venti contano da un tempo prima dell'accensione, come nel simulatore.
 	var inizio := p.secondi_all_accensione * EffettiDegliElementi.inizio_dei_venti(p.albero)
-	return p.albero.venti((fino - inizio) / 60.0, p.metallicita_totale.a_float(),
-		metallicita_della_formula(p).a_float())
+	if formula == null:
+		formula = metallicita_della_formula(p)
+	return p.albero.venti((fino - inizio) / 60.0, p.metallicita_totale.a_float(), formula.a_float())
 
 
 ## Quanta metallicita darebbe il reset adesso (R-COS-737): la formula piu i venti, con la parte
 ## intera dei venti e dei decimali rimasti dalle run prima.
 static func metallicita_del_reset(p: Partita) -> NumeroGrande:
 	# Con i metalli trattenuti dell'album Galassia (R-COS-585, R-COS-1309).
+	var formula := metallicita_della_formula(p)
 	return Capitolo4.con_i_metalli_trattenuti(
-		metallicita_della_formula(p).piu(floorf(p.resto_venti + venti_della_run(p) + R.MARGINE)), p.metalli_trattenuti)
+		formula.piu(floorf(p.resto_venti + venti_della_run(p, formula) + R.MARGINE)), p.metalli_trattenuti)
 
 
 ## Gli elementi che nascono nell'esplosione, in rapporto al ferro della run (R-COS-521), prima del
@@ -170,6 +173,8 @@ static func fai_reset(p: Partita) -> Dictionary:
 		return {}
 	var capitolo_prima := p.capitolo()
 	var intermedia := Classi.finale(p.classe) == Classi.CATTURA_LENTA
+	# Prima dei conti: gli eventi raccolti dal nodo appartengono alla run che si chiude (R-COS-2178).
+	RicompenseDegliEventi.raccogli_al_reset(p)
 	var riepilogo := _conta_la_run(p)
 	var guadagno: NumeroGrande = riepilogo["metallicita_guadagnata"]
 	var traguardi := _incassa_la_metallicita(p, riepilogo, guadagno)
@@ -202,7 +207,7 @@ static func fai_reset(p: Partita) -> Dictionary:
 static func _conta_la_run(p: Partita) -> Dictionary:
 	var fattore := fattore_di_resa(p)
 	var formula := metallicita_della_formula(p)
-	var venti := venti_della_run(p)
+	var venti := venti_della_run(p, formula)
 	var venti_interi := floorf(p.resto_venti + venti + R.MARGINE)
 	p.resto_venti = maxf(0.0, p.resto_venti + venti - venti_interi)
 	# I metalli trattenuti dell'album Galassia moltiplicano formula e venti, per difetto (R-COS-585).
@@ -380,21 +385,16 @@ static func _passa_per_i_capitoli(p: Partita, riepilogo: Dictionary) -> void:
 static func _assegna_gli_achievement(p: Partita, riepilogo: Dictionary, guadagno: NumeroGrande) -> Dictionary:
 	# Gli achievement (R-COS-548), dopo i contatori e gli album, come nel simulatore.
 	var arrivati := p.achievement.al_reset(p.numero_run, guadagno, p.album,
-		func(e): return Tavola.livello(p.elementi_totali.get(e, NumeroGrande.zero()), Tavola.soglia(e)),
-		p.prodotto_dal_generatore)
+		func(e): return Tavola.livello(p.elementi_totali.get(e, NumeroGrande.zero()), Tavola.soglia(e)))
 	var scorta_dopo := {}
-	# La scorta d'idrogeno degli achievement del Grumo, arrivati al tocco in questa run.
+	# Una scorta d'idrogeno gia guadagnata in un salvataggio di prima, quando gli achievement del Grumo la davano: si
+	# consegna una volta, poi resta a zero (R-GEN-555).
 	if not p.idrogeno_alla_run_dopo.e_zero():
 		scorta_dopo["idrogeno"] = p.idrogeno_alla_run_dopo
 		p.idrogeno_alla_run_dopo = NumeroGrande.zero()
 	for a in arrivati:
 		if a.has("metallicita"):
 			p.metallicita_spendibile = Partita._intera(p.metallicita_spendibile.piu(a["metallicita"]))
-		for e in a.get("scorta", {}):
-			scorta_dopo[e] = scorta_dopo.get(e, NumeroGrande.zero()).piu(a["scorta"][e])
-		# La scorta di ferro entra nel totale prodotto, prima della run dopo, come nel simulatore (R-COS-996).
-		if a.has("ferro_alla_tavola"):
-			p._aggiungi_al_totale("ferro", a["ferro_alla_tavola"])
 	if arrivati.any(func(a): return a.has("copie")):
 		# Le copie in piu possono aprire uno strato di Destini stellari: il bonus si rilegge.
 		p.album.accrescimento = p.album.bonus_destini()
@@ -403,8 +403,9 @@ static func _assegna_gli_achievement(p: Partita, riepilogo: Dictionary, guadagno
 	# Sono voci di Isotopi: alzano il guadagno offline, non l'accrescimento.
 	riepilogo["voci"] += p.album.isotopi_del_prologo(func(e): return Tavola.livello_di(p, e))
 	# Lo strato 2 dell'uranio-238, del potassio-40 e del cloro-36 della run del Sole, con il totale del loro elemento
-	# (A-COS-166): anche questo dopo gli achievement, come nel simulatore.
-	riepilogo["voci"] += Capitolo6.isotopi_verso_lo_strato_2(p)
+	# (A-COS-166), e la prima copia di chi alla run del Sole mancava: anche questo dopo gli achievement, come nel
+	# simulatore.
+	riepilogo["voci"] += Capitolo6.isotopi_al_reset(p)
 	riepilogo["achievement"] = p.achievement_della_run + arrivati
 	return scorta_dopo
 
@@ -444,14 +445,22 @@ static func _comincia_la_run_dopo(p: Partita, riepilogo: Dictionary, capitolo_pr
 	p._apri_il_capitolo_3()
 	# Il capitolo che questo reset apre, se ne apre uno: il riepilogo lo annuncia (R-COS-744).
 	riepilogo["capitolo_nuovo"] = p.capitolo() if p.capitolo() > capitolo_prima else 0
+	# Il capitolo 2 aperto comprando un nodo: lo annuncia questo reset, se il giocatore c'e.
+	if p.capitolo_2_da_annunciare and not p.in_assenza:
+		if riepilogo["capitolo_nuovo"] == 0:
+			riepilogo["capitolo_nuovo"] = 2
+		p.capitolo_2_da_annunciare = false
 	p.numero_run += 1
+	# Le Fusioni che la run chiusa non aveva ancora: il riepilogo dice il bonus preso (R-COS-2308).
+	var bonus_delle_fusioni := Banco.bonus_delle_fusioni(p.albero.livello("spinta_lunga") > 0,
+		p.album.copie_di(Banco.FUSIONE))
+	riepilogo["bonus_delle_fusioni"] = bonus_delle_fusioni \
+		if bonus_delle_fusioni > p.banco.bonus_delle_fusioni_della_run else 0.0
 	p._nuova_run()
-	# Se il capitolo 6 e aperto e la run del Sole non c'e ancora stata, la run nuova e la run del Sole (R-COS-606).
+	# Se il capitolo 6 e aperto e la run del Sole non c'e ancora stata, la run nuova e la run del Sole (R-COS-2285).
 	Capitolo6.dopo_il_reset(p, riepilogo)
 	# La scorta vale per la run dopo, e per lei sola.
 	p.scorta = scorta_dopo
 	p.al_reset = true
-	# La spinta della Fusione che aspetta la run nuova: il riepilogo la dice (R-COS-1323).
-	riepilogo["spinta_in_attesa"] = p.banco.spinta_in_attesa
-	# I livelli saliti con il reset e gli elementi arrivati: l'ultimo cambiato della Tavola (R-COS-2065).
+	# I livelli saliti con il reset e gli elementi arrivati: l'ultimo cambiato della Tavola (R-COS-2358).
 	Tavola.segna_i_cambiamenti(p)

@@ -1,6 +1,6 @@
 class_name FigureDelleVoci
 extends Node
-## Le figure ferme delle voci negli album (R-COS-2061): il modello 3D di ogni voce si disegna una volta in una finestra
+## Le figure ferme delle voci negli album (R-COS-2354): il modello 3D di ogni voce si disegna una volta in una finestra
 ## a parte, e nella pagina sta la sua immagine piatta, anche colorata di un colore solo per la voce che manca (la
 ## sagoma). Si disegnano poche per fotogramma, solo quelle vicine a cio che si vede, mentre si scorre; restano finche
 ## chi le usa non le butta (butta), cosi tornando da una scheda non si rifanno. Le finestre stanno qui sotto, e non nei
@@ -12,6 +12,7 @@ var _in_attesa: Array[TextureRect] = []
 ## I materiali delle sagome, uno per colore, gli stessi per tutte le schermate.
 static var _sagome := {}
 static var _ombra: Shader
+static var _della_finestra: CanvasItemMaterial
 ## Lo stesso per le figure spente.
 static var _spenti := {}
 static var _spento: Shader
@@ -32,13 +33,21 @@ func figura(chiave: String, forma: Dictionary, misura: Vector2, sagoma := Color(
 	f.set_meta("chiave", "%s %dx%d" % [chiave, int(misura.x), int(misura.y)])
 	f.set_meta("forma", forma)
 	f.set_meta("misura", misura)
-	if sagoma.a > 0.0:
-		f.material = materiale_della_sagoma(sagoma)
+	f.material = materiale_della_sagoma(sagoma) if sagoma.a > 0.0 else materiale_della_finestra()
 	if _finestre.has(f.get_meta("chiave")):
 		f.texture = _finestre[f.get_meta("chiave")].get_texture()
 	else:
 		_in_attesa.append(f)
 	return f
+
+
+## Il materiale con cui si mostra una finestra 3D trasparente: i suoi colori sono gia moltiplicati per la trasparenza, e
+## moltiplicati un'altra volta il gas verrebbe scuro.
+static func materiale_della_finestra() -> CanvasItemMaterial:
+	if _della_finestra == null:
+		_della_finestra = CanvasItemMaterial.new()
+		_della_finestra.blend_mode = CanvasItemMaterial.BLEND_MODE_PREMULT_ALPHA
+	return _della_finestra
 
 
 ## Il materiale che disegna un'immagine con un colore solo, tenendo il suo contorno.
@@ -55,7 +64,7 @@ static func materiale_della_sagoma(colore: Color) -> ShaderMaterial:
 	return _sagome[colore]
 
 
-## Il materiale di una figura spenta, per gli album non ancora aperti (R-COS-2073): le facce restano, in un colore
+## Il materiale di una figura spenta, per gli album non ancora aperti (R-COS-2352): le facce restano, in un colore
 ## solo, piu chiaro dove la figura era chiara. La sagoma qui sopra invece e piatta: dice solo il contorno.
 static func materiale_spento(colore: Color) -> ShaderMaterial:
 	if not _spenti.has(colore):

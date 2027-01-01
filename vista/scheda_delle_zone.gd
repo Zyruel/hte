@@ -100,7 +100,7 @@ static func _da_mostrare(quanti_adesso: int) -> int:
 
 
 func _costo_scritto(zona: String, mostra: int) -> String:
-	return "%s polvere" % _numero(_sistema().costo(zona, mostra))
+	return "%s polvere" % numero(_sistema().costo(zona, mostra))
 
 
 ## Il bottone di una zona che puo comprare: acceso se la polvere basta, se no con l'attesa e la parte gia pagata.
@@ -121,7 +121,7 @@ func _scrivi_il_bottone(zona: String, polvere: float) -> void:
 
 ## La polvere e le masse sono numeri piccoli: due decimali sotto 1, un decimale sotto 100, poi interi come gli altri
 ## numeri del gioco.
-static func _numero(x: float) -> String:
+static func numero(x: float) -> String:
 	if x < 1.0:
 		return ("%.2f" % x).replace(".", ",")
 	if x < 100.0:

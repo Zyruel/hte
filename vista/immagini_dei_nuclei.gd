@@ -1,75 +1,133 @@
 class_name ImmaginiDeiNuclei
 extends RefCounted
-## La famiglia Nucleo (R-COS-1300): gli elementi e gli isotopi, un nucleo di protoni e neutroni (R-COS-1302).
+## La famiglia Nucleo (R-COS-2359): gli elementi e gli isotopi, un nucleo di protoni e neutroni (R-COS-2410), palline a
+## facce strette l'una nell'altra.
 
-## Le tavolozze: sei toni dal lato in ombra a quello in piena luce, come quelle della stella. I protoni rosso mattone
-## e i neutroni grigio chiaro, come nel prologo e in Futuro (R-GEN-531). La Licenza di R-COS-1302 dice per intero che
-## cosa e inventato: le palline, i loro posti, quali sono protoni, i colori, la forma tonda.
-const PROTONI := ColoriDegliOggetti.TAVOLOZZA_DEL_PROTONE
-const NEUTRONI := ColoriDegliOggetti.TAVOLOZZA_DEL_NEUTRONE
-## Il raggio di una pallina nelle misure del reticolo, dove due vicine distano 1: un filo piu di mezzo, si toccano.
-const RAGGIO_DELLA_PALLINA := 0.52
-
+## I protoni rosso mattone e i neutroni grigio chiaro, come nel prologo e in Futuro (R-GEN-531). La Licenza di R-COS-2410
+## dice per intero che cosa e inventato: le palline, i loro posti, quali sono protoni, i colori, la forma tonda.
+const PROTONI := ColoriDegliOggetti.PROTONE_IN_LUCE
+const NEUTRONI := ColoriDegliOggetti.NEUTRONE_IN_LUCE
+## Il raggio di una pallina nelle misure del reticolo, dove due vicine distano 1: piu di mezzo, si stringono.
+const RAGGIO_DELLA_PALLINA := 0.65
+## Il raggio del nucleo nella cornice della figura.
+const GRANDE := 1.12
 
 ## Il reticolo dei posti dei nucleoni, dal centro in fuori: si calcola una volta sola e serve a ogni nucleo.
 static var _posti_dei_nucleoni: Array = []
+## I nuclei gia disposti, per numero di protoni e di neutroni: il moto di un nucleo rilegge i posti della sua figura.
+static var _gia_disposti := {}
 
-## Un nucleo: Z protoni e N neutroni stretti in una palla. Le palline stanno nei posti di un reticolo in cui ogni
-## pallina ne tocca dodici, presi dal centro in fuori, cosi il nucleo ha la stessa densita grande o piccolo, come
-## i nuclei veri, e il suo raggio cresce con la radice cubica dei nucleoni (R-COS-1302, F-COS-1353).
-## Le palline hanno sempre la stessa misura: il nucleo di MASSA_PIU_GRANDE riempie il riquadro. Quali sono protoni
-## lo sceglie un caso fisso, cosi lo stesso nucleo e sempre uguale.
-## Le palline sono due MultiMesh, una dei protoni e una dei neutroni: la stessa sfera ripetuta in tanti posti. Ognuna
-## ha la sua MultiMesh degli orli: quattro sole chiamate di disegno anche per i 244 nucleoni del plutonio.
+
+## Un nucleo: Z protoni e N neutroni stretti in una palla. Le palline stanno nei posti di un reticolo in cui ogni pallina ne
+## tocca dodici, presi dal centro in fuori e spostati un poco. Il nucleo riempie la sua figura; chi lo mostra accanto ad
+## altri gli da la misura giusta (misura_accanto_agli_altri). I protoni si scelgono lontani l'uno dall'altro, cosi i due
+## colori si mescolano. Le palline sono una MultiMesh: la stessa sfera ripetuta e girata in tanti posti.
 static func nucleo(z: int, n: int) -> Node3D:
 	var a := z + n
-	var posti := _posti(a)
-	var raggio_del_piu_grande := _raggio_del_nucleo(FormeDelleVoci.MASSA_PIU_GRANDE)
-	var scala := ImmagineDellaVoce.RAGGIO_DELLA_CORNICE / raggio_del_piu_grande
+	var s := Scultura.new(a * 1000 + z)
+	var disposte := _disponi(s, z, a)
+	_gia_disposti[Vector2i(z, n)] = disposte
+	var posti: Array = disposte[0]
+	var fin_dove: float = disposte[1]
+	var protoni: Dictionary = disposte[2]
+	var piano := Scultura.piano(GRANDE / fin_dove)
+	var zolle := Scultura.zolle(2, 0.0)
+	for i in range(0, zolle.size(), 3):
+		s.faccia(zolle[i] * RAGGIO_DELLA_PALLINA, zolle[i + 1] * RAGGIO_DELLA_PALLINA, zolle[i + 2] * RAGGIO_DELLA_PALLINA,
+			Color.WHITE, 0.8 + 0.2 * s.a_caso())
+	var pallina := s.in_un_pezzo(piano[1])
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.mesh = pallina.mesh
+	pallina.free()
+	mm.instance_count = a
+	for i in a:
+		var dove: Vector3 = posti[i]
+		mm.set_instance_transform(i, Transform3D(Basis(s.direzione(), s.a_caso() * TAU), dove))
+		# Le palline verso la luce sono piu chiare, quelle dietro piu scure: il nucleo si legge tondo.
+		mm.set_instance_color(i, colore_di_una_pallina(protoni.has(i), 1.0 if a < 3 else luce_nel_nucleo(dove, fin_dove)))
+	var istanze := MultiMeshInstance3D.new()
+	istanze.name = "palline"
+	istanze.multimesh = mm
+	piano[1].add_child(istanze)
+	return piano[0]
+
+
+static func luce_nel_nucleo(dove: Vector3, fin_dove: float) -> float:
+	return 0.62 + 0.5 * maxf(0.0, 0.5 + 0.7 * dove.dot(Scultura.LUCE) / fin_dove)
+
+
+static func colore_di_una_pallina(protone: bool, luce: float) -> Color:
+	var k := pow(luce, 1.0 / 2.2)
+	var colore: Color = PROTONI if protone else NEUTRONI
+	return Color(minf(colore.r * k, 1.0), minf(colore.g * k, 1.0), minf(colore.b * k, 1.0))
+
+
+## I posti delle palline di un nucleo: per ognuna dove sta e se e un protone. Servono ai suoi moti (moti_dei_nuclei.gd).
+static func posti_e_protoni(z: int, n: int) -> Array:
+	var chi := Vector2i(z, n)
+	if not _gia_disposti.has(chi):
+		_gia_disposti[chi] = _disponi(Scultura.new((z + n) * 1000 + z), z, z + n)
+	var disposte: Array = _gia_disposti[chi]
+	return [disposte[0], range(z + n).map(func(i: int) -> bool: return disposte[2].has(i)), disposte[1]]
+
+
+## Dove stanno le palline di un nucleo, fin dove arriva dal suo centro, e quali sono protoni.
+static func _disponi(s: Scultura, z: int, a: int) -> Array:
+	var posti := []
+	for p: Vector3 in _posti(a):
+		posti.append(p + s.direzione() * 0.11)
+	if a == 2:
+		posti = [Vector3(0.21, -0.36, 0.13), Vector3(-0.21, 0.36, -0.13)]
 	var baricentro := Vector3.ZERO
+	for p: Vector3 in posti:
+		baricentro += p / a
+	var fin_dove := 0.0
 	for i in a:
-		baricentro += posti[i]
-	baricentro /= a
-	var caso := RandomNumberGenerator.new()
-	caso.seed = a * 1000 + z
-	var chi := []
-	for i in a:
-		chi.append(i < z)
-	for i in range(a - 1, 0, -1):
-		var j := caso.randi_range(0, i)
-		var t: bool = chi[i]
-		chi[i] = chi[j]
-		chi[j] = t
-	var radice := Node3D.new()
-	var gira := Node3D.new()
-	gira.name = "gira"
-	radice.add_child(gira)
-	var raggio_della_pallina := RAGGIO_DELLA_PALLINA * scala
-	for protone in [true, false]:
-		var quanti := z if protone else n
-		if quanti == 0:
-			continue
-		var st := SurfaceTool.new()
-		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		PezziDelleImmagini.sfera(st, Vector3.ZERO, raggio_della_pallina, PROTONI if protone else NEUTRONI, 1, 7, 0.05)
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = PezziDelleImmagini.chiudi(st)
-		mm.instance_count = quanti
-		var palline := []
-		for i in a:
-			if chi[i] == protone:
-				var dove: Vector3 = (posti[i] - baricentro) * scala
-				mm.set_instance_transform(palline.size(), Transform3D(Basis.IDENTITY, dove))
-				palline.append([dove, raggio_della_pallina])
-		var istanze := MultiMeshInstance3D.new()
-		istanze.multimesh = mm
-		gira.add_child(istanze)
-		# L'orlo scuro sta dentro le palline che cerchia, cosi gira con loro. Il rosso dei protoni (R-GEN-531) sulla
-		# fascia rossa degli album si leggerebbe poco: cambia il bordo, non il colore.
-		PezziDelleImmagini.metti_il_bordo(istanze, palline, Stile.C_ORLO_DEI_NUCLEONI,
-			Stile.PALLINA_DEL_NUCLEO_CON_L_ORLO)
-	return radice
+		posti[i] -= baricentro
+		fin_dove = maxf(fin_dove, posti[i].length() + RAGGIO_DELLA_PALLINA)
+	return [posti, fin_dove, _protoni(posti, z)]
+
+
+## Il punto dell'immagine, in parti del suo lato, dove si tocca un protone e quello dove si tocca un neutrone: tra quelli
+## davanti, i piu a destra, uno in alto e uno in basso.
+static func dove_si_toccano(z: int, n: int) -> Array:
+	var disposte := _disponi(Scultura.new((z + n) * 1000 + z), z, z + n)
+	var scelti := [Vector2.ONE * 0.5, Vector2.ONE * 0.5]
+	var quanto := [-1000.0, -1000.0]
+	for i in z + n:
+		var p: Vector3 = disposte[0][i] / float(disposte[1])
+		var tipo := 0 if disposte[2].has(i) else 1
+		var vale := p.z * 1.6 + p.x * 0.7 + p.y * (0.5 if tipo == 1 else -0.5)
+		if vale > quanto[tipo]:
+			quanto[tipo] = vale
+			var sopra := p + Vector3(0.3, 0.0, 0.0) * RAGGIO_DELLA_PALLINA / float(disposte[1])
+			scelti[tipo] = Vector2(0.5, 0.5) + Vector2(sopra.x, -sopra.y) * GRANDE / Scultura.CORNICE / 2.0
+	return scelti
+
+
+## Quanto e largo un nucleo accanto agli altri, da 0 a 1: cresce con la radice cubica dei nucleoni, come i nuclei veri
+## (F-COS-1353), ma il piu piccolo resta leggibile (Licenza).
+static func misura_accanto_agli_altri(nucleoni: int) -> float:
+	return minf(1.0, 0.44 + 0.56 * pow(nucleoni / 60.0, 1.0 / 3.0))
+
+
+## Quali posti sono dei protoni: il primo il piu vicino a chi guarda, poi ogni volta il piu lontano da quelli gia scelti.
+static func _protoni(posti: Array, z: int) -> Dictionary:
+	var scelti := {}
+	var lontani := []
+	for p: Vector3 in posti:
+		lontani.append(1000.0 + p.z)
+	for _k in z:
+		var quale := 0
+		for i in posti.size():
+			if not scelti.has(i) and (scelti.has(quale) or lontani[i] > lontani[quale]):
+				quale = i
+		scelti[quale] = true
+		for i in posti.size():
+			lontani[i] = minf(lontani[i], posti[i].distance_to(posti[quale]))
+	return scelti
 
 
 ## I primi "quanti" posti del reticolo, dal centro in fuori. Un piccolo spostamento fisso del centro rompe i pari
@@ -89,17 +147,3 @@ static func _posti(quanti: int) -> Array:
 		for t in tutti:
 			_posti_dei_nucleoni.append(t[1])
 	return _posti_dei_nucleoni.slice(0, quanti)
-
-
-## Il raggio, nelle misure del reticolo (una pallina larga 1), del nucleo con "a" nucleoni: dal suo baricentro alla
-## pallina piu lontana, piu la pallina con il suo orlo, cosi nel giro l'orlo non esce dal riquadro.
-static func _raggio_del_nucleo(a: int) -> float:
-	var posti := _posti(a)
-	var baricentro := Vector3.ZERO
-	for p in posti:
-		baricentro += p
-	baricentro /= a
-	var r := 0.0
-	for p in posti:
-		r = maxf(r, p.distance_to(baricentro))
-	return r + RAGGIO_DELLA_PALLINA * Stile.PALLINA_DEL_NUCLEO_CON_L_ORLO

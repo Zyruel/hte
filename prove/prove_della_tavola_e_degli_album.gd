@@ -197,12 +197,11 @@ func prove_della_scorta_del_litio() -> void:
 	controlla(Partita.da_dizionario({}).elio_dal_litio.e_zero(), "un salvataggio di prima della 1.1.7 parte senza scorta del litio")
 	_gioca_fino_all_avviso(p)
 	p.fai_reset()
-	# Al reset la scorta della run dopo e solo quella degli achievement, se ne arriva uno (R-COS-548).
-	var degli_achievement: float = p.scorta.get("elio", NumeroGrande.zero()).a_float()
-	controlla(p.elio_dal_litio.e_zero(), "dopo il reset la scorta del litio non resta")
+	# Nessun achievement da una scorta (R-COS-2306): al reset non ne resta.
+	controlla(p.elio_dal_litio.e_zero() and p.scorta.is_empty(), "dopo il reset la scorta del litio non resta")
 	p.tieni_premuto(p.soglia_di_innesco() / R.TAP_AL_SECONDO)
-	controlla(vicini(p.elio_dal_litio.a_float(), livello_2["elio"]) and vicini(p.scorta["elio"].a_float(), degli_achievement + livello_2["elio"]),
-		"la run dopo ha la sua scorta all'accensione, sommata a quella degli achievement: %s" % p.elio_dal_litio.testo())
+	controlla(vicini(p.elio_dal_litio.a_float(), livello_2["elio"]) and vicini(p.scorta["elio"].a_float(), livello_2["elio"]),
+		"la run dopo ha la sua scorta all'accensione: %s" % p.elio_dal_litio.testo())
 
 	# Il segnale dell'accensione arriva dopo la scorta: la vista la legge gia scritta.
 	p = _partita_con({})
@@ -263,18 +262,18 @@ func prove_dei_tre_resti() -> void:
 	var a := Achievement.new()
 	album.aggiungi_copia("Stella di neutroni")
 	album.aggiungi_copia("Nana bianca di carbonio e ossigeno")
-	var arrivati := a.al_reset(5, NumeroGrande.zero(), album, nessun_elemento, [])
+	var arrivati := a.al_reset(5, NumeroGrande.zero(), album, nessun_elemento)
 	controlla(not "Gruppo di voci: i tre resti" in a.fatti, "senza il buco nero i tre resti non arrivano")
 	album.aggiungi_copia("Buco nero stellare")
 	album.aggiungi_copia("Nana bianca di ossigeno, neon e magnesio")
-	arrivati = a.al_reset(6, NumeroGrande.zero(), album, nessun_elemento, [])
+	arrivati = a.al_reset(6, NumeroGrande.zero(), album, nessun_elemento)
 	var tre := arrivati.filter(func(x): return x["nome"] == "Gruppo di voci: i tre resti")
 	controlla(tre.size() == 1, "con i tre resti arriva l'achievement: %s" % str(arrivati.map(func(x): return x["nome"])))
 	controlla(album.copie_di("Stella di neutroni") == 2 and album.copie_di("Buco nero stellare") == 2
 		and album.copie_di("Nana bianca di carbonio e ossigeno") == 2 and album.copie_di("Nana bianca di ossigeno, neon e magnesio") == 2,
 		"una copia in piu a ogni voce del gruppo, a tutte e due le nane bianche")
 	controlla(Nomi.achievement("Gruppo di voci: i tre resti") == "Brace, nocciolo e pozzo", "il suo nome a schermo (R-COS-856)")
-	arrivati = a.al_reset(7, NumeroGrande.zero(), album, nessun_elemento, [])
+	arrivati = a.al_reset(7, NumeroGrande.zero(), album, nessun_elemento)
 	controlla(arrivati.filter(func(x): return x["nome"] == "Gruppo di voci: i tre resti").is_empty(), "arriva una volta sola")
 
 
@@ -330,3 +329,14 @@ func prove_dell_ordine_degli_elementi() -> void:
 	p.prodotto["ferro"] = NumeroGrande.da(1.0)
 	controlla(p.elementi_della_run() == ["ferro", "rodio", "oro"],
 		"il rodio e l'oro prodotti nella run sono tra gli elementi della run, dopo il ferro: %s" % [p.elementi_della_run()])
+
+
+## Il conto di un album guarda le stesse voci in alto e in basso, quelle dei capitoli aperti (R-COS-2349): la Nana
+## rossa, del capitolo 2, arriva anche nel capitolo 1 e non deve prendere il posto della Stella di neutroni che manca.
+func prova_del_conto_di_un_album() -> void:
+	var p := Partita.new()
+	for voce in ["Resto di supernova", "Pulsar", "Magnetar", "Grumo di gas in caduta", "Nana rossa"]:
+		p.album.copie[voce] = 1
+	var conto := [p.album.ottenute("Destini stellari", 1), p.album.tutte("Destini stellari", 1)]
+	controlla(conto == [4, 5], "nel capitolo 1 la Nana rossa non conta: 4 di 5, non %s" % [conto])
+	controlla(p.album.ottenute("Destini stellari", 2) == 5, "dal capitolo 2 la Nana rossa conta")

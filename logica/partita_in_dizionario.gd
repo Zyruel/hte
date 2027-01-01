@@ -25,6 +25,11 @@ static func di_prima_dell_albero(d: Dictionary) -> bool:
 static func a_dizionario(p: Partita) -> Dictionary:
 	var d := {
 		"versione": VERSIONE,
+		# La raccolta automatica degli eventi ha un livello solo (R-COS-2176): chi non ha la chiave e di prima.
+		"raccolta_a_un_livello": true,
+		# Gli automatismi si comprano uno alla volta (R-COS-2271): chi non ha la chiave e di prima.
+		"automatismi_a_gradini": true,
+		"interruttori_spenti": p.automatismi_spenti.duplicate(),
 		"fase": int(p.fase),
 		"idrogeno_dei_tap": p.idrogeno_dei_tap,
 		"livelli": p.livelli.duplicate(),
@@ -51,6 +56,7 @@ static func a_dizionario(p: Partita) -> Dictionary:
 		"resto_venti": p.resto_venti,
 		"dalle_righe": _dizionario_di_numeri(p.dalle_righe),
 		"achievement": p.achievement.a_dizionario(),
+		"bonus_della_run": p.bonus_della_run.duplicate(),
 		"achievement_della_run": p.achievement_della_run.map(func(a): return _achievement_a_dizionario(a)),
 		"idrogeno_alla_run_dopo": p.idrogeno_alla_run_dopo.a_dizionario(),
 		"scorta": _dizionario_di_numeri(p.scorta),
@@ -65,6 +71,7 @@ static func a_dizionario(p: Partita) -> Dictionary:
 		"resti": p.resti.duplicate(),
 		"compagno": p.compagno.a_dizionario(),
 		"capitolo_aperto": p.capitolo_aperto,
+		"capitolo_2_da_annunciare": p.capitolo_2_da_annunciare,
 		"processi_annunciati": p.processi_annunciati.duplicate(),
 		"passaggi_visti": p.passaggi_visti.duplicate(),
 		"banco": p.banco.a_dizionario(),
@@ -85,6 +92,7 @@ static func a_dizionario(p: Partita) -> Dictionary:
 		"isotopi_del_sole_all_arrivo": p.isotopi_del_sole_all_arrivo.duplicate(),
 		"polvere_della_chiusura_del_sole": p.polvere_della_chiusura_del_sole,
 		"polvere_dal_sole": p.polvere_dal_sole,
+		"scala_della_polvere_del_sole": RunDelSole.SCALA_DELLA_POLVERE,
 		"tavola": {"vista": p.tavola_vista.duplicate(), "ultimo": p.tavola_ultimo},
 	}
 	return d
@@ -146,8 +154,6 @@ static func _leggi_album_e_achievement(p: Partita, d: Dictionary) -> void:
 	p.resto_venti = float(d.get("resto_venti", 0.0))
 	p.dalle_righe = _numeri_da_dizionario(d.get("dalle_righe", {}))
 	p.achievement = Achievement.da_dizionario(d.get("achievement", {}))
-	# I passi degli achievement degli eventi stanno negli achievement; l'album li legge da li.
-	p.album.passi_degli_achievement = p.achievement.passi_in_piu()
 	p.achievement_della_run = Array(d.get("achievement_della_run", [])).map(
 		func(a): return _achievement_da_dizionario(a))
 	if d.has("idrogeno_alla_run_dopo"):
@@ -198,6 +204,11 @@ static func _leggi_i_capitoli(p: Partita, d: Dictionary) -> void:
 	if d.has("compagno"):
 		p.compagno = Compagno.da_dizionario(d["compagno"])
 	p.capitolo_aperto = capitolo_aperto_del_salvataggio(d)
+	# Un salvataggio di prima non ha la chiave. Con la sola stella di massa intermedia il capitolo 2 era chiuso: la sua
+	# pagina deve ancora arrivare. Con la molto massiccia il giocatore e nel capitolo 2 da tempo.
+	p.capitolo_2_da_annunciare = bool(d["capitolo_2_da_annunciare"]) if d.has("capitolo_2_da_annunciare") \
+		else AlberoDegliElementi.classe_aperta(p.albero, Classi.INTERMEDIA) \
+			and not AlberoDegliElementi.classe_aperta(p.albero, Classi.MOLTO_MASSICCIA)
 	# I processi gia annunciati (R-COS-1892): un salvataggio di prima non ha la chiave, e i processi che ha gia completi non si
 	# annunciano come nuovi.
 	p.processi_annunciati = (d["processi_annunciati"] as Array).duplicate() if d.has("processi_annunciati") \
@@ -207,6 +218,10 @@ static func _leggi_i_capitoli(p: Partita, d: Dictionary) -> void:
 	p.passaggi_visti = (d["passaggi_visti"] as Array).duplicate() if d.has("passaggi_visti") \
 		else AlberoDegliElementi.passaggi_aperti(p.albero)
 	p.banco = Banco.da_dizionario(d.get("banco", {}))
+	# Un salvataggio di prima del bonus per sempre delle Fusioni, con la run gia partita: la run lo prende adesso. La
+	# spinta che aspettava non va persa: le sue Fusioni sono nelle copie dell'album.
+	if not d.get("banco", {}).has("bonus_delle_fusioni_della_run"):
+		p.banco.alla_partenza_della_run(p)
 	# Il prologo (R-GEN-422): un salvataggio di una versione senza prologo non ha la sua chiave. Quella partita il
 	# prologo lo ha gia fatto, e una finestra chiedera una volta se guardarlo.
 	if d.has("prologo"):
@@ -219,6 +234,10 @@ static func _leggi_i_capitoli(p: Partita, d: Dictionary) -> void:
 	p.metalli_trattenuti = float(d.get("metalli_trattenuti", 1.0))
 	# Il disco della run riparte com'era; un salvataggio di prima della 2.9.0 non ce l'ha.
 	p.disco = Disco.da_dizionario(d.get("disco", {}))
+	# Un disco in corso salvato prima dei gradini che salgono non ha la lentezza: si rifa dalla metallicita con cui si
+	# e accesa la stella, perche la run in corso non cambi regola a meta.
+	if p.disco.attivo and not d.get("disco", {}).has("lentezza_dei_nuclei"):
+		p.disco.lentezza_dei_nuclei = Disco.lentezza_per(p.metallicita_all_accensione.a_float())
 	# La run del Sole riparte com'era; un salvataggio di prima della 2.12.0 non ce l'ha.
 	p.run_del_sole = RunDelSole.da_dizionario(d.get("run_del_sole", {}))
 	# Il capitolo 7 (2.17.0): un salvataggio di prima ha la mappa vuota, e il capitolo si apre al prossimo reset se ci
@@ -247,13 +266,66 @@ static func _leggi_il_sole(p: Partita, d: Dictionary) -> void:
 		p.isotopi_del_sole_all_arrivo[v] = float(arrivo[v])
 	p.polvere_della_chiusura_del_sole = float(d.get("polvere_della_chiusura_del_sole", -1.0))
 	p.polvere_dal_sole = float(d.get("polvere_dal_sole", 0.0))
+	# Le due quantita sono alla scala della polvere del Sole: se il salvataggio ne aveva un'altra si riportano a
+	# quella di oggi, o lo strato 2 dell'album Sistema Solare chiederebbe molte piu run. Il -1 vuol dire "non ancora chiusa".
+	if p.polvere_della_chiusura_del_sole > 0.0:
+		var scala := float(d.get("scala_della_polvere_del_sole", RunDelSole.SCALA_SE_NON_E_SCRITTA))
+		p.polvere_della_chiusura_del_sole = RunDelSole.alla_scala_di_oggi(p.polvere_della_chiusura_del_sole, scala)
+		p.polvere_dal_sole = RunDelSole.alla_scala_di_oggi(p.polvere_dal_sole, scala)
+
+
+## La Pulsazione non c'e piu (R-COS-2138): chi l'ha comprata riceve indietro la metallicita spendibile spesa, con i
+## costi che il nodo aveva. Il nodo si toglie dall'albero, e al salvataggio dopo non c'e piu: il rimborso e uno solo.
+const COSTI_DELLA_PULSAZIONE := [3, 5, 8]
+
+
+static func _rimborsa_la_pulsazione(p: Partita) -> void:
+	var spesa := 0
+	for i in mini(p.albero.livello("tocco_pulsazione"), COSTI_DELLA_PULSAZIONE.size()):
+		spesa += COSTI_DELLA_PULSAZIONE[i]
+	p.albero.livelli.erase("tocco_pulsazione")
+	if spesa > 0:
+		p.metallicita_spendibile = Partita._intera(p.metallicita_spendibile.piu(float(spesa)))
+
+
+## La raccolta automatica a dieci livelli non c'e piu (R-COS-2185): i livelli si perdono e la metallicita spesa torna
+## spendibile; chi aveva il livello 10, cioe prendeva tutto, ha il nodo nuovo senza pagarlo.
+static func _rimborsa_la_raccolta(p: Partita) -> void:
+	var spesa := 0
+	for nodi in Albero.NODI_DEGLI_EVENTI.values():
+		var id: String = nodi["raccolta"]
+		var livello := p.albero.livello(id)
+		if livello <= 0:
+			continue
+		if livello >= Albero.LIVELLI_DEI_NODI_DEGLI_EVENTI:
+			p.albero.livelli[id] = 1
+			continue
+		var costi := Albero.costi_di_prima_della_raccolta(id)
+		for i in livello:
+			spesa += costi[i]
+		p.albero.livelli.erase(id)
+	if spesa > 0:
+		p.metallicita_spendibile = Partita._intera(p.metallicita_spendibile.piu(float(spesa)))
 
 
 ## Cio che si ricava da quanto si e appena letto.
 static func _completa_il_caricamento(p: Partita, d: Dictionary) -> void:
+	_rimborsa_la_pulsazione(p)
+	# Un salvataggio di prima non ha la fotografia del bonus degli eventi: vale cio che si e gia preso.
+	if d.has("bonus_della_run"):
+		for cosa in d["bonus_della_run"]:
+			p.bonus_della_run[cosa] = float(d["bonus_della_run"][cosa])
+	else:
+		p.bonus_della_run = BonusDegliEventi.di_adesso(p)
+	if not d.has("raccolta_a_un_livello"):
+		_rimborsa_la_raccolta(p)
+	if not d.has("automatismi_a_gradini"):
+		Automatismi.dai_a_chi_li_aveva(p.albero)
+	for id in d.get("interruttori_spenti", []):
+		Automatismi.interruttore(p, String(id), false)
 	# I livelli della tavola vengono dai totali appena letti.
 	p.aggiorna_righe()
-	# La Tavola vista l'ultima volta (R-COS-2065): un salvataggio di prima non la ha, e quella di adesso vale come vista.
+	# La Tavola vista l'ultima volta (R-COS-2358): un salvataggio di prima non la ha, e quella di adesso vale come vista.
 	if d.has("tavola"):
 		var tavola: Dictionary = d["tavola"]
 		p.tavola_vista = {}

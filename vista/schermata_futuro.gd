@@ -1,10 +1,9 @@
 class_name SchermataFuturo
 extends Schermata
-## Futuro, la schermata dell'orologio delle decadi cosmiche nella barra, dopo la Ragnatela (scelte di design della
-## sessione 9b-15: "B: voce nuova della barra" con il motivo "Un posto suo", il nome "Futuro" con il motivo "Dice dove
-## va", "Dopo la Ragnatela" con il motivo "Ordine dei capitoli"). E una discesa nel tempo (R-COS-2079): in alto, ferma,
-## la testa dice quanti anni ha l'universo, l'era e la linea delle decadi (R-COS-487); sotto, una fascia di roccia per
-## orologio, nell'ordine dei tratti (R-COS-511, "2: tutti in fila", motivo "Vedere la strada"), piu una per l'era
+## Futuro, la schermata dell'orologio delle decadi cosmiche nella barra, dopo la Ragnatela.
+## E una discesa nel tempo (R-COS-2079): in alto, ferma,
+## la testa dice quanti anni ha l'universo, l'era e la linea delle decadi (R-COS-487); sotto, una fascia per
+## orologio, nell'ordine dei tratti (R-COS-511), piu una per l'era
 ## oscura (R-COS-2081). Toccata, una fascia dice le righe intere delle sue tappe e che cosa legge il suo orologio
 ## (R-COS-2080). Le pagine gia aperte si rileggono dalla fascia della loro decade (R-COS-2083).
 ##
@@ -29,7 +28,7 @@ var _aperte := {}
 var _disegnato := ""
 ## Vero se la lista va portata su "adesso" appena e impaginata (all'apertura, R-COS-2081).
 var _porta_ad_adesso := false
-var _fasce_disegnate: Array[FasciaDiRoccia] = []
+var _fasce_disegnate: Array[FasciaDellaLista] = []
 var _dati := []
 
 
@@ -308,18 +307,13 @@ static func _che_cosa_legge(p: Partita, o: Dictionary, adesso: bool) -> String:
 
 # ---------- il disegno ----------
 
-## Una fascia di roccia con la colonna del nucleo a sinistra e le parole a destra.
-func _fascia(b: Dictionary, i: int) -> FasciaDiRoccia:
+## Una fascia sulla notte con la colonna del nucleo a sinistra e le parole a destra.
+func _fascia(b: Dictionary, i: int) -> FasciaDellaLista:
 	var colore: Color = Stile.C_FASCE_DEL_FUTURO[i]
 	if b["spenta"]:
 		colore = colore.lerp(Stile.C_FASCIA_SPENTA, Stile.QUOTA_DELLA_FASCIA_SPENTA)
-	var inchiostro: Color = Stile.C_INCHIOSTRO
-	if b["spenta"]:
-		inchiostro = Stile.C_INCHIOSTRO_SULLA_FASCIA_SPENTA
-	elif i == 0:
-		# La prima fascia e chiara: ci vuole l'inchiostro scuro.
-		inchiostro = Stile.C_SU_ACCENTO
-	var fascia := FasciaDiRoccia.new(colore, i * 9 + 3)
+	var inchiostro: Color = Stile.C_SPENTO if b["spenta"] else Stile.C_INCHIOSTRO
+	var fascia := FasciaDellaLista.new()
 	fascia.add_theme_constant_override("margin_left", int(Stile.MARGINE_DELLA_RUN))
 	var riga := HBoxContainer.new()
 	riga.add_theme_constant_override("separation", Stile.SPAZIO_NELLA_FILA_DEL_FUTURO)

@@ -2,7 +2,7 @@ extends "res://prove/base_delle_prove.gd"
 ## Le prove del banco delle ricette (prompt 78, sessione B, versione 2.3.1): la supernova di tipo Ia dalla metallicita
 ## totale 80 (R-COS-931, R-COS-565, R-COS-566), la kilonova con i suoi gruppi, oro e platino comuni con il loro gruppo
 ## (R-COS-129, A-COS-110) e il plutonio-244 (R-COS-567, R-COS-013), una ricetta per run (R-COS-664), anche offline con il Reset automatico
-## (R-COS-578), le copie consumate (R-GEN-244) e le nane bianche di carbonio e ossigeno usate per prime (R-COS-272).
+## (R-COS-2268), le copie consumate (R-GEN-244) e le nane bianche di carbonio e ossigeno usate per prime (R-COS-272).
 ##
 ## I numeri attesi li scrive il simulatore nel file dei casi (R-GEN-318, A-GEN-088), con tools/cosmo_casi_di_prova.py,
 ## e qui si leggono con caso("banco/ia") (il pacchetto e gli elementi della Ia, senza e con le righe),
@@ -174,9 +174,9 @@ func prova_di_oro_e_platino() -> void:
 	controlla(not Tavola.come_si_ottiene("platino").contains("per caso"), "la Tavola non dice piu che il platino arriva per caso")
 
 
-## Offline con il Reset automatico il banco fa da solo una ricetta per run: la kilonova, se no la Ia (R-COS-578).
+## Offline con la Stella dopo automatica il banco fa da solo una ricetta per run: la kilonova, se no la Ia (R-COS-2268).
 func prova_dell_offline() -> void:
-	var p := _partita_con({"rotazione": 1, "reset_auto": 1})
+	var p := _partita_con({"rotazione": 7, "reset_auto": 1, "stella_dopo": 1})
 	p.metallicita_totale = NumeroGrande.da(80.0)
 	p.metallicita_spendibile = NumeroGrande.da(80.0)
 	p.apri_il_capitolo(3)
@@ -192,6 +192,13 @@ func prova_dell_offline() -> void:
 	controlla(supernove[1]["ricetta_offline"].get("ricetta", "") == Banco.IA, "al secondo la Ia, con una stella di neutroni sola")
 	controlla(supernove[2]["ricetta_offline"].get("ricetta", "") == Banco.KILONOVA, "al terzo di nuovo la kilonova")
 	controlla(p.banco.kilonove_totali == 2 and p.banco.ia_totali == 1, "una ricetta per run, anche offline (R-COS-664)")
+	# Con il solo Reset automatico la stella si chiude, ma il banco non lavora da solo (R-COS-2268).
+	var solo := _al_capitolo_3(80.0, {NEUTRONI: 2})
+	solo.albero.livelli["rotazione"] = 7
+	solo.albero.livelli["reset_auto"] = 1
+	solo.tieni_premuto(solo.soglia_di_innesco() / R.TAP_AL_SECONDO)
+	controlla(solo.gioca_offline(3000.0)["supernove"].size() == 1 and solo.banco.kilonove_totali == 0,
+		"senza la Stella dopo automatica il banco offline non fa ricette")
 	# Senza il Reset automatico il banco offline non fa niente: la run non si chiude.
 	var senza := _al_capitolo_3(80.0, {NEUTRONI: 2})
 	senza.gioca_offline(3000.0)

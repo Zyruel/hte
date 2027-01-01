@@ -7,7 +7,7 @@ extends RefCounted
 ##   comprato, puo uscire per caso (R-COS-264, R-COS-545); da oro, platino, torio, uranio e gli altri suoi elementi
 ##   in rapporto all'europio (R-COS-265, R-COS-568) e una copia della Magnetar (R-COS-266; nel prototipo R-COS-952);
 ## - il Lampo gamma e onda gravitazionale, l'evento del capitolo (R-COS-268, R-COS-340): compare dopo ogni kilonova,
-##   con la Run davanti (R-COS-911), e preso o raccolto da la sua voce e un decimo della materia di una kilonova,
+##   con la Run davanti (R-COS-2284), e preso o raccolto da la sua voce e un decimo della materia di una kilonova,
 ##   divisa tra gli elementi dei gruppi gia aperti che sono gia nell'album, per la riga dell'ossigeno (R-COS-912); nel
 ##   prototipo compare dal primo tocco della run, uno alla volta (R-COS-950).
 ##
@@ -97,7 +97,7 @@ static func dopo_il_reset(p: Partita, dal_reset: Array, riepilogo: Dictionary) -
 # ---------- il Lampo gamma e onda gravitazionale ----------
 
 ## Vero se un Lampo puo comparire adesso: ce n'e uno che aspetta, la run e partita e la stella non e ferma all'avviso
-## (R-COS-911). Come il Grumo di gas in caduta compare dal primo tocco della run: la fusione e lontana, e non chiede
+## (R-COS-2284). Come il Grumo di gas in caduta compare dal primo tocco della run: la fusione e lontana, e non chiede
 ## la stella accesa (R-COS-950, Proposta). Il resto lo dice la partita: la Run davanti e
 ## nessuna finestra aperta (R-COS-794).
 static func lampo_possibile(p: Partita) -> bool:
@@ -126,7 +126,7 @@ static func ricompensa_del_lampo(p: Partita, esito: Dictionary) -> void:
 	var numeri := {}
 	var elementi := elementi_del_lampo(p.banco.kilonove_totali, p.elementi_totali, m)
 	for e in elementi:
-		numeri[e] = NumeroGrande.da(elementi[e])
+		numeri[e] = NumeroGrande.da(elementi[e] * BonusDegliEventi.fattore(p, BonusDegliEventi.CATTURA_RAPIDA))
 	p.aggiungi_elementi(numeri)
 	esito["elementi"] = numeri
 

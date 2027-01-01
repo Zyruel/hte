@@ -37,6 +37,19 @@ func voci(primo_reset_fatto: bool, ragnatela: bool = false, futuro: bool = false
 	return risultato
 
 
+## Le voci della barra che prendono il segno del premio di un evento preso (R-COS-2239, R-COS-2401): la Tavola per i
+## frammenti e per le voci degli elementi, l'Album per le altre voci. "esito" e quello di Partita.tocca_evento.
+static func del_premio(esito: Dictionary) -> Array:
+	var segnate := []
+	for voce: String in esito.get("voci", []):
+		var dove := "Tavola" if voce.begins_with("Elementi:") else "Album"
+		if not dove in segnate:
+			segnate.append(dove)
+	if not (esito.get("frammenti", []) as Array).is_empty() and not "Tavola" in segnate:
+		segnate.append("Tavola")
+	return segnate
+
+
 ## Il giocatore ha aperto una voce: il suo pallino sparisce per sempre.
 func apri(nome: String) -> void:
 	if not nome in aperte:

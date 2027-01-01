@@ -1,6 +1,6 @@
 extends "res://prove/base_delle_prove.gd"
 ## Le prove degli acquisti e dei numeri della Run a due viste (prompt 139, tappa 3): la camera che scende oltre gli
-## strati, il cuore tenuto premuto, l'ultima vista nel salvataggio, il testo del cuore con il suo elemento, gli
+## strati, il cuore tenuto premuto, l'ultima vista nel salvataggio, la barra di quanto la stella e fatta con il suo elemento, gli
 ## acquisti pronti, i glifi a facce e le due viste dentro l'interfaccia vera.
 
 
@@ -27,52 +27,30 @@ func _dito(punto: Vector2, premuto: bool) -> InputEventMouseButton:
 	return e
 
 
-func prova_della_camera_oltre_gli_strati() -> void:
+func prova_della_rotella() -> void:
 	var c := CameraDellaStella.new()
-	controlla(c.massima() == 1.0, "se le righe stanno nello schermo oltre gli strati non si va")
-	c.oltre = CameraDellaStella.CORSA / 2.0
-	controlla(vicini(c.massima(), 1.5), "con mezza corsa da scendere la posizione arriva a 1,5")
-	c.premi(2000.0)
-	c.muovi(0.0)
-	controlla(c.posizione == 1.0, "dalla stella un trascinamento lungo si ferma in cima agli strati: %s" % c.posizione)
-	c.lascia()
-	c.avanza(1.0)
-	c.premi(2000.0)
-	c.muovi(0.0)
-	controlla(vicini(c.posizione, 1.5), "trascinando ancora si arriva in fondo e non oltre: %s" % c.posizione)
-	c.lascia()
-	c.avanza(1.0)
-	controlla(vicini(c.posizione, 1.5) and c.destinazione == 1.0, "oltre gli strati la camera resta dove la si lascia")
-	c.premi(500.0)
-	c.muovi(1400.0)
-	controlla(c.posizione >= 1.0, "da oltre gli strati, lo stesso trascinamento non salta alla stella: %s" % c.posizione)
-	c.lascia()
-	c.avanza(1.0)
-	c.vai(1.0)
-	c.avanza(1.0)
 	c.rotella(true)
-	controlla(c.posizione > 1.0, "la rotella in giu, agli strati, scende ancora")
-	for i in 10:
-		c.rotella(false)
-		c.avanza(1.0)
+	c.avanza(1.0)
+	controlla(c.posizione == 1.0, "la rotella in giu porta agli acquisti")
+	c.rotella(false)
+	c.avanza(1.0)
 	controlla(c.posizione == 0.0, "la rotella in su torna alla stella")
-	c.oltre = 0.0
 	c.salta(1)
-	controlla(c.posizione == 1.0 and c.destinazione == 1.0 and not c.si_muove(), "salta agli strati senza muoversi")
+	controlla(c.posizione == 1.0 and c.destinazione == 1.0 and not c.si_muove(), "salta agli acquisti senza muoversi")
 
 
 func prova_del_cuore_a_schermo() -> void:
 	for strati in [1, 6]:
 		var lontano := CameraDellaStella.cuore_a_schermo(0.0, strati)
-		controlla(lontano[0].distance_to(CameraDellaStella.posto_del_numero(0.0, strati)) < 0.01 and lontano[1] > 0.0,
-			"nella vista stella il cuore sta dove sta il suo numero")
+		controlla(lontano[0].distance_to(CameraDellaStella.posto_del_cuore(0.0, strati)) < 0.01 and lontano[1] > 0.0,
+			"nella vista stella il cuore sta al suo posto")
 		var base_: Vector2 = CameraDellaStella.proietta(Vector3(0, 0, -strati * CameraDellaStella.PASSO),
-			CameraDellaStella.parametri(0.0, strati))["punto"]
-		controlla(absf(CameraDellaStella.posto_del_numero(0.0, strati).x - base_.x) < 0.01,
-			"il numero sta al centro di come si vede la cupola, non sulla sua cima (R-COS-2048)")
+			CameraDellaStella.parametri(0.0))["punto"]
+		controlla(absf(CameraDellaStella.posto_del_cuore(0.0, strati).x - base_.x) < 0.01,
+			"il posto del cuore sta al centro di come si vede la cupola, non sulla sua cima")
 		var vicino := CameraDellaStella.cuore_a_schermo(1.0, strati)
-		controlla(vicino[1] > lontano[1] and vicino[0].y > lontano[0].y,
-			"nella vista strati il cuore e piu grande e piu in basso")
+		controlla(vicino[1] > lontano[1] and vicino[0].x < lontano[0].x,
+			"negli acquisti il cuore e piu grande e piu a sinistra")
 
 
 func prova_del_cuore_tenuto_premuto() -> void:
@@ -80,34 +58,32 @@ func prova_del_cuore_tenuto_premuto() -> void:
 	var misura := finestra.size
 	finestra.size = Vector2i(720, 1600)
 	var p := _accesa()
-	# Con il nodo della Pulsazione ogni tocco sulla stella si sente.
-	p.albero.livelli["tocco_pulsazione"] = 1
+	# Anche con il nodo del calore il cuore non scalda: scalda solo lo swipe sul bordo (R-COS-2161).
+	p.albero.livelli["tocco_calore"] = 1
 	var finestre := Finestre.new()
 	var ui := _interfaccia(p, finestre)
 	await prove.process_frame
 	ui.aggiorna()
 	var su := ui.punto_del_disegno()
 	var cuore: Vector2 = CameraDellaStella.cuore_a_schermo(0.0, 1)[0] * su
-	var toccate := [0]
-	p.stella_toccata.connect(func(_esito): toccate[0] += 1)
 
 	ui._gesto_sulla_stella(_dito(cuore, true))
 	controlla(not ui.stella_premuta, "sul cuore il dito tenuto non ripete il tocco")
 	ui.conta_il_cuore(0.2)
 	ui._gesto_sulla_stella(_dito(cuore, false))
-	controlla(toccate[0] == 1, "un tocco breve sul cuore e un tocco sulla stella (R-COS-2091): %d" % toccate[0])
+	controlla(p.tocco.calore == 0.0 and p.numero_run == 1 and not finestre.aperta(),
+		"un tocco breve sul cuore non scalda e non porta alla fine")
 
 	ui._gesto_sulla_stella(_dito(cuore, true))
 	ui.conta_il_cuore(0.6)
 	controlla(vicini(ui.quanto_tenuto_sul_cuore(), 0.6), "l'anello segue il dito tenuto")
 	ui._gesto_sulla_stella(_dito(cuore, false))
-	controlla(toccate[0] == 1 and ui.quanto_tenuto_sul_cuore() == 0.0, "lasciato a meta non succede niente")
+	controlla(not finestre.aperta() and ui.quanto_tenuto_sul_cuore() == 0.0, "lasciato a meta non succede niente")
 
 	ui._gesto_sulla_stella(_dito(cuore, true))
 	ui.conta_il_cuore(1.1)
 	controlla(finestre.aperta() and p.numero_run == 1, "prima del cuore pieno si apre la conferma (R-COS-1974)")
 	ui._gesto_sulla_stella(_dito(cuore, false))
-	controlla(toccate[0] == 1, "e il dito alzato dopo non e un tocco")
 	finestre.chiudi_tutte()
 
 	p.prodotto[p.prodotto_di_fine_vita()] = NumeroGrande.da(p.soglia_di_fine_vita() * 2.0)
@@ -119,7 +95,7 @@ func prova_del_cuore_tenuto_premuto() -> void:
 	controlla(p.numero_run == 1, "messa da parte l'app, il cuore non resta premuto")
 	ui._gesto_sulla_stella(_dito(cuore, true))
 	ui.conta_il_cuore(1.1)
-	controlla(p.numero_run == 2, "con il cuore pieno un secondo porta alla fine della stella (R-COS-2091)")
+	controlla(p.numero_run == 2, "con il cuore pieno un secondo porta alla fine della stella (R-COS-2224)")
 	finestre.chiudi_tutte()
 	ui.queue_free()
 	finestre.queue_free()
@@ -139,23 +115,24 @@ func prova_delle_due_viste() -> void:
 	ui.aggiorna()
 	await prove.process_frame
 	var run: RunADueViste = ui._la_run
-	controlla(run.stella.visible and run.stella.freccia.visible and not run.strati.visible,
+	controlla(run.stella.visible and run.stella.acquisti.visible and not run.strati.visible,
 		"si comincia dalla vista stella")
 	controlla(run.strati.righe.keys() == [0, 1], "le righe sono l'accrescimento e la prima fusione: %s" %
 		str(run.strati.righe.keys()))
-	run.stella.freccia.pressed.emit()
-	controlla(ui.camera_della_run.destinazione == 1.0, "la freccia porta agli strati (R-COS-1968)")
+	run.stella.acquisti.pressed.emit()
+	controlla(ui.camera_della_run.destinazione == 1.0, "il bottone Acquisti porta agli acquisti (R-COS-2394)")
 	ui.camera_della_run.avanza(1.0)
 	await prove.process_frame
 	await prove.process_frame
 	controlla(run.strati.visible and not run.stella.visible, "agli strati si vede la loro vista")
 	controlla(p.vista_della_run == 1 and p.gesto_insegnato, "la partita ricorda la vista, e il gesto e imparato")
-	# Ogni riga sta a meta del suo anello (R-COS-1995).
+	# Il filo di ogni riga parte dal suo strato (R-COS-2382) e arriva alla sua pietra, uno sotto l'altro.
 	var su := ui.punto_del_disegno()
-	var riga: Control = run.strati.righe[1]["riga"]
-	var centro := riga.position.y + riga.size.y / 2.0
-	controlla(absf(centro - CameraDellaStella.posto_dello_strato(1, 1.0, 1).y * su) < 2.0,
-		"la riga della prima fusione sta sul suo strato")
+	controlla(run.strati._capi.size() == 2 and run.strati._capi[0][1] < run.strati._capi[1][1],
+		"le righe stanno una sotto l'altra: %s" % [run.strati._capi])
+	for i in 2:
+		controlla(run.strati._capi[i][0].distance_to(CameraDellaStella.punto_della_riga(i, 1) * su) < 0.01,
+			"il filo della riga %d parte dal suo strato" % i)
 	p.avanza(600.0)
 	ui.aggiorna()
 	var prima: int = p.livelli[0]
@@ -164,17 +141,24 @@ func prova_delle_due_viste() -> void:
 	compra.pressed.emit()
 	controlla(p.livelli[0] == prima + 1, "il bottone compra un livello")
 
-	run.stella.apri_elenco.emit()
-	controlla(run.foglio.aperto(), "le scorte aprono l'elenco degli elementi (R-COS-1967)")
-	controlla(ui.indietro() and not run.foglio.aperto(), "il gesto indietro lo chiude")
+	run.intestazione.elementi.pressed.emit()
+	controlla(ui.finestre.aperta() and ui._scheda is ElencoDegliElementi, "il bottone in testa apre l'elenco (R-COS-2426)")
+	ui.finestre.chiudi()
+	ui.camera_della_run.salta(0)
+	await prove.process_frame
+	await prove.process_frame
+	controlla(not run.stella.scorte.visible, "nella vista stella le scorte non ci sono: stanno accanto agli strati (R-COS-2426)")
 	controlla(not ui.indietro(), "e poi non ha altro da chiudere")
 
-	# Su uno schermo basso le righe non stanno tutte: la camera scende oltre.
+	# Su uno schermo basso le righe si stringono, e restano tutte sopra la barra.
 	finestra.size = Vector2i(720, 900)
-	await prove.process_frame
-	await prove.process_frame
-	await prove.process_frame
-	controlla(ui.camera_della_run.massima() > 1.0, "su uno schermo basso si scende oltre gli strati (R-COS-1958)")
+	ui.camera_della_run.salta(1)
+	for i in 4:
+		await prove.process_frame
+	var fondo: float = run.barra.global_position.y
+	for k in run.strati.righe:
+		var r: Rect2 = run.strati.righe[k]["riga"].get_global_rect()
+		controlla(r.position.y >= 0.0 and r.end.y <= fondo + 1.0, "su uno schermo basso la riga %d ci sta: %s, la barra a %d" % [k, r, fondo])
 	ui.queue_free()
 	finestre.queue_free()
 	await prove.process_frame
@@ -242,12 +226,12 @@ func prova_della_cattura_lenta_negli_strati() -> void:
 	finestra.size = misura
 
 
-## Il testo del cuore dice l'elemento dell'avviso di quella stella, non sempre il ferro (R-COS-1630).
-func prova_del_testo_del_cuore() -> void:
+## La barra dice l'elemento dell'avviso di quella stella, non sempre il ferro (R-COS-1630).
+func prova_del_testo_della_barra() -> void:
 	for classe in Classi.ORDINE:
 		var p := _accesa()
 		p.classe = classe
-		controlla(TestoDelCuore.grande(p).ends_with("%"), "%s: prima dell'avviso il numero e una percentuale" % classe)
+		controlla(TestoDelCuore.percento(p).ends_with("%"), "%s: prima dell'avviso la percentuale" % classe)
 		p.avviso = true
 		_controlla_il_testo(p, classe)
 	var p := Partita.new()
@@ -259,19 +243,55 @@ func prova_del_testo_del_cuore() -> void:
 
 
 func _controlla_il_testo(p: Partita, chi: String) -> void:
-	controlla(TestoDelCuore.percento(p) == "100%" and TestoDelCuore.grande(p).begins_with("+"),
-		"%s: all'avviso il cuore e pieno e dice quanto si guadagna" % chi)
-	controlla(TestoDelCuore.piccolo(p) == p.nome_del_reset(), "%s: e il nome della fine" % chi)
+	controlla(TestoDelCuore.percento(p) == "100%" and TestoDelCuore.quota(p) == 1.0
+		and TestoDelCuore.premio(p).begins_with("+"), "%s: all'avviso il cuore e pieno e dice quanto si guadagna" % chi)
 	if Classi.finale(p.classe) == Classi.CATTURA_LENTA:
 		return
 	var elemento := p.prodotto_di_fine_vita()
 	controlla(TestoDelCuore.avviso(p).contains(Nomi.elemento(elemento)),
 		"%s: l'avviso nomina %s: %s" % [chi, elemento, TestoDelCuore.avviso(p)])
-	controlla(TestoDelCuore.frase(p).contains(Nomi.numero(elemento)) or p.stella_ferma(),
-		"%s: la frase del cuore porta il tassello di %s" % [chi, elemento])
 	if elemento != "ferro":
 		controlla(not TestoDelCuore.avviso(p).contains(Nomi.elemento("ferro")),
 			"%s: e non parla del ferro" % chi)
+
+
+## Una riga che nasce mentre il dito trascina da un'altra riga non lascia la camera ad aspettare il dito. Sotto, il Disco
+## con tanta polvere non finisce sopra Acquisti.
+func prova_della_camera_e_della_fila_che_cambiano() -> void:
+	var finestra: Window = prove.root
+	var misura := finestra.size
+	finestra.size = Vector2i(720, 1600)
+	var p := _accesa()
+	var finestre := Finestre.new()
+	var ui := _interfaccia(p, finestre)
+	await prove.process_frame
+	var strati: VistaStrati = ui._la_run.strati
+	strati.aggiorna()
+	ui.camera_della_run.premi(900.0)
+	ui.camera_della_run.muovi(870.0)
+	strati._rifai_le_righe(strati._ordine)
+	ui.camera_della_run.muovi(400.0)
+	ui.camera_della_run.lascia()
+	controlla(ui.camera_della_run.destinazione == 1.0, "uno strato nuovo non ferma il dito partito dalla stella")
+	ui.camera_della_run.salta(1)
+	for pezzo: String in ["riga", "bottone"]:
+		ui._bottone_del_dito = strati.righe[0][pezzo]
+		ui.camera_della_run.premi(500.0)
+		strati._rifai_le_righe(strati._ordine)
+		controlla(not ui.camera_della_run.dito_giu(), "tolta la riga sotto il dito (%s), la camera non lo aspetta piu" % pezzo)
+	var fila: VistaStella = ui._la_run.stella
+	fila.acquisti.visible = true
+	fila.acquisti.text = VistaStella.scritta_degli_acquisti(6)
+	fila.disco.visible = true
+	fila.disco.text = "Disco · 999.999"
+	fila._disponi_la_fila()
+	controlla(fila.acquisti.get_rect().end.x < fila.disco.position.x,
+		"Acquisti finisce a %.0f, il Disco comincia a %.0f" % [fila.acquisti.get_rect().end.x, fila.disco.position.x])
+	controlla(fila.acquisti.position.x > fila._banco.get_rect().end.x, "e Acquisti non finisce sopra il Banco")
+	ui.queue_free()
+	finestre.queue_free()
+	await prove.process_frame
+	finestra.size = misura
 
 
 func prova_degli_acquisti_pronti() -> void:
@@ -285,9 +305,8 @@ func prova_degli_acquisti_pronti() -> void:
 	var pronti: int = p.generatori().filter(func(k): return StratiDellaRun.visibile(p, k) and p.puo_comprare(k, 1)).size()
 	controlla(pronti > 0 and StratiDellaRun.acquisti_pronti(p) == pronti,
 		"dopo un'ora gli acquisti pronti sono %d" % StratiDellaRun.acquisti_pronti(p))
-	controlla(VistaStella.invito_della_freccia(0) == "Entra negli strati"
-		and VistaStella.invito_della_freccia(1) == "Un acquisto pronto"
-		and VistaStella.invito_della_freccia(3) == "3 acquisti pronti", "l'invito della freccia (R-COS-1968)")
+	controlla(VistaStella.scritta_degli_acquisti(0) == "Acquisti" and VistaStella.scritta_degli_acquisti(3) == "Acquisti 3",
+		"il bottone dice quanti acquisti sono pronti (R-COS-2394)")
 
 
 ## Mette un evento a schermo a quel punto della sua comparsa, con quella variante.
@@ -371,6 +390,10 @@ func prova_dei_bersagli_degli_eventi() -> void:
 			controlla(p.quota_del_compagno() > 0.0, "la prova ha il compagno")
 			var compagno: Vector2 = ui.compagno_a_schermo.posizione() + ui.compagno_a_schermo.position
 			controlla(compagno.x < 720.0 - 60.0, "il compagno sta nello schermo: %s" % compagno)
+			_controlla_i_disegni_del_compagno(ui.compagno_a_schermo, 60)
+			RisparmioEnergetico.accese.append(RisparmioEnergetico.ANIMAZIONI_RIDOTTE)
+			_controlla_i_disegni_del_compagno(ui.compagno_a_schermo, 15)
+			RisparmioEnergetico.accese.erase(RisparmioEnergetico.ANIMAZIONI_RIDOTTE)
 		_controlla_i_bersagli(ui, "%s, vista stella" % scena)
 		ui.camera_della_run.salta(1)
 		await prove.process_frame
@@ -378,11 +401,12 @@ func prova_dei_bersagli_degli_eventi() -> void:
 		_controlla_i_bersagli(ui, "%s, vista strati" % scena)
 		if scena == "compagno":
 			controlla(ui.compagno_a_schermo.self_modulate.a == 0.0, "negli strati il compagno non si vede")
+			_controlla_i_disegni_del_compagno(ui.compagno_a_schermo, 0)
 		var eventi := ui.eventi_a_schermo
 		_metti_l_evento(p, "Berillio-8", 0.5, 0.3)
 		var negli_strati: Vector2 = eventi._posizione("Berillio-8")
-		controlla(negli_strati.y > VistaStrati.cima_della_cupola(1.0, strati) * ui.punto_del_disegno() - eventi.position.y,
-			"negli strati il Berillio-8 sta nel cuore in fondo (R-COS-1981)")
+		controlla(negli_strati.is_equal_approx(eventi.cuore_in_fondo) and negli_strati.x > 0.0,
+			"negli acquisti il Berillio-8 sta nel cuore, nello schermo (R-COS-2400)")
 		# A meta del movimento l'evento sta tra i due posti, e ci si puo toccare.
 		ui.camera_della_run.salta(0)
 		await prove.process_frame
@@ -391,7 +415,7 @@ func prova_dei_bersagli_degli_eventi() -> void:
 		ui.camera_della_run.posizione = 0.5
 		await prove.process_frame
 		var a_meta: Vector2 = eventi._posizione("Berillio-8")
-		controlla(a_meta.y > alla_stella.y and a_meta.y < negli_strati.y, "l'evento segue la camera (R-COS-1981)")
+		controlla(a_meta.x < alla_stella.x and a_meta.x > negli_strati.x, "l'evento segue la camera (R-COS-2400)")
 		await prove.process_frame
 		controlla(eventi._has_point(a_meta), "e a meta strada resta toccabile")
 		ui.queue_free()
@@ -401,8 +425,8 @@ func prova_dei_bersagli_degli_eventi() -> void:
 	finestra.size = misura
 
 
-## Nella run del Sole il foglio del disco resta sempre aperto (R-COS-1986): le scorte e il Banco stanno sopra di lui
-## (R-COS-1967, R-COS-1968), la scena finisce sopra di loro, e l'elenco degli elementi si apre senza muovere niente.
+## Nella run del Sole il foglio del disco resta sempre aperto (R-COS-2428): le scorte e il Banco stanno sopra di lui
+## (R-COS-2426, R-COS-2394), la scena finisce sopra di loro, e l'elenco degli elementi si apre senza muovere niente.
 func prova_della_run_del_sole_con_la_fila_sopra_il_foglio() -> void:
 	var finestra: Window = prove.root
 	var misura := finestra.size
@@ -419,15 +443,13 @@ func prova_della_run_del_sole_con_la_fila_sopra_il_foglio() -> void:
 	var ui := _interfaccia(p, finestre)
 	await prove.process_frame
 	ui.aggiorna()
-	# L'elenco lasciato aperto durante l'innesco: all'accensione il foglio del Sole lo sostituisce.
-	ui._la_run.apri_l_elenco()
 	p.tieni_premuto(p.soglia_di_innesco() / R.TAP_AL_SECONDO)
 	ui.aggiorna()
 	for i in 3:
 		await prove.process_frame
 	var run: RunADueViste = ui._la_run
 	var banco: Button = run.stella._banco
-	controlla(p.fase == Partita.Fase.ACCESA and run.foglio.modo == FoglioDellaRun.SOLE, "il foglio del Sole e aperto")
+	controlla(p.fase == Partita.Fase.ACCESA and run.foglio.visible, "il foglio del Sole e aperto")
 	_controlla_la_fila_del_sole(ui, "appena accesa")
 
 	# Il foglio che si riapre con la stessa misura non manda nessun segnale di cambio: la fila deve salire lo stesso.
@@ -445,8 +467,7 @@ func prova_della_run_del_sole_con_la_fila_sopra_il_foglio() -> void:
 	run.stella.apri_elenco.emit()
 	ui.aggiorna()
 	await prove.process_frame
-	controlla(run.foglio.modo == FoglioDellaRun.ELENCO, "le scorte aprono l'elenco anche nella run del Sole: %s" %
-		run.foglio.modo)
+	controlla(ui._scheda is ElencoDegliElementi and run.foglio.visible, "le scorte aprono l'elenco, sopra il foglio del Sole")
 	controlla(banco.get_global_rect() == prima, "e con l'elenco il Banco non si muove: %s, %s" % [prima,
 		banco.get_global_rect()])
 	# La finestra che si allunga con l'elenco aperto: la fila scende con il fondo.
@@ -458,22 +479,23 @@ func prova_della_run_del_sole_con_la_fila_sopra_il_foglio() -> void:
 	finestra.size = Vector2i(720, 1600)
 	for i in 4:
 		await prove.process_frame
-	controlla(ui.indietro() and run.foglio.modo == FoglioDellaRun.SOLE, "chiuso l'elenco torna il foglio del Sole")
+	finestre.chiudi()
 	controlla(not ui.indietro(), "che non si chiude")
 
 	# Il foglio si allunga con l'avviso e il bottone che chiude la run: la fila sale con lui.
 	var sole: RunDelSole = p.run_del_sole
-	sole.polvere_prodotta[RunDelSole.FREDDA] += 1.0e7
-	sole.compra(RunDelSole.FREDDA, 30)
-	p.avanza(160.0)
-	sole.polvere_prodotta[RunDelSole.CALDA] += 1.0e7
-	sole.compra(RunDelSole.CALDA, 20)
-	p.avanza(5.0)
+	sole.polvere_prodotta[RunDelSole.FREDDA] += 1.0e10
+	sole.compra(RunDelSole.FREDDA, 125)
+	p.avanza(500.0)
+	sole.polvere_prodotta[RunDelSole.CALDA] += 1.0e10
+	sole.compra(RunDelSole.CALDA, 125)
+	p.avanza(500.0)
 	ui.aggiorna()
 	for i in 3:
 		await prove.process_frame
 	controlla(sole.completata(), "il Sistema Solare e completo")
 	_controlla_la_fila_del_sole(ui, "a Sistema Solare completo")
+	_controlla_l_avviso_del_sole(ui)
 	# Con il foglio alto e il testo grande la scena e bassa: il disco del Sole ci sta anche in altezza.
 	for scena in [Vector2(720.0, 1000.0), Vector2(480.0, 140.0)]:
 		var rx := DiscoNellaScena.semiasse_del_sole(scena, 20.0)
@@ -483,6 +505,25 @@ func prova_della_run_del_sole_con_la_fila_sopra_il_foglio() -> void:
 	finestre.queue_free()
 	await prove.process_frame
 	finestra.size = misura
+
+
+## A run completata: con tutti i corpi c'e il bottone che chiude la run; se ne mancano, l'avviso li conta e il bottone
+## non c'e (R-COS-612).
+func _controlla_l_avviso_del_sole(ui: Interfaccia) -> void:
+	var foglio: FoglioDelSole = ui._la_run.foglio
+	controlla(foglio._chiudi_la_run.is_visible_in_tree(), "con tutti i corpi c'e il bottone che chiude la run")
+	var fatti: Dictionary = ui.partita.run_del_sole.fatti
+	var prima := fatti.duplicate()
+	var fila: Array = RunDelSole.FILA[RunDelSole.FREDDA]
+	fatti.erase(fila[-1][0])
+	ui.aggiorna()
+	controlla(foglio._avviso.is_visible_in_tree() and "manca un corpo" in foglio._avviso.text and not foglio._chiudi_la_run.visible,
+		"senza l'ultimo corpo l'avviso lo dice e il bottone non c'e: %s" % foglio._avviso.text)
+	fatti.erase(fila[-2][0])
+	ui.aggiorna()
+	controlla("mancano 2 corpi" in foglio._avviso.text, "senza gli ultimi due l'avviso li conta: %s" % foglio._avviso.text)
+	ui.partita.run_del_sole.fatti = prima
+	ui.aggiorna()
 
 
 func _controlla_la_fila_del_sole(ui: Interfaccia, chi: String) -> void:
@@ -517,133 +558,385 @@ func _con_la_stella(classe: String, piena: bool, compagno: bool) -> Partita:
 	return p
 
 
-## Gli angoli di una scritta larga "larga", con la linea di base a "base".
-func _angoli(x: float, larga: float, base: float, font: Font, misura: int) -> Array:
-	var cima := base - font.get_ascent(misura) * 0.7
-	return [Vector2(x - larga / 2.0, base), Vector2(x + larga / 2.0, base), Vector2(x - larga / 2.0, cima),
-		Vector2(x + larga / 2.0, cima)]
+## Le scritte della barra si leggono: dentro lo schermo, sopra la barra in basso, una non sull'altra, mai piu piccole
+## del minimo, e nella vista stella sotto la stella. Nel cuore non c'e nessuna scritta (R-COS-2257).
+func _controlla_la_barra(ui: Interfaccia, chi: String) -> void:
+	var run: RunADueViste = ui._la_run
+	var barra := run.barra
+	var scritte: Array = [barra.frase, barra.percento, barra.premio, barra.poi].filter(func(t): return t.visible and t.text != "")
+	controlla(scritte.size() >= 3, "%s: la barra dice quanto, che cosa succede e quanto da: %d scritte" % [chi, scritte.size()])
+	var schermo := Rect2(Vector2.ZERO, ui.get_viewport().get_visible_rect().size - Vector2(0.0, Barra.ALTEZZA))
+	var male: Array = []
+	for i in scritte.size():
+		var t: TestoConTasselli = scritte[i]
+		var r := t.get_global_rect()
+		if not t.is_visible_in_tree() or t.text == "" or not schermo.encloses(r.grow(-1.0)):
+			male.append("%s fuori %s" % [t.text, r])
+		if t.get_theme_font_size("font_size") < Stile.CARATTERE_MINIMO:
+			male.append("%s piccola" % t.text)
+		if r.size.y + 1.0 < t.get_combined_minimum_size().y:
+			male.append("%s tagliata" % t.text)
+		for altra: TestoConTasselli in scritte.slice(i + 1):
+			if r.grow(-2.0).intersects(altra.get_global_rect().grow(-2.0)):
+				male.append("%s sopra %s" % [t.text, altra.text])
+	controlla(male.is_empty(), "%s: le scritte della barra si leggono: %s" % [chi, male])
+	var altre := run.strati.find_children("*", "", true, false) + run.stella.find_children("*", "", true, false)
+	controlla(altre.filter(func(n): return n is TestoConTasselli and n.text.contains("%")).is_empty(),
+		"%s: la percentuale sta solo nella barra" % chi)
 
 
-## Cio che del cuore si vede con la stella girata tutta a sinistra e tutta a destra, tremore compreso: il cerchio di
-## base della cupola e il foro dello strato davanti, sullo schermo.
-func _cuore_che_oscilla(strati: int, su: float) -> Array:
-	var raggio := CameraDellaStella.bordi(0.0, strati)[strati]
-	var contorni := []
-	for lato: float in [-1.0, 1.0]:
-		var p := CameraDellaStella.parametri(0.0, strati,
-			lato * deg_to_rad(CameraDellaStella.OSCILLAZIONE + StellaSolida.TREMORE))
-		for profondita: int in [strati - 1, strati]:
-			var punti := PackedVector2Array()
-			for i in 64:
-				var verso := Vector2.from_angle(TAU * i / 64.0) * raggio
-				var punto := Vector3(verso.x, verso.y, -profondita * CameraDellaStella.PASSO)
-				punti.append(CameraDellaStella.proietta(punto, p)["punto"] * su)
-			contorni.append(punti)
-	return contorni
-
-
-func _sempre_sul_cuore(angoli: Array, contorni: Array) -> bool:
-	for angolo: Vector2 in angoli:
-		for punti: PackedVector2Array in contorni:
-			if not Geometry2D.is_point_in_polygon(angolo, punti):
-				return false
-	return true
-
-
-## A cuore pieno il numero e il nome della fine si leggono sul cuore che oscilla, per ogni classe: il nome resta sul
-## cuore a tutti e due gli estremi dell'oscillazione dove basta rimpicciolirlo, e il bordo del colore del cuore li fa
-## leggere dove sporgono (R-COS-2091, R-COS-1994).
-func prova_del_nome_della_fine_nel_cuore() -> void:
+func prova_della_barra_sotto_la_stella() -> void:
 	var finestra: Window = prove.root
 	var misura_di_prima := finestra.size
-	finestra.size = Vector2i(720, 1600)
-	for caso_ in [[Classi.MASSICCIA, false], [Classi.MASSICCIA, true], [Classi.MOLTO_MASSICCIA, false],
-			[Classi.MOLTO_MASSICCIA, true], [Classi.INTERMEDIA, false], [Classi.INTERMEDIA, true],
-			[Classi.PRIME_STELLE, false]]:
-		var p := _con_la_stella(caso_[0], true, caso_[1])
-		CameraDellaStella.spessori_di_adesso = PackedFloat32Array(StellaCheInvecchia.spessori(p)["strati"])
-		var finestre := Finestre.new()
-		var ui := _interfaccia(p, finestre)
-		await prove.process_frame
-		ui.aggiorna()
-		for i in 3:
+	for misura: Vector2i in [Vector2i(720, 1600), Vector2i(720, 1280)]:
+		finestra.size = misura
+		for classe in [Classi.MASSICCIA, Classi.INTERMEDIA, Classi.PRIME_STELLE]:
+			var p := _con_la_stella(classe, false, false)
+			var finestre := Finestre.new()
+			var ui := _interfaccia(p, finestre)
 			await prove.process_frame
-		var stella: VistaStella = ui._la_run.stella
-		var strati: int = StratiDellaRun.stato(p)["strati"].size()
-		var raggio: float = CameraDellaStella.cuore_a_schermo(0.0, strati)[1] * ui.punto_del_disegno()
-		var contorni := _cuore_che_oscilla(strati, ui.punto_del_disegno())
-		var chi := "%s%s, cuore di raggio %d" % [caso_[0], " con il compagno" if caso_[1] else "", raggio]
-		var nome: TestoConTasselli = stella._piccolo
-		var righe := nome.text.split("\n")
-		var lettere := nome.get_theme_font_size("font_size")
-		var font := nome.get_theme_font("font")
-		var riquadro := Rect2(nome.global_position - stella.global_position, nome.size)
-		controlla(p.classe == caso_[0] and nome.visible and " ".join(righe) == p.nome_del_reset() and nome._paragrafo.get_line_count() == righe.size(),
-			"%s: sul cuore c'e il nome intero, a capo solo tra le parole: %s" % [chi, righe])
-		controlla(lettere >= Stile.CARATTERE_MINIMO and lettere <= Stile.CARATTERE_DELLA_RUN,
-			"%s: lettere di %d, non sotto le piu piccole" % [chi, lettere])
-		var dentro := true
-		for i in righe.size():
-			var larga := font.get_string_size(righe[i], HORIZONTAL_ALIGNMENT_LEFT, -1, lettere).x
-			var base := riquadro.position.y + i * riquadro.size.y / righe.size() + font.get_ascent(lettere)
-			dentro = dentro and _sempre_sul_cuore(_angoli(riquadro.get_center().x, larga, base, font, lettere), contorni)
-		# Sopra le lettere piu piccole il nome non sporge mai; alle piu piccole puo, e lo fa leggere il bordo.
-		controlla(dentro or lettere == Stile.CARATTERE_MINIMO,
-			"%s: %s a %d resta sul cuore che oscilla" % [chi, righe, lettere])
-		if caso_[0] != Classi.PRIME_STELLE and not caso_[1]:
-			controlla(dentro, "%s: senza compagno il nome ci sta" % chi)
-		# Dove il cuore e largo il nome non si scrive piu piccolo del necessario.
-		if caso_[0] != Classi.MOLTO_MASSICCIA and not caso_[1]:
-			controlla(lettere > Stile.CARATTERE_MINIMO, "%s: con il cuore largo le lettere sono sopra le piu piccole: %d" % [chi, lettere])
-		var numero: TestoConTasselli = stella._grande
-		var chiaro := StellaSolida.colore_del_cuore({"pieno": true, "cuore": 1.0})
-		for scritta: TestoConTasselli in [numero, nome]:
-			controlla(scritta.contorno == Stile.CONTORNO_SUL_CUORE and scritta.colore_del_contorno == chiaro
-					and chiaro.get_luminance() - scritta.get_theme_color("font_color").get_luminance() > 0.4,
-				"%s: \"%s\" ha il bordo chiaro del cuore" % [chi, scritta.text])
-		ui.queue_free()
-		finestre.queue_free()
-		await prove.process_frame
-	CameraDellaStella.spessori_di_adesso = PackedFloat32Array()
+			for piena in [false, true]:
+				if piena:
+					p.prodotto[p.prodotto_di_fine_vita()] = NumeroGrande.da(p.soglia_di_fine_vita())
+					p.avviso = true
+				for vista in [0, 1]:
+					ui.camera_della_run.salta(vista)
+					ui.aggiorna()
+					for i in 4:
+						await prove.process_frame
+					var chi := "%s %s %s vista %d" % [misura, classe, "piena" if piena else "piccola", vista]
+					_controlla_la_barra(ui, chi)
+					var run: RunADueViste = ui._la_run
+					if vista == 0:
+						var strati: int = StratiDellaRun.stato(p)["strati"].size()
+						var cuore: Array = CameraDellaStella.cuore_a_schermo(0.0, strati)
+						controlla(run.cima_della_barra > (cuore[0].y + cuore[1]) * ui.punto_del_disegno(),
+							"%s: la barra sta sotto il cuore" % chi)
+						controlla(run.stella.acquisti.get_global_rect().end.y <= run.barra.get_global_rect().position.y,
+							"%s: e sotto la fila" % chi)
+					controlla(ui.eventi_a_schermo.fondo_delle_scritte + ui.eventi_a_schermo.global_position.y
+						<= run.barra.get_global_rect().position.y + 1.0, "%s: le scritte che salgono stanno sopra" % chi)
+			ui.queue_free()
+			finestre.queue_free()
+			await prove.process_frame
 	finestra.size = misura_di_prima
 
 
-## Finche il cuore non e pieno sul cuore c'e solo il numero, e "+N adesso" sta sotto la stella (R-COS-2112).
-func prova_del_cuore_piccolo() -> void:
+## L'anello del cuore tenuto premuto si vede fuori dal dito e dall'arco, anche con il cuore piccolo (R-COS-2224).
+func prova_dell_anello() -> void:
+	controlla(RunADueViste.raggio_dell_anello(20.0, 720.0) == RunADueViste.RAGGIO_MINIMO_DELL_ANELLO,
+		"con il cuore piccolo l'anello ha il suo raggio minimo")
+	controlla(RunADueViste.raggio_dell_anello(90.0, 720.0) > 90.0 + ToccoASchermo.SPESSORE_DELL_ARCO * 1.5,
+		"sta fuori dall'arco del calore")
+	controlla(RunADueViste.raggio_dell_anello(900.0, 720.0) == 216.0, "negli strati sta nello schermo")
+
+
+## Quante volte il compagno chiede di ridisegnarsi in un secondo a 60 fotogrammi (R-COS-2431): dopo ogni richiesta il suo
+## conto dei secondi riparte da zero.
+func _controlla_i_disegni_del_compagno(compagno: CompagnoASchermo, attesi: int) -> void:
+	compagno._process(1.0)
+	var disegni := 0
+	for i in 60:
+		compagno._process(1.0 / 60.0)
+		disegni += int(compagno._dal_fotogramma == 0.0)
+	controlla(absi(disegni - attesi) <= 3, "il compagno si ridisegna %d volte in un secondo, attese %d" % [disegni, attesi])
+
+
+## Il disco sta fermo mentre la stella si gonfia, gira con il tempo e con le animazioni ridotte no (R-COS-2388).
+func prova_del_disco_fermo() -> void:
+	var solida := StellaSolida.new()
+	prove.root.add_child(solida)
+	var p := _accesa()
+	p.compra(0, 1)
+	p.avanza(5.0)
+	var camera := CameraDellaStella.new()
+	solida.mostra(StratiDellaRun.stato_del_disegno(p))
+	solida.inquadra(camera, Vector2(720, 1500), 0.5, false)
+	var disco: MeshInstance3D = solida.pezzi()[-1]
+	controlla(disco.name == "Gas" and disco.visible, "con il gas il disco si vede")
+	var fermo := disco.transform
+	var materiale: ShaderMaterial = disco.material_override
+	var prima: float = materiale.get_shader_parameter("secondi")
+	solida.mostra_tocco(1.0)
+	solida.inquadra(camera, Vector2(720, 1500), 0.5, false)
+	controlla(disco.transform.is_equal_approx(fermo), "il disco non oscilla e non si gonfia con la stella")
+	controlla(materiale.get_shader_parameter("secondi") > prima, "e gira")
+	prima = materiale.get_shader_parameter("secondi")
+	solida.inquadra(camera, Vector2(720, 1500), 0.5, true)
+	controlla(materiale.get_shader_parameter("secondi") == prima, "con le animazioni ridotte sta fermo")
+	solida.free()
+
+
+## Con le animazioni ridotte niente si muove, e il disco compare e sparisce lo stesso quando il gas cambia.
+func prova_del_disco_con_le_animazioni_ridotte() -> void:
+	var solida := StellaSolida.new()
+	prove.root.add_child(solida)
+	var camera := CameraDellaStella.new()
+	var stato := StratiDellaRun.stato_del_disegno(_accesa())
+	for acceso in [false, true, false]:
+		stato = stato.duplicate()
+		stato["gas"] = acceso
+		solida.mostra(stato)
+		solida.inquadra(camera, Vector2(720, 1500), 0.5, true)
+		controlla(solida.pezzi()[-1].visible == acceso, "con la stella ferma il disco segue il gas: %s" % acceso)
+	solida.free()
+
+
+## Il segno del premio va sulla voce della barra dove stanno le cose prese (R-COS-2239).
+func prova_del_segno_del_premio() -> void:
+	controlla(VociDellaBarra.del_premio({}) == [], "niente premio, niente segno")
+	controlla(VociDellaBarra.del_premio({"voci": ["Berillio-8"]}) == ["Album"], "una voce d'album")
+	controlla(VociDellaBarra.del_premio({"voci": ["Elementi:boro", "Berillio-8"], "frammenti": ["Elementi:boro"]})
+		== ["Tavola", "Album"], "una voce della tavola e una dell'album")
+
+
+## Un premio preso cerchia la voce della barra in basso (R-COS-2239) e mette il suo riquadro dentro lo schermo
+## (R-COS-2401).
+func prova_del_premio_a_schermo() -> void:
+	var p := _accesa()
+	var finestre := Finestre.new()
+	var ui := _interfaccia(p, finestre)
+	var barra := Barra.new(p)
+	prove.root.add_child(barra)
+	var premio := PremioDellEvento.new(p, ui.eventi_a_schermo, barra)
+	prove.root.add_child(premio)
+	await prove.process_frame
+	p.evento_preso.emit({"evento": "Berillio-8", "voci": ["Berillio-8"], "frammenti": []})
+	controlla(barra.segnate == ["Album"], "la voce della barra si cerchia: %s" % [barra.segnate])
+	controlla(premio._premi.size() == 1 and premio._premi[0]["voce"] == "Album", "e c'e il suo riquadro")
+	p.evento_preso.emit({"evento": MotiDegliEventi.GRUMO, "voci": [], "frammenti": [],
+		"idrogeno": NumeroGrande.da(5.0)})
+	controlla(premio._premi.size() == 2 and premio._premi[1].has("idrogeno"), "l'idrogeno del Grumo ha la sua scritta")
+	premio.free()
+	barra.free()
+	ui.queue_free()
+	finestre.queue_free()
+	await prove.process_frame
+
+
+## Il moto di un evento e piu lungo della finestra del tocco e continua dopo, preso o no (R-COS-2245).
+func prova_del_moto_dopo_la_finestra() -> void:
+	for nome: String in Eventi.MOTI:
+		controlla(Eventi.MOTI[nome] > Eventi.durata_a_schermo(nome),
+			"%s: il moto dura piu della finestra" % nome)
+	for preso: bool in [false, true]:
+		var p := _accesa()
+		var eventi := EventiASchermo.new(p)
+		prove.root.add_child(eventi)
+		_metti_l_evento(p, "Berillio-8", 0.9, 0.3)
+		eventi._process(0.1)
+		if preso:
+			p.evento_preso.emit({"evento": "Berillio-8", "voci": [], "frammenti": []})
+		p.eventi.stato["Berillio-8"]["visibile"] = false
+		eventi._process(0.1)
+		controlla(eventi._moti.has("Berillio-8") and not eventi._posizioni.has("Berillio-8"),
+			"preso %s: il moto va avanti e non si tocca piu" % preso)
+		eventi._process(5.0)
+		controlla(eventi._moti.is_empty(), "preso %s: e poi finisce" % preso)
+		eventi.dietro.free()
+		eventi.free()
+
+
+## Una scena di eventi senza interfaccia, con i posti delle due viste scritti a mano, cosi nessun evento cade fuori.
+func _scena_degli_eventi(p: Partita) -> EventiASchermo:
+	var e := EventiASchermo.new(p)
+	prove.root.add_child(e.dietro)
+	prove.root.add_child(e)
+	e.size = Vector2(720, 1500)
+	e.dietro.size = e.size
+	e.stella_in_3d = true
+	e.centro_da_lontano = Vector2(360, 600)
+	e.raggio_da_lontano = 230.0
+	e.cima_da_lontano = Vector2(360, 420)
+	e.cielo_degli_strati = Rect2(0, 100, 720, 400)
+	e.cuore_in_fondo = Vector2(360, 1300)
+	return e
+
+
+func _chiudi_la_scena(e: EventiASchermo) -> void:
+	e.dietro.free()
+	e.free()
+
+
+## Il mezzo di tutti i punti che il disegno di un evento raccoglie, con la camera a "dentro".
+func _mezzo_del_disegno(e: EventiASchermo, nome: String, dentro: float, quota: float) -> Vector2:
+	e.quanto_dentro = dentro
+	e._moti = {nome: {"s": quota * Eventi.durata_a_schermo(nome), "quota": quota, "coda": -1.0, "preso": false,
+		"dito": Vector2.INF}}
+	var punti := PackedVector2Array()
+	for dietro: bool in [false, true]:
+		if dietro and e._disegno_nel_cielo():
+			continue
+		var pittore := PittoreDegliEventi.new()
+		e._disegna_i_moti(pittore, dietro)
+		punti.append_array(pittore.raccolti())
+	var somma := Vector2.ZERO
+	for punto in punti:
+		somma += punto
+	return somma / maxi(punti.size(), 1) if not punti.is_empty() else Vector2.INF
+
+
+## Mentre la camera si muove il disegno sta dove si tocca: e quello di una vista sola, spostato quanto il punto da
+## toccare (R-COS-2400, R-COS-802).
+func prova_del_disegno_dove_si_tocca() -> void:
+	var e := _scena_degli_eventi(_accesa())
+	for nome: String in Eventi.NOMI:
+		for dentro: float in [0.3, 0.5]:
+			var pura := 0.0 if dentro < EventiASchermo.META_DELLA_CORSA else 1.0
+			var la := _mezzo_del_disegno(e, nome, pura, 0.9)
+			var tocco_la: Vector2 = e._posizione(nome, 0.9)
+			var qui := _mezzo_del_disegno(e, nome, dentro, 0.9)
+			var tocco_qui: Vector2 = e._posizione(nome, 0.9)
+			controlla(la.is_finite() and (qui - la).distance_to(tocco_qui - tocco_la) < 0.5,
+				"%s a camera %.1f: il disegno si sposta di %s, il punto da toccare di %s" %
+				[nome, dentro, qui - la, tocco_qui - tocco_la])
+	_chiudi_la_scena(e)
+
+
+## Il punto da toccare e largo quanto dice BERSAGLIO, il premio parte dal dito, e presa da sola dal posto del moto.
+func prova_del_tocco_e_del_punto_del_premio() -> void:
+	var p := _accesa()
+	var e := _scena_degli_eventi(p)
+	for nome: String in Eventi.NOMI:
+		_metti_l_evento(p, nome, 0.9, 0.3)
+		e._process(0.0)
+		var centro: Vector2 = e._posizioni[nome]
+		var largo: float = EventiASchermo.BERSAGLIO[nome]
+		controlla(largo >= 95.0 and e._has_point(centro + Vector2(0.0, largo * 0.95))
+			and not e._has_point(centro + Vector2(0.0, largo * 1.05)), "%s: il bersaglio e largo %s" % [nome, largo])
+		p.eventi.stato[nome]["visibile"] = false
+		e._moti.clear()
+		e._posizioni.clear()
+	var berillio := MotiDegliEventi.BERILLIO
+	_metti_l_evento(p, berillio, 0.9, 0.3)
+	e._process(0.0)
+	var dito: Vector2 = e._posizioni[berillio] + Vector2(40.0, -20.0)
+	e._gui_input(_dito(dito, true))
+	controlla(e.punto_del_premio(berillio) == dito, "le schegge partono dal dito: %s, %s" %
+		[e.punto_del_premio(berillio), dito])
+	e._moti.clear()
+	var lampo := MotiDegliEventi.GALASSIA
+	_metti_l_evento(p, lampo, 0.9, 0.3)
+	e._process(0.0)
+	var dove: Vector2 = e._posizioni[lampo]
+	p.eventi.stato[lampo]["visibile"] = false
+	p.eventi.stato[lampo]["trascorso"] = 0.0
+	p.evento_preso.emit({"evento": lampo, "voci": [], "frammenti": []})
+	controlla(e.punto_del_premio(lampo).distance_to(dove) < 0.01
+		and dove.distance_to(e._posizione(lampo, 0.0)) > 20.0,
+		"presa da sola, le schegge partono da dov'era: %s, %s" % [e.punto_del_premio(lampo), dove])
+	_chiudi_la_scena(e)
+
+
+## Un evento illumina la stella, muove il disco e disegna anche dietro la stella; negli strati la stella non si vede da
+## fuori. I disegni della vista stella finiscono al fondo della loro tela.
+func prova_degli_effetti_e_del_dietro() -> void:
+	var p := _accesa()
+	var e := _scena_degli_eventi(p)
+	e.fondo_delle_scritte = 900.0
+	_metti_l_evento(p, MotiDegliEventi.BRILLAMENTO, 1.0, 0.3)
+	e._process(0.0)
+	for i in 3:
+		e._process(0.4)
+		await prove.process_frame
+	p.eventi.stato[MotiDegliEventi.BRILLAMENTO]["visibile"] = false
+	e._process(0.05)
+	await prove.process_frame
+	await prove.process_frame
+	controlla(e._pittore.mandati > 0 and e._pittore_dietro.mandati > 0, "si disegna davanti e dietro la stella: %d, %d" %
+		[e._pittore.mandati, e._pittore_dietro.mandati])
+	controlla(e.davanti.clip_contents and e.davanti.size.y > 0.0 and e.davanti.size.y <= 900.0,
+		"i disegni finiscono sopra la barra: %s" % e.davanti.size)
+	var effetti := e.effetti_sulla_stella()
+	controlla(not effetti["luci"].is_empty() and float(effetti["disco"].get("forza", 0.0)) > 0.3,
+		"il Brillamento illumina la stella e tinge il disco: %s" % [effetti])
+	e.quanto_dentro = 1.0
+	controlla(e.effetti_sulla_stella()["luci"].is_empty() and e.effetti_sulla_stella()["disco"].is_empty(),
+		"negli strati la stella non riceve niente")
+	_chiudi_la_scena(e)
+
+
+## Con piu eventi insieme il disco fa la mossa che si vede di piu, le luci piu forti stanno davanti, e un evento tornato
+## non interrompe il moto di prima.
+func prova_di_due_eventi_insieme() -> void:
+	var p := _accesa()
+	var e := _scena_degli_eventi(p)
+	var brillamento := {"s": 0.6 * 4.2, "quota": 1.0, "coda": 1.0, "preso": false, "dito": Vector2.INF}
+	var ferma := {"s": 0.1 * 3.8, "quota": 0.1, "coda": -1.0, "preso": false, "dito": Vector2.INF}
+	e._moti = {MotiDegliEventi.BRILLAMENTO: brillamento, MotiDegliEventi.COLLISIONE: ferma}
+	var effetti := e.effetti_sulla_stella()
+	controlla(effetti["disco"].get("tinta") == ColoriDegliOggetti.BRILLAMENTO_DI_NANA_ROSSA,
+		"una Collisione ancora ferma non toglie il disco al Brillamento: %s" % [effetti["disco"]])
+	# Del Raggio, appena dopo il colpo, la seconda luce e la piu forte.
+	e._moti = {MotiDegliEventi.RAGGIO: {"s": 0.35 * 3.2, "quota": 1.0, "coda": 0.1, "preso": false, "dito": Vector2.INF}}
+	var forze: Array = e.effetti_sulla_stella()["luci"].map(func(luce): return luce["a"])
+	var in_ordine := forze.duplicate()
+	in_ordine.sort()
+	in_ordine.reverse()
+	controlla(forze.size() > 1 and forze == in_ordine, "le luci piu forti davanti: %s" % [forze])
+	var lampo := MotiDegliEventi.LAMPO
+	e._moti = {lampo: {"s": 2.0, "quota": 1.0, "coda": 0.5, "preso": false, "dito": Vector2.INF}}
+	_metti_l_evento(p, lampo, 0.1, 0.3)
+	e._process(0.1)
+	controlla(e._tutti_i_moti().size() == 2 and e._moti[lampo]["coda"] < 0.0, "il Lampo di prima va avanti: %s" %
+		[e._tutti_i_moti().size()])
+	p.eventi.stato[lampo]["visibile"] = false
+	e._process(10.0)
+	controlla(e._tutti_i_moti().is_empty(), "e poi finiscono tutti e due")
+	_chiudi_la_scena(e)
+
+
+## Due riquadri di quattro righe sulla stessa voce non si coprono.
+func prova_dei_riquadri_del_premio() -> void:
+	var p := _accesa()
+	var e := _scena_degli_eventi(p)
+	var barra := Barra.new(p)
+	prove.root.add_child(barra)
+	var premio := PremioDellEvento.new(p, e, barra)
+	prove.root.add_child(premio)
+	await prove.process_frame
+	var lungo := {"eta": 1.0, "righe": ["Disco di detriti", "nuova!\nPolvere +1,23\n★ 10 tocchi"]}
+	var primo := premio.riquadro_di(lungo, Vector2(360, 1500), INF)
+	var secondo := premio.riquadro_di(lungo, Vector2(360, 1500), primo.position.y)
+	controlla(primo.size.y > 100.0 and secondo.end.y <= primo.position.y, "i riquadri stanno uno sopra l'altro: %s, %s" %
+		[primo, secondo])
+	premio._premi = [lungo.merged({"voce": "Album"})]
+	controlla(premio.ombra_sotto_il_premio().size.x > 0.0, "sotto il riquadro c'e l'ombra")
+	e.quanto_dentro = 1.0
+	controlla(premio.ombra_sotto_il_premio() == Rect2(), "negli strati no")
+	premio.free()
+	barra.free()
+	_chiudi_la_scena(e)
+
+
+## Le scritte che salgono e il bonus del calore stanno sopra la barra di quanto la stella e fatta.
+func prova_delle_scritte_sopra_la_barra() -> void:
 	var finestra: Window = prove.root
-	var misura_di_prima := finestra.size
+	var misura := finestra.size
 	finestra.size = Vector2i(720, 1600)
-	var p := _con_la_stella(Classi.MASSICCIA, false, false)
+	var p := _accesa()
 	var finestre := Finestre.new()
 	var ui := _interfaccia(p, finestre)
 	await prove.process_frame
 	ui.aggiorna()
-	for i in 3:
-		await prove.process_frame
-	var stella: VistaStella = ui._la_run.stella
-	var cerchio := CameraDellaStella.cuore_a_schermo(0.0, StratiDellaRun.stato(p)["strati"].size())
-	var fondo_del_cuore: float = (cerchio[0].y + cerchio[1]) * ui.punto_del_disegno()
-	var sotto: TestoConTasselli = stella._sotto_la_stella
-	controlla(stella._grande.text.ends_with("%") and not stella._piccolo.visible, "sul cuore c'e solo il numero")
-	var suo := StellaSolida.colore_del_cuore({"pieno": false, "cuore": StratiDellaRun.quota_del_cuore(p)})
-	controlla(stella._grande.contorno > 0 and stella._grande.colore_del_contorno == suo,
-		"il numero ha il bordo del colore del cuore anche non pieno")
-	controlla(sotto.is_visible_in_tree() and sotto.text == TestoDelCuore.piccolo(p) and sotto.text.ends_with("adesso")
-		and sotto.position.y > fondo_del_cuore and sotto.position.y + sotto.size.y <= stella.scorte.position.y,
-		"la riga sta sotto la stella, sopra le scorte: %s a %s" % [sotto.text, sotto.position.y])
-	p.avviso = true
-	ui.aggiorna()
-	for i in 2:
-		await prove.process_frame
-	controlla(stella._piccolo.visible and not sotto.visible, "a cuore pieno il nome sta sul cuore")
+	await prove.process_frame
+	await prove.process_frame
+	var eventi := ui.eventi_a_schermo
+	var fondo := eventi.fondo_delle_scritte
+	controlla(fondo < eventi.size.y, "la barra sta dentro la scena")
+	var dove := eventi.posto_di_una_scritta(Vector2(360.0, eventi.size.y), 0.0, 60.0, 20.0)
+	controlla(dove.y + 60.0 <= fondo - EventiASchermo.MARGINE_DELLA_SCRITTA + 0.01, "una scritta partita in fondo sta sopra la barra: %s, barra a %s" % [dove.y, fondo])
+	var tocco := ui.tocco_a_schermo
+	var bonus := tocco.posto_del_bonus(Vector2(360.0, tocco.fondo))
+	controlla(bonus.y < tocco.fondo, "il bonus del calore sta sopra la barra: %s, barra a %s" % [bonus.y, tocco.fondo])
 	ui.queue_free()
 	finestre.queue_free()
-	finestra.size = misura_di_prima
+	finestra.size = misura
 	await prove.process_frame
 
 
-## Il calore ad arco al bordo del cuore (R-COS-1976): si muove con la camera, sta nello schermo in tutte e due le
-## viste; nella vista stella sta appena fuori dal cuore (R-COS-2114), e negli strati non copre il testo del cuore.
+## Il calore ad arco al bordo del cuore (R-COS-2256): si muove con la camera, sta nello schermo in tutte e due le
+## viste, appena fuori dal cuore nell'una e nell'altra (R-COS-2256).
 func prova_dell_arco_del_calore() -> void:
 	var finestra: Window = prove.root
 	var misura := finestra.size
@@ -669,11 +962,14 @@ func prova_dell_arco_del_calore() -> void:
 	await prove.process_frame
 	await prove.process_frame
 	var cima := tocco.centro_dell_arco.y - tocco.raggio_dell_arco + tocco.position.y
-	var testo: Rect2 = ui._la_run.strati._cuore.get_global_rect()
-	controlla(tocco.centro_dell_arco.y > lontano.y, "l'arco si muove con la camera")
-	controlla(cima >= testo.end.y and cima < ui.size.y - Barra.ALTEZZA,
-		"negli strati l'arco sta sotto il testo del cuore e sopra la barra: %s, testo fino a %s" % [cima, testo.end.y])
-	# Con molti strati sotto il testo non c'e posto: l'arco sta sul bordo del cuore, sopra la barra.
+	var fuori_dal_cuore := func() -> bool:
+		var strati: int = StratiDellaRun.stato(p)["strati"].size()
+		var c: Array = CameraDellaStella.cuore_a_schermo(1.0, strati)
+		return tocco.raggio_dell_arco - ToccoASchermo.SPESSORE_DELL_ARCO / 2.0 > c[1] * ui.punto_del_disegno()
+	controlla(tocco.centro_dell_arco.x < lontano.x, "l'arco si muove con la camera")
+	controlla(fuori_dal_cuore.call() and cima < ui._la_run.cima_della_barra,
+		"anche negli strati l'arco sta fuori dal cuore, e sopra la barra: %s" % cima)
+	# Con molti strati lo stesso.
 	for nodo in Albero.NODI_DELL_ALBERO:
 		p.albero.livelli[nodo["id"]] = 1
 	p.classe = Classi.MASSICCIA
@@ -688,7 +984,7 @@ func prova_dell_arco_del_calore() -> void:
 		await prove.process_frame
 	cima = tocco.centro_dell_arco.y - tocco.raggio_dell_arco + tocco.position.y
 	var quanti: int = StratiDellaRun.stato(p)["strati"].size()
-	controlla(quanti > 3 and cima > 0.0 and cima < ui.size.y - Barra.ALTEZZA,
+	controlla(quanti > 3 and cima > 0.0 and cima < ui._la_run.cima_della_barra and fuori_dal_cuore.call(),
 		"con %d strati l'arco sta sopra la barra: %s" % [quanti, cima])
 	ui.queue_free()
 	finestre.queue_free()
@@ -783,3 +1079,150 @@ func prova_dei_glifi() -> void:
 	for tipo in Stile.ICONA_DEL_POTENZIAMENTO:
 		controlla(DatiDeiGlifi.ACCESI.has(Stile.ICONA_DEL_POTENZIAMENTO[tipo]),
 			"il simbolo di un potenziamento ha il suo glifo: %s" % Stile.ICONA_DEL_POTENZIAMENTO[tipo])
+
+
+## Ogni riga degli acquisti dice il nome, il livello con il prossimo raddoppio e i potenziamenti attivi (R-COS-2427,
+## R-COS-2418), e niente esce dal suo spazio, con tutti gli strati e in ogni classe.
+func prova_di_cio_che_dice_ogni_riga() -> void:
+	var finestra: Window = prove.root
+	var misura := finestra.size
+	finestra.size = Vector2i(720, 1600)
+	for classe in Classi.ORDINE:
+		var p := _accesa()
+		p.classe = classe
+		p.albero.livelli["cno"] = 1
+		p.albero.livelli["rotazione"] = 2
+		for elemento in AlberoDegliElementi.ACCENDE:
+			p.albero.livelli[elemento] = 1
+		for k in p.generatori():
+			p.livelli[k] = 39
+		var finestre := Finestre.new()
+		var ui := _interfaccia(p, finestre)
+		ui.camera_della_run.salta(1)
+		await prove.process_frame
+		ui.aggiorna()
+		await prove.process_frame
+		await prove.process_frame
+		var run: RunADueViste = ui._la_run
+		var fine := 0.0
+		for k in run.strati.righe:
+			var r: Dictionary = run.strati.righe[k]
+			var riga: Rect2 = r["riga"].get_global_rect()
+			var nome: TestoConTasselli = r["nome"]
+			controlla(nome.text == Nomi.generatore_breve(k) and nome.size.x <= riga.size.x,
+				"%s, riga %d: il nome c'e e ci sta: %s" % [classe, k, nome.text])
+			controlla(riga.end.x <= finestra.get_visible_rect().size.x and riga.position.y >= fine - 1.0,
+				"%s, riga %d: dentro lo schermo e sotto quella prima: %s" % [classe, k, riga])
+			fine = riga.end.y
+			var tipi: Array = Potenziamenti.conto(p, k)["potenziamenti"].map(func(v): return v["tipo"])
+			if not p.generatore_acceso(k):
+				controlla(not r["livello"].visible, "%s, riga %d: spento dice solo perche" % [classe, k])
+				continue
+			controlla(r["livello"].visible and r["livello"]._livello == "Liv. 39", "%s, riga %d: il livello" % [classe, k])
+			# Le due frecce ci sono con il bottone e senza: dipendono solo da chi compra.
+			var paga_con: String = Partita.dati_del_generatore(k)["paga"]
+			for paga in ["1e99", "0"]:
+				p.prodotto[paga_con] = NumeroGrande.da(float(paga))
+				run.strati._aggiorna_la_riga(run.strati._ordine.find(k))
+				controlla(r["livello"]._da_solo == (k < 2) and r["bottone"].visible == (paga == "1e99"),
+					"%s, riga %d: si vede che si compra da solo, con %s" % [classe, k, paga])
+			controlla(nome.get_combined_minimum_size().x + 6.0 <= riga.size.x - r["livello"].largo_in_testa(),
+				"%s, riga %d: il nome non tocca il livello" % [classe, k])
+			controlla(r["livello"]._raddoppio == ("" if k == Partita.CL.INDICE else "×2 al 50"),
+				"%s, riga %d: il prossimo raddoppio: %s" % [classe, k, r["livello"]._raddoppio])
+			controlla(r["potenziamenti"]._tipi == tipi, "%s, riga %d: i potenziamenti della scheda: %s" % [classe, k, tipi])
+		controlla(run.strati.righe[1]["potenziamenti"]._tipi.has(Potenziamenti.CNO), "%s: il Ciclo CNO si vede" % classe)
+		_i_numeri_grandi_ci_stanno(classe, run.strati)
+		ui.queue_free()
+		finestre.queue_free()
+		await prove.process_frame
+	finestra.size = misura
+
+
+## Con i numeri lunghi della fine del capitolo la scorta, il prodotto al secondo e il prezzo stanno nel loro posto, e i
+## posti non si toccano tra loro (R-COS-2427).
+func _i_numeri_grandi_ci_stanno(classe: String, strati: VistaStrati) -> void:
+	for k in strati.righe:
+		var r: Dictionary = strati.righe[k]
+		if r["spento"]:
+			continue
+		var bottone := Rect2(r["bottone"].position, r["bottone"].size)
+		for nome in ["titolo", "prodotto", "potenziamenti", "livello"]:
+			controlla(nome == "livello" or not Rect2(r[nome].position, r[nome].size).intersects(bottone),
+				"%s, riga %d: %s non tocca il bottone" % [classe, k, nome])
+		for numero in ["12.345", "845.678", "1,23e9", "9,99e99"]:
+			r["titolo"].text = "%s %s" % [Nomi.numero("silicio"), numero]
+			r["prodotto"].text = "+%s/s" % numero
+			r["bottone"].get_meta("prezzo").text = "%s %s" % [numero, Nomi.numero("silicio")]
+			controlla(r["titolo"].get_combined_minimum_size().x <= r["titolo"].size.x,
+				"%s, riga %d: la scorta %s ci sta: %.0f in %.0f" % [classe, k, numero, r["titolo"].get_combined_minimum_size().x,
+				r["titolo"].size.x])
+			controlla(r["prodotto"].get_combined_minimum_size().x <= r["prodotto"].size.x + 0.5,
+				"%s, riga %d: il prodotto %s ci sta" % [classe, k, numero])
+			controlla(r["bottone"].get_meta("prezzo").get_combined_minimum_size().x <= VistaStrati.BOTTONE.x - 12.0,
+				"%s, riga %d: il prezzo %s ci sta: %s" % [classe, k, numero, r["bottone"].get_meta("prezzo").get_combined_minimum_size()])
+
+
+## Ogni potenziamento ha il suo simbolo nella riga, con il suo fattore accanto finche ci stanno (R-COS-2418).
+func prova_dei_potenziamenti_nella_riga() -> void:
+	var tipi := [Potenziamenti.CLASSE, Potenziamenti.DESTINI, Potenziamenti.CNO, Potenziamenti.CALORE, Potenziamenti.SPINTA,
+		Potenziamenti.FASE_LUNGA]
+	var fila := PotenziamentiDelloStrato.new()
+	fila.size = Vector2(318, VistaStrati.ALTEZZA_DEI_POTENZIAMENTI)
+	for quanti in range(1, tipi.size() + 1):
+		fila.mostra(tipi.slice(0, quanti).map(func(t): return {"tipo": t, "fattore": 1.25}), 82.0)
+		controlla(fila._tipi.size() == quanti and fila.uno_per_uno() == (quanti <= 3), "%d potenziamenti" % quanti)
+	var stretta := 6.0 * (2.0 * Stile.LATO_DEL_SIMBOLO + PotenziamentiDelloStrato.DOPO_IL_SIMBOLO) + fila._largo("×12,5")
+	controlla(stretta <= 318.0 - 82.0, "anche tutti e sei ci stanno: %s" % stretta)
+	fila.free()
+
+
+## Il dito, come arriva dal telefono: il tocco, e il mouse che Godot ne ricava.
+func _tocca_lo_schermo(dove: Vector2) -> void:
+	for giu in [true, false]:
+		var tocco := InputEventScreenTouch.new()
+		tocco.position = dove
+		tocco.pressed = giu
+		Input.parse_input_event(tocco)
+		Input.flush_buffered_events()
+		for i in 3:
+			await prove.process_frame
+
+
+## Un tocco fuori da una scheda la chiude e basta, anche sopra una riga (R-GEN-579).
+func prova_del_tocco_fuori_da_una_scheda() -> void:
+	var finestra: Window = prove.root
+	var misura := finestra.size
+	finestra.size = Vector2i(720, 1600)
+	var p := _accesa()
+	p.livelli[0] = 5
+	var finestre := Finestre.new()
+	var ui := _interfaccia(p, finestre)
+	ui.camera_della_run.salta(1)
+	for i in 3:
+		await prove.process_frame
+	ui.aggiorna()
+	for i in 3:
+		await prove.process_frame
+	var riga: Rect2 = ui._la_run.strati.righe[0]["riga"].get_global_rect()
+	var sulla_riga := finestra.get_final_transform() * (riga.position + Vector2(20, 12))
+	await _tocca_lo_schermo(sulla_riga)
+	controlla(finestre.aperta(), "un tocco sulla riga apre la scheda")
+	await _tocca_lo_schermo(sulla_riga)
+	controlla(not finestre.aperta(), "un tocco fuori, sopra la riga, la chiude e non ne apre un'altra")
+	for apri in [ui.apri_l_elenco, ui.mostra_la_scheda_del_disco]:
+		apri.call()
+		for i in 3:
+			await prove.process_frame
+		finestre._attesa.fino_a = 0
+		await _tocca_lo_schermo(sulla_riga)
+		controlla(not finestre.aperta(), "vale per ogni scheda della Run")
+	ui.apri_l_elenco()
+	p.numero_run += 1
+	ui.aggiorna()
+	controlla(not finestre.aperta(), "la scheda non resta davanti alla run dopo")
+	p.numero_run -= 1
+	ui.queue_free()
+	finestre.queue_free()
+	await prove.process_frame
+	finestra.size = misura
